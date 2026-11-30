@@ -1,0 +1,45 @@
+import SwiftUI
+import TokenglassCore
+
+@main
+enum Main {
+    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
+    /// `main` senkron kalmalı: async olursa ana kuyruk NSApplication.run() boyunca kilitli kalır.
+    @MainActor static func main() {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
+            let at = i + 2 < args.count ? try? Date(args[i + 2], strategy: .iso8601) : nil
+            let tab = i + 3 < args.count ? PanelTab(rawValue: args[i + 3]) : nil
+            Task { await snapshot(to: args[i + 1], at: at, tab: tab ?? .today) }
+            NSApplication.shared.setActivationPolicy(.prohibited)
+            NSApplication.shared.run() // dispatchMain SwiftUI çizimini kilitler
+        }
+        let delegate = StatusController()
+        NSApplication.shared.delegate = delegate // zayıf tutulur; run() dönene kadar burada yaşar
+        NSApplication.shared.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { NSApplication.shared.run() }
+    }
+
+    @MainActor private static func snapshot(to path: String, at: Date?, tab: PanelTab) async {
+        let model = PanelModel()
+        await model.refresh(at: at)
+        let big = CommandLine.arguments.contains("--pencere")
+        let state = BigWindowState()
+        state.page = tab
+        let args = CommandLine.arguments
+        if let race = model.data?.race {
+            state.wheel.sync(race.weeks.map(\.start))
+            // 0 = ilk kayıtlı hafta; kesirli konum geçişin ara hâlini çizer.
+            if let i = args.firstIndex(of: "--hafta"), i + 1 < args.count, let p = Double(args[i + 1]) { state.wheel.jump(to: p) }
+        }
+        let renderer = ImageRenderer(content: big ? AnyView(BigWindowView(data: model.data, error: model.error, animated: false, state: state)) : AnyView(Panel(data: model.data, error: model.error, tab: tab)
+            .background(Color(red: 0.114, green: 0.2, blue: 0.278))))
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
+              (try? png.write(to: URL(filePath: path))) != nil
+        else { exit(1) }
+        print(model.menuTitle)
+        exit(0)
+    }
+}

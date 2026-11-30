@@ -1,0 +1,86 @@
+import SwiftUI
+import TokenglassCore
+
+struct TodayPanel: View {
+    let r: TodayReport
+
+    private let soft = Style.soft
+    private let shownProjects = 3
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    (Text(Format.tokens(r.today.tokens.total)).font(.system(size: 42, weight: .semibold))
+                        + Text(" tokens").font(.system(size: 18, weight: .semibold)))
+                    Spacer(minLength: 12)
+                    Text("≈ " + Format.dollars(r.today.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(soft)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .contentTransition(.numericText())
+                Text(r.answer).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    .help(r.basis ?? "")
+                if r.yesterday.tokens.total > 0 {
+                    Text("\(Format.tokens(r.yesterday.tokens.total)) · \(Format.dollars(r.yesterday.cost)) by this time yesterday")
+                        .font(.system(size: 13)).foregroundStyle(soft)
+                }
+            }
+            HStack(spacing: 8) {
+                kind("Input", r.today.tokens.read, r.costs.read, r.yesterday.tokens.read, "Context not read from cache")
+                kind("Output", r.today.tokens.wrote, r.costs.wrote, r.yesterday.tokens.wrote, "What Claude wrote")
+                kind("Cache read", r.today.tokens.remembered, r.costs.remembered, r.yesterday.tokens.remembered, "Context Claude reused")
+            }
+            if !r.projects.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    let top = r.projects.prefix(shownProjects)
+                    ForEach(top) { project($0, largest: top[0].summary.tokens.total) }
+                }
+            }
+            Text(footer(r)).font(.system(size: 13)).foregroundStyle(soft).fixedSize(horizontal: false, vertical: true)
+        }
+        .animation(.smooth, value: r)
+    }
+
+    private func kind(_ name: String, _ tokens: Int, _ cost: Double, _ before: Int, _ hint: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(.system(size: 12)).foregroundStyle(soft)
+            Text(Format.tokens(tokens)).font(.system(size: 18, weight: .semibold))
+            Text(Format.dollars(cost)).font(.system(size: 13))
+            Text("yest. \(Format.tokens(before))").font(.system(size: 12)).foregroundStyle(soft)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.07), in: .rect(cornerRadius: 10))
+        .accessibilityElement(children: .combine)
+        .help(hint)
+    }
+
+    private func project(_ p: TodayReport.Project, largest: Int) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(p.name).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 12)
+                Text("\(Format.tokens(p.summary.tokens.total)) · \(Format.dollars(p.summary.cost))").fixedSize()
+            }
+            GeometryReader { g in
+                UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3)
+                    .fill(Style.accent)
+                    .frame(width: max(2, g.size.width * Double(p.summary.tokens.total) / Double(max(1, largest))))
+            }
+            .frame(height: 6)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func footer(_ r: TodayReport) -> String {
+        var s = Format.count(r.chatCount, "session")
+        let more = r.projects.count - shownProjects
+        if more > 0 { s += " · +" + Format.count(more, "project") }
+        s += " · $ = est. API cost\nInput includes cache write"
+        if r.today.unpricedMessages > 0 { s += "\n" + Format.unpriced(r.today.unpricedMessages) }
+        return s
+    }
+}

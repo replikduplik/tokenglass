@@ -1,0 +1,13 @@
+.build/
+.DS_Store
+.claude/settings.local.json
+# Gerçek kullanım verisi ve proje adları içerir
+tasarim/
+taslak/
+*.sqlite*
+ex.json
+cc.json
+data.json
+/DEVAM.md
+/araclar/
+/.claude/

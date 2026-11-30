@@ -1,0 +1,177 @@
+import SwiftUI
+import TokenglassCore
+
+struct SessionsPage: View {
+    let r: WhyPageReport
+    @State private var selected: String?
+
+    private let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    private let toolColors = [Color(hex: 0x5FABF5), Color(hex: 0xD9793F), Color(hex: 0xF2C14E), Color(hex: 0x6D8195)]
+    private let kinds = [("Cache read", Color(hex: 0x8CC4FB)), ("Input + cache write", Color(hex: 0x3F88D8)), ("Output", Color(hex: 0xE28A4D))]
+
+    private var current: WhyPageReport.Session? { r.sessions.first { $0.id == selected } ?? r.sessions.first }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(r.headline).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+            if current == nil {
+                Text("Sessions show up here with the first step that has a known price.")
+                    .font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8)
+            }
+            if let s = current {
+                Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8)
+                HStack(alignment: .top, spacing: 28) {
+                    VStack(spacing: 8) { ForEach(r.sessions) { row($0, on: $0.id == s.id) } }.frame(width: 290)
+                    detail(s)
+                }
+                .padding(.top, 24)
+                if !r.unusedMCPs.isEmpty {
+                    Text("Loaded this week but never called: \(r.unusedMCPs.joined(separator: ", "))")
+                        .font(.system(size: 13)).foregroundStyle(Style.soft).lineLimit(1).truncationMode(.tail)
+                        .help(r.unusedMCPs.joined(separator: ", "))
+                        .padding(.top, 16)
+                }
+            }
+        }
+    }
+
+    private var subtitle: String {
+        var s = "\(Format.dollars(r.topCost)) of \(Format.dollars(r.total)). Pick a session to see what used the tokens."
+        if r.unpricedMessages > 0 { s += " \(Format.count(r.unpricedMessages, "step")) unpriced." }
+        return s
+    }
+
+    private func row(_ s: WhyPageReport.Session, on: Bool) -> some View {
+        Button { selected = s.id } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s.project).font(.system(size: 16, weight: .bold)).lineLimit(1).truncationMode(.middle)
+                    Text("\(when(s.start)) · \(Format.count(s.steps, "step"))").font(.system(size: 13)).foregroundStyle(Style.soft)
+                }
+                Spacer(minLength: 0)
+                Text(Format.dollars(s.costs.total)).font(.system(size: 18, weight: .bold)).fixedSize()
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 64)
+            .background(on ? Style.selected : Style.card, in: .rect(cornerRadius: 14))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(s.title ?? "")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func when(_ d: Date) -> String {
+        "\(days[(Calendar.current.component(.weekday, from: d) + 5) % 7]) \(Format.clock(d))"
+    }
+
+    private func detail(_ s: WhyPageReport.Session) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(s.why).font(.system(size: 20, weight: .bold)).lineLimit(2)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
+            curve(s)
+            HStack(spacing: 10) {
+                let costs = [s.costs.remembered, s.costs.read, s.costs.wrote]
+                ForEach(0..<3, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 8) {
+                            Circle().fill(kinds[i].1).frame(width: 10, height: 10)
+                            Text(kinds[i].0).font(.system(size: 14)).foregroundStyle(Style.soft).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        Text(Format.dollars(costs[i])).font(.system(size: 18, weight: .bold))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Style.card, in: .rect(cornerRadius: 12))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            tools(s)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// Beş sohbet aynı ölçekte: eğriler birbiriyle kıyaslanabilir.
+    private var top: Int { max(r.sessions.map(\.peak).max() ?? 0, 1) }
+
+    private func curve(_ s: WhyPageReport.Session) -> some View {
+        let w = 562.0, left = 44.0, bottom = 160.0, height = 136.0, n = s.context.count
+        func x(_ i: Int) -> Double { n < 2 ? left : left + (w - left - 4) * Double(i) / Double(n - 1) }
+        func y(_ v: Int) -> Double { bottom - height * Double(v) / Double(top) }
+        let pts = s.context.enumerated().map { CGPoint(x: x($0), y: y($1)) }
+        let at = s.context.firstIndex(of: s.peak) ?? 0
+        return ZStack(alignment: .topLeading) {
+            ForEach(RaceReport.ticks(upTo: top), id: \.self) { v in
+                Path { $0.move(to: CGPoint(x: left, y: y(v))); $0.addLine(to: CGPoint(x: w, y: y(v))) }
+                    .stroke(Color(hex: 0x2B3F52), lineWidth: 1)
+                Text(Format.tokens(v)).font(.system(size: 13)).foregroundStyle(Style.soft)
+                    .fixedSize().frame(width: 38, height: 16, alignment: .trailing).offset(y: y(v) - 8)
+            }
+            Path { p in
+                guard let a = pts.first, let z = pts.last else { return }
+                p.addLines([CGPoint(x: a.x, y: bottom)] + pts + [CGPoint(x: z.x, y: bottom)])
+            }
+            .fill(Color(hex: 0x2F6EA8).opacity(0.45))
+            Path { $0.addLines(pts) }.stroke(Color(hex: 0x5FABF5), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
+            if n > 0 {
+                Circle().fill(Color(hex: 0x5FABF5)).frame(width: 10, height: 10).offset(x: x(at) - 5, y: y(s.peak) - 5)
+                Text("peak \(Format.tokens(s.peak))").font(.system(size: 13)).foregroundStyle(Style.text)
+                    .frame(width: 90, height: 16).offset(x: min(max(x(at) - 45, left), w - 90), y: y(s.peak) - 24)
+            }
+            HStack {
+                Text("first step \(Format.tokens(s.context.first ?? 0))")
+                Spacer()
+                Text("last step \(Format.tokens(s.context.last ?? 0))")
+            }
+            .font(.system(size: 13)).foregroundStyle(Style.soft)
+            .frame(width: w - left, height: 16).offset(x: left, y: 170)
+        }
+        .frame(width: w, height: 188, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Context size per step: first \(Format.tokens(s.context.first ?? 0)), peak \(Format.tokens(s.peak)), last \(Format.tokens(s.context.last ?? 0))")
+    }
+
+    private func tools(_ s: WhyPageReport.Session) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("What tools put into context").fontWeight(.bold)
+                Spacer()
+                Text(toolNote(s)).foregroundStyle(Style.soft)
+            }
+            .font(.system(size: 14))
+            if s.toolTokens > 0 {
+                GeometryReader { g in
+                    HStack(spacing: 2) {
+                        ForEach(s.tools.indices, id: \.self) { i in
+                            toolColors[color(s, i)]
+                                .frame(width: max(1, (g.size.width - 2 * Double(s.tools.count - 1)) * Double(s.tools[i].tokens) / Double(s.toolTokens)))
+                        }
+                    }
+                }
+                .frame(height: 12)
+                .clipShape(.rect(cornerRadius: 4))
+                .accessibilityHidden(true)
+                HStack(spacing: 18) {
+                    ForEach(s.tools.indices, id: \.self) { i in
+                        HStack(spacing: 6) {
+                            Circle().fill(toolColors[color(s, i)]).frame(width: 9, height: 9)
+                            Text("\(s.tools[i].name) ~\(Format.tokens(s.tools[i].tokens))").lineLimit(1)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .font(.system(size: 13)).foregroundStyle(Style.soft)
+            }
+        }
+    }
+
+    /// "Other" her zaman gri.
+    private func color(_ s: WhyPageReport.Session, _ i: Int) -> Int { s.tools[i].name == "Other" ? 3 : i }
+
+    private func toolNote(_ s: WhyPageReport.Session) -> String {
+        let images = s.images > 0 ? " + \(Format.count(s.images, "image")) not counted" : ""
+        return s.toolTokens > 0 ? "est., ~\(Format.tokens(s.toolTokens))\(images)" : "no text results\(images)"
+    }
+}

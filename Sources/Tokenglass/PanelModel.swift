@@ -1,0 +1,114 @@
+import Foundation
+import Observation
+import TokenglassCore
+
+/// Depoda hiç mesaj yokken gösterilen ekran.
+enum FirstRun: Sendable { case noFolder(String), noUsage(String) }
+
+struct PanelData: Sendable {
+    var firstRun: FirstRun?
+    var today: TodayReport
+    var week: WeekReport
+    var recap: RecapReport
+    var why: WhyReport
+    var glass: GlassReport
+    var race: HistoryReport
+    var rhythm: RhythmReport
+    var whyPage: WhyPageReport
+}
+
+/// Taramayı arka planda yapar, son raporu ana iş parçacığında tutar.
+@MainActor @Observable
+final class PanelModel {
+    private(set) var data: PanelData?
+    private(set) var error: String?
+    private let reader = Reader()
+    private var loop: Task<Void, Never>?
+    private var refreshing = false
+
+    func start() {
+        guard loop == nil else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(5))
+            }
+        }
+    }
+
+    func refresh(at now: Date? = nil) async {
+        guard !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
+        do {
+            let (d, failed) = try await reader.read(at: now)
+            data = d
+            error = failed == 0 ? nil : "Couldn't read \(Format.count(failed, "log file")). Numbers may be incomplete."
+        } catch {
+            self.error = "Couldn't read data: \(error.localizedDescription)"
+        }
+    }
+
+    var menuTitle: String {
+        guard let r = data?.today else { return "…" }
+        if data?.firstRun != nil { return "Tokenglass" }
+        let arrow = switch r.pace {
+        case .calm: " ↓"
+        case .busy: " ↑"
+        case .usual, nil: ""
+        }
+        return "\(Format.tokens(r.today.tokens.total)) · \(Format.dollars(r.today.cost))\(arrow)"
+    }
+}
+
+actor Reader {
+    private var scanner: (Store, LogScanner)?
+    /// Kapanmış haftalar; anahtar değişmedikçe yeniden hesaplanmaz.
+    private var closed: (key: String, weeks: [HistoryReport.Week])?
+
+    func read(at date: Date?) throws -> (PanelData, failed: Int) {
+        if scanner == nil {
+            // Geliştirme: TOKENGLASS_DIR ile gerçek depoya dokunmadan kopyada çalışılır.
+            let dir = ProcessInfo.processInfo.environment["TOKENGLASS_DIR"].map { URL(filePath: $0) }
+                ?? URL.applicationSupportDirectory.appending(path: "Tokenglass")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let store = try Store(path: dir.appending(path: "tokenglass.sqlite").path(percentEncoded: false))
+            scanner = (store, LogScanner(store: store))
+        }
+        let (store, logs) = scanner!
+        let result = try logs.scan()
+        let now = date ?? Date()
+        // Geçen haftanın başı her zaman dünden öncedir; oturum zinciri için biraz daha geriden başlanır.
+        let messages = try store.messages(from: store.sessionAnchor(before: WeekReport.start(for: now)))
+        let sessions = SessionReport(messages: messages, limits: try store.limitEvents(), now: now)
+        var firstRun: FirstRun?
+        if try store.isEmpty() {
+            let path = (logs.root.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
+            firstRun = FileManager.default.fileExists(atPath: logs.root.path(percentEncoded: false)) ? .noUsage(path) : .noFolder(path)
+        }
+        let data = PanelData(firstRun: firstRun,
+                             today: TodayReport(messages: messages, first: try store.firstMessage(), now: now),
+                             week: WeekReport(messages: messages, now: now),
+                             recap: RecapReport(messages: try store.messages(from: RecapReport.from(now: now)),
+                                                activity: try store.activity(), now: now),
+                             why: WhyReport(messages: messages, titles: try store.titles(),
+                                            chatStarts: try store.chatStarts(), now: now),
+                             glass: GlassReport(messages: messages, now: now),
+                             race: try history(store, messages, now),
+                             rhythm: RhythmReport(sessions: sessions, messages: messages, now: now),
+                             whyPage: WhyPageReport(messages: messages, titles: try store.titles(),
+                                                    tools: try store.toolCalls(from: WeekReport.start(for: now), to: now),
+                                                    mcpLoads: try store.mcpLoads(), now: now))
+        return (data, result.failed.count)
+    }
+
+    private func history(_ store: Store, _ messages: [Message], _ now: Date) throws -> HistoryReport {
+        let first = try store.firstMessage() ?? now
+        let monday = HistoryReport.monday(of: now)
+        let key = "\(monday.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: monday))"
+        if closed?.key != key {
+            closed = (key, HistoryReport.closedWeeks(messages: try store.messages(to: monday), first: first, now: now))
+        }
+        return HistoryReport(closed: closed!.weeks, messages: messages, first: first, now: now)
+    }
+}

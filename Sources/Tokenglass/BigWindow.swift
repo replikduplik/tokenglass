@@ -1,0 +1,130 @@
+import AppKit
+import SwiftUI
+import TokenglassCore
+
+/// Açık sayfa. Panel hangi sekmedeyse pencere o sayfada açılır.
+@MainActor @Observable
+final class BigWindowState {
+    var page: PanelTab = .today
+    let wheel = WheelState()
+}
+
+extension PanelTab {
+    /// Büyük sayfası hazır olan sekmelerde paneldeki düğmenin adı; nil = sayfa yok.
+    var openLabel: String? {
+        switch self {
+        case .today: "See the difference"
+        case .week: "See the race"
+        case .rhythm: "See the hours"
+        case .why: "See the sessions"
+        }
+    }
+    static var pages: [PanelTab] { allCases.filter { $0.openLabel != nil } }
+}
+
+/// Büyük pencerenin kabuğu. Sayfalar yazıldıkça alt çubuğa eklenir.
+struct BigWindowView: View {
+    var data: PanelData?
+    var error: String?
+    var animated = true
+    @Bindable var state: BigWindowState
+    var backToPanel: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group {
+                if let data {
+                    switch state.page {
+                    case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated)
+                    case .rhythm: RhythmPage(r: data.rhythm)
+                    case .why: SessionsPage(r: data.whyPage)
+                    case .today: GlassPage(r: data.glass, animated: animated)
+                    }
+                } else {
+                    Text(error ?? "Reading logs…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(width: 880, height: 564, alignment: .topLeading)
+            .padding(.top, 36)
+            HStack(spacing: 16) {
+                HStack(spacing: 6) {
+                    ForEach(PanelTab.pages) { p in
+                        Button { state.page = p } label: {
+                            Text(p.rawValue).font(.system(size: 15)).padding(.horizontal, 20).frame(height: 44)
+                                .background(p == state.page ? Style.selected : Style.card, in: .capsule)
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(p == state.page ? .isSelected : [])
+                    }
+                }
+                if let error, data != nil { Text(error).foregroundStyle(.orange) }
+                Spacer()
+                Text("$ = est. API cost").foregroundStyle(Style.soft)
+                Button("Back to panel", action: backToPanel)
+                    .buttonStyle(.plain).font(.system(size: 15)).foregroundStyle(Color(hex: 0xA9D0FB))
+                    .frame(height: 44).contentShape(.rect)
+            }
+            .font(.system(size: 13))
+            .frame(width: 880, height: 80)
+        }
+        .frame(width: BigWindow.size.width, height: BigWindow.size.height)
+        .monospacedDigit()
+        .foregroundStyle(Style.text)
+        .background(Color(hex: 0x14212D))
+        .environment(\.colorScheme, .dark)
+        .ignoresSafeArea()
+    }
+}
+
+private struct BigRoot: View {
+    let model: PanelModel
+    let state: BigWindowState
+    let backToPanel: () -> Void
+    var body: some View {
+        BigWindowView(data: model.data, error: model.error, state: state, backToPanel: backToPanel)
+    }
+}
+
+final class BigWindow: NSWindow {
+    private let state: BigWindowState
+    static let size = CGSize(width: 960, height: 680)
+
+    init(model: PanelModel, state: BigWindowState, backToPanel: @escaping () -> Void) {
+        self.state = state
+        super.init(contentRect: NSRect(origin: .zero, size: Self.size),
+                   styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        title = "Tokenglass"
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        isMovableByWindowBackground = true
+        isReleasedWhenClosed = false
+        appearance = NSAppearance(named: .darkAqua)
+        backgroundColor = NSColor(Color(hex: 0x14212D))
+        let host = NSHostingView(rootView: BigRoot(model: model, state: state, backToPanel: backToPanel))
+        host.sizingOptions = []
+        contentView = host
+        center()
+    }
+
+    /// Uygulamanın menü çubuğu yok; alışılmış kısayollar burada.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
+            switch event.charactersIgnoringModifiers {
+            case "w": close(); return true
+            case "m": miniaturize(nil); return true
+            case "q": NSApp.terminate(nil); return true
+            default: break
+            }
+        }
+        if state.page == .week, event.type == .keyDown,
+           event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
+            switch event.specialKey {
+            case .leftArrow: state.wheel.step(-1); return true
+            case .rightArrow: state.wheel.step(1); return true
+            default: break
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}

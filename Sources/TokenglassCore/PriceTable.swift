@@ -1,0 +1,67 @@
+/// $/milyon token.
+public struct Price: Equatable, Sendable {
+    public var input, output, write5m, write1h, cacheRead: Double
+
+    /// Cache yazma çarpanları tüm modellerde ortak: 5 dk 1,25x, 1 sa 2x. Okuma modele göre değişir.
+    public init(_ input: Double, _ output: Double, read: Double) {
+        self.input = input
+        self.output = output
+        write5m = input * 1.25
+        write1h = input * 2
+        cacheRead = read
+    }
+
+    public func cost(_ t: TokenCounts) -> Double {
+        (Double(t.input) * input + Double(t.output) * output + Double(t.write5m) * write5m
+            + Double(t.write1h) * write1h + Double(t.cacheRead) * cacheRead) / 1e6
+    }
+}
+
+/// Tutarlar tahmini API karşılığıdır, fatura değildir. Depoda token saklanır,
+/// tutar okurken hesaplanır; tablo güncellenince geçmiş de yeniden hesaplanır.
+public struct PriceTable: Sendable {
+    public struct Entry: Sendable {
+        public var price: Price
+        /// İstemi `limit` token'ı aşan mesajlar için ayrı tarife.
+        public var long: (limit: Int, price: Price)?
+        public init(_ price: Price, long: (limit: Int, price: Price)? = nil) {
+            self.price = price
+            self.long = long
+        }
+    }
+
+    public var entries: [String: Entry]
+    public init(_ entries: [String: Entry]) { self.entries = entries }
+
+    /// nil = fiyatı bilinmiyor. Hızlı modun (speed: fast) tarifesi doğrulanmadığı için o da nil.
+    public func cost(of m: Message) -> Double? { price(for: m)?.cost(m.tokens) }
+
+    /// Mesajın tabi olduğu tarife; istem uzunluğu mesajın bütününe bakılarak seçilir.
+    public func price(for m: Message) -> Price? {
+        guard m.speed == "standard", let e = entries[Self.normalize(m.model)] else { return nil }
+        if let l = e.long, m.tokens.prompt > l.limit { return l.price }
+        return e.price
+    }
+
+    /// `claude-x-20260101` ve `claude-x[1m]` → `claude-x`
+    static func normalize(_ model: String) -> String {
+        model.replacing(/\[.*\]$/, with: "").replacing(/-\d{8}$/, with: "")
+    }
+
+    /// Kaynak: Anthropic belgeleri, 3 Kasım 2026 kopyası.
+    public static let builtin = PriceTable([
+        "claude-fable-5-2": Entry(Price(8, 40, read: 0.2)),
+        "claude-fable-5-1": Entry(Price(10, 50, read: 0.25)),
+        "claude-fable-5": Entry(Price(10, 50, read: 1)),
+        "claude-opus-5-5": Entry(Price(4, 20, read: 0.2)),
+        "claude-opus-5": Entry(Price(5, 25, read: 0.5)),
+        "claude-opus-4-8": Entry(Price(5, 25, read: 0.5)),
+        "claude-opus-4-7": Entry(Price(5, 25, read: 0.5)),
+        "claude-opus-4-6": Entry(Price(5, 25, read: 0.5)),
+        "claude-sonnet-5-5": Entry(Price(2, 10, read: 0.1)),
+        "claude-sonnet-5": Entry(Price(2, 10, read: 0.2)),
+        "claude-sonnet-4-6": Entry(Price(3, 15, read: 0.3)),
+        "claude-haiku-5-5": Entry(Price(0.1, 0.5, read: 0.01), long: (100_000, Price(0.5, 2.5, read: 0.05))),
+        "claude-haiku-4-5": Entry(Price(1, 5, read: 0.1)),
+    ])
+}

@@ -1,0 +1,129 @@
+import Foundation
+
+public struct UsageRecord: Equatable, Sendable {
+    public var key: String
+    public var time: Date
+    public var model: String
+    public var speed: String
+    public var tokens: TokenCounts
+}
+
+public enum ToolName {
+    /// mcp__sunucu__araç → sunucu; diğer araçlarda nil.
+    public static func server(_ name: String) -> String? {
+        guard name.hasPrefix("mcp__") else { return nil }
+        let rest = name.dropFirst(5)
+        guard let r = rest.range(of: "__"), r.lowerBound > rest.startIndex else { return nil }
+        return String(rest[..<r.lowerBound])
+    }
+
+    /// Arayüzde: MCP araçları sunucuya toplanır.
+    public static func display(_ name: String) -> String {
+        server(name).map { UUID(uuidString: $0) == nil ? "\($0) (MCP)" : "connector (MCP)" } ?? name
+    }
+
+    /// Claude uygulamasının ya da bağlayıcıların getirdikleri: kullanıcının eklediği MCP sayılmaz.
+    static func isBuiltIn(_ server: String) -> Bool {
+        server.hasPrefix("ccd_") || server.hasPrefix("Claude_") || UUID(uuidString: server) != nil
+            || ["visualize", "terminal", "mcp-registry", "scheduled-tasks", "claude-in-chrome"].contains(server)
+    }
+}
+
+public enum LogEvent: Equatable, Sendable {
+    case usage(UsageRecord)
+    case cwd(String)
+    case title(String, custom: Bool)
+    case limit(at: Date, resetsAt: Date)
+    case toolUse(id: String, time: Date, name: String)
+    /// Yalnız boy: sonuç metni saklanmaz. Görseller karakterle ölçülmez, ayrı sayılır.
+    case toolResult(id: String, chars: Int, images: Int, error: Bool)
+    case mcpLoaded(server: String)
+}
+
+/// JSONL satırlarını olaylara çevirir. Log formatı resmî API değil: tanımadığı,
+/// bozuk ya da eksik satırı sessizce atlar, asla hata fırlatmaz.
+public enum LogParser {
+    // Bayt ön elemesi: satırların çoğu JSON olarak hiç açılmaz.
+    // Metin içindeki alıntılar \"usage\" biçiminde kaçırıldığı için eşleşmez.
+    private static let usage = Data("\"usage\"".utf8)
+    private static let aiTitle = Data("\"ai-title\"".utf8)
+    private static let customTitle = Data("\"custom-title\"".utf8)
+    private static let quota = Data("\"quotaLimits\"".utf8)
+    private static let toolResult = Data("\"tool_result\"".utf8)
+    private static let toolDelta = Data("\"deferred_tools_delta\"".utf8)
+    private static let cwd = Data("\"cwd\"".utf8)
+
+    public static func parse(line: Data, needsCwd: Bool) -> [LogEvent] {
+        func has(_ d: Data) -> Bool { line.range(of: d) != nil }
+        guard has(usage) || has(aiTitle) || has(customTitle) || has(quota) || has(toolResult) || has(toolDelta) || (needsCwd && has(cwd)),
+              let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any]
+        else { return [] }
+
+        var events: [LogEvent] = []
+        if needsCwd, let c = o["cwd"] as? String, !c.isEmpty { events.append(.cwd(c)) }
+
+        switch o["type"] as? String {
+        case "ai-title":
+            if let t = o["aiTitle"] as? String, !t.isEmpty { events.append(.title(t, custom: false)) }
+        case "custom-title":
+            if let t = o["customTitle"] as? String, !t.isEmpty { events.append(.title(t, custom: true)) }
+        case "assistant":
+            guard let time = (o["timestamp"] as? String).flatMap(date) else { break }
+            if o["error"] as? String == "rate_limit",
+               let q = o["quotaLimits"] as? [String: Any],
+               q["rateLimitType"] as? String ?? "five_hour" == "five_hour",
+               let r = (q["resetsAt"] as? NSNumber)?.doubleValue {
+                events.append(.limit(at: time, resetsAt: Date(timeIntervalSince1970: r)))
+            }
+            if let u = usageRecord(o, time) { events.append(.usage(u)) }
+            for b in blocks(o) where b["type"] as? String == "tool_use" {
+                if let id = b["id"] as? String, let name = b["name"] as? String {
+                    events.append(.toolUse(id: id, time: time, name: name))
+                }
+            }
+        case "user":
+            for b in blocks(o) where b["type"] as? String == "tool_result" {
+                guard let id = b["tool_use_id"] as? String else { continue }
+                let parts = b["content"] as? [[String: Any]] ?? []
+                // Karakter = Unicode kod noktası; token tahmini bunun dörtte biri.
+                let text = (b["content"] as? String).map { [$0] } ?? parts.compactMap { $0["text"] as? String }
+                events.append(.toolResult(id: id, chars: text.reduce(0) { $0 + $1.unicodeScalars.count },
+                                          images: parts.count { $0["type"] as? String == "image" },
+                                          error: b["is_error"] as? Bool ?? false))
+            }
+        case "attachment":
+            guard let a = o["attachment"] as? [String: Any], a["type"] as? String == "deferred_tools_delta" else { break }
+            let servers = Set((a["addedNames"] as? [String] ?? []).compactMap(ToolName.server))
+            events += servers.sorted().map { .mcpLoaded(server: $0) }
+        default: break
+        }
+        return events
+    }
+
+    private static func blocks(_ o: [String: Any]) -> [[String: Any]] {
+        (o["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+    }
+
+    private static func usageRecord(_ o: [String: Any], _ time: Date) -> UsageRecord? {
+        guard let m = o["message"] as? [String: Any],
+              let u = m["usage"] as? [String: Any],
+              let model = m["model"] as? String, model != "<synthetic>",
+              let id = (m["id"] as? String) ?? (o["uuid"] as? String)
+        else { return nil }
+        func n(_ d: [String: Any], _ k: String) -> Int { max(0, (d[k] as? NSNumber)?.intValue ?? 0) }
+        let written = n(u, "cache_creation_input_tokens")
+        let split = u["cache_creation"] as? [String: Any] ?? [:]
+        let h = n(split, "ephemeral_1h_input_tokens")
+        // Dağılım yoksa ya da eksikse kalan 5 dk sayılır (API'nin varsayılanı).
+        let tokens = TokenCounts(input: n(u, "input_tokens"), output: n(u, "output_tokens"),
+                                 write5m: max(written - h, n(split, "ephemeral_5m_input_tokens")),
+                                 write1h: h, cacheRead: n(u, "cache_read_input_tokens"))
+        return UsageRecord(key: id + "|" + (o["requestId"] as? String ?? ""), time: time, model: model,
+                           speed: u["speed"] as? String ?? "standard", tokens: tokens)
+    }
+
+    static func date(_ s: String) -> Date? {
+        (try? Date(s, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+            ?? (try? Date(s, strategy: Date.ISO8601FormatStyle()))
+    }
+}

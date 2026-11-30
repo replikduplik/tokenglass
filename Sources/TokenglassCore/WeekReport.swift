@@ -1,0 +1,49 @@
+import Foundation
+
+/// Hafta sekmesinin verisi: pazartesiden bugüne bu hafta, yanında geçen haftanın tamamı.
+public struct WeekReport: Equatable, Sendable {
+    public struct Day: Equatable, Sendable, Identifiable {
+        /// 0 = pazartesi
+        public var id: Int
+        public var this = Summary()
+        public var last = Summary()
+        /// Bu haftanın henüz gelmemiş günü: sıfır kullanım değil, veri yok.
+        public var isFuture: Bool
+    }
+
+    public var this = Summary()
+    public var last = Summary()
+    public var days: [Day]
+
+    /// `messages` en az `start(for:)` anından itibaren olmalı; fazlası ayıklanır.
+    public init(messages: [Message], now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
+        // Hafta, sistem ayarından bağımsız pazartesi başlar. Sınırlar takvimle: gün hep 24 saat değil.
+        let start = Self.start(for: now, calendar: calendar)
+        let bounds = (0...14).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+        days = (0..<7).map { Day(id: $0, isFuture: bounds[7 + $0] > now) }
+        for m in messages where m.time >= start && m.time <= now {
+            guard let i = bounds.lastIndex(where: { $0 <= m.time }), i < 14 else { continue }
+            if i < 7 {
+                days[i].last.add(m, prices)
+                last.add(m, prices)
+            } else {
+                days[i - 7].this.add(m, prices)
+                this.add(m, prices)
+            }
+        }
+    }
+
+    /// Geçen haftanın pazartesi 00:00'ı.
+    public static func start(for now: Date, calendar: Calendar = .current) -> Date {
+        let today = calendar.startOfDay(for: now)
+        let sinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
+        return calendar.date(byAdding: .day, value: -sinceMonday - 7, to: today)!
+    }
+
+    public var peak: Int { days.map { max($0.this.tokens.total, $0.last.tokens.total) }.max() ?? 0 }
+}
+
+extension TokenCounts {
+    /// Yeni iş: okudu + yazdı (hatırlama hariç).
+    public var fresh: Int { read + wrote }
+}

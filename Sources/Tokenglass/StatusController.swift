@@ -1,0 +1,156 @@
+import AppKit
+import Observation
+import SwiftUI
+
+/// Menü çubuğu düğmesi ve paneli. MenuBarExtra yerine elle: onun penceresi içerik
+/// boyu değişince menü çubuğundan kopuyor ve konumuna karışılamıyor.
+@MainActor
+final class StatusController: NSObject, NSApplicationDelegate {
+    private let model = PanelModel()
+    private var item: NSStatusItem!
+    private(set) var panel: MenuPanel!
+    let bigState = BigWindowState()
+    private var outside: Any?
+    private(set) lazy var window = BigWindow(model: model, state: bigState) { [weak self] in self?.backToPanel() }
+
+    static let width: CGFloat = 360
+    private static let gap: CGFloat = 4
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.target = self
+        item.button?.action = #selector(toggle)
+        item.button?.sendAction(on: .leftMouseDown)
+        panel = MenuPanel(content: PanelRoot(model: model, openWindow: { [weak self] in self?.openWindow($0) }) { [weak self] in
+            self?.setHeight($0)
+        })
+        panel.onCancel = { [weak self] in self?.close() }
+        trackTitle()
+        model.start()
+
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            center.addObserver(self, selector: #selector(contextChanged(_:)), name: name, object: nil)
+        }
+    }
+
+    private func trackTitle() {
+        withObservationTracking {
+            item.button?.title = model.menuTitle
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.trackTitle() }
+        }
+    }
+
+    // MARK: Aç / kapat
+
+    @objc func toggle() { panel.isVisible ? close() : open() }
+
+    private func open() {
+        place(height: panel.frame.height)
+        panel.makeKeyAndOrderFront(nil)
+        item.button?.highlight(true)
+        Task { await model.refresh() }
+        outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated {
+                // Menü düğmesine tıklama toggle'a ait; burada da kapatılırsa panel hemen yeniden açılır.
+                guard let self, self.anchor?.contains(NSEvent.mouseLocation) != true else { return }
+                self.close()
+            }
+        }
+    }
+
+    func openWindow(_ page: PanelTab) {
+        bigState.page = page
+        bigState.wheel.reset()
+        close()
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func backToPanel() {
+        window.close()
+        if !panel.isVisible { open() }
+    }
+
+    private func close() {
+        if let outside { NSEvent.removeMonitor(outside) }
+        outside = nil
+        panel.orderOut(nil)
+        item.button?.highlight(false)
+    }
+
+    @objc private func contextChanged(_ note: Notification) {
+        let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        if panel.isVisible, app != .current { close() }
+    }
+
+    // MARK: Konum
+
+    /// Menü düğmesinin ekrandaki yeri.
+    var anchor: NSRect? { item.button?.window?.frame }
+
+    private func setHeight(_ height: CGFloat) {
+        guard height > 0, abs(panel.frame.height - height) > 0.5 else { return }
+        place(height: height)
+    }
+
+    /// Üst kenar her zaman menü çubuğuna bağlı; boy yalnızca aşağı doğru değişir.
+    private func place(height: CGFloat) {
+        guard let anchor else { return }
+        let screen = (item.button?.window?.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        // Menü yazısı uzayınca düğme kayar; panel açıkken yana sıçramasın.
+        let x = panel.isVisible ? panel.frame.minX : min(max(anchor.minX, screen.minX + 8), screen.maxX - Self.width - 8)
+        panel.setFrame(NSRect(x: x, y: anchor.minY - Self.gap - height, width: Self.width, height: height), display: true)
+    }
+}
+
+/// Panel içeriği. Doğal boyunu bildirir; pencere o boya getirilene kadar üste yaslı kalır.
+private struct PanelRoot: View {
+    let model: PanelModel
+    let openWindow: (PanelTab) -> Void
+    let resize: (CGFloat) -> Void
+
+    var body: some View {
+        Panel(data: model.data, error: model.error, openWindow: openWindow)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+final class MenuPanel: NSPanel {
+    var onCancel: () -> Void = {}
+
+    init(content: some View) {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: StatusController.width, height: 300),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        level = .popUpMenu
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        animationBehavior = .none
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+
+        let blur = NSVisualEffectView()
+        blur.material = .hudWindow
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.appearance = NSAppearance(named: .darkAqua)
+        blur.wantsLayer = true
+        blur.layer?.cornerRadius = 16
+        blur.layer?.cornerCurve = .continuous
+        blur.layer?.masksToBounds = true
+        let host = NSHostingView(rootView: content)
+        host.sizingOptions = [] // boyu biz veriyoruz
+        host.autoresizingMask = [.width, .height]
+        host.frame = blur.bounds
+        blur.addSubview(host)
+        contentView = blur
+    }
+
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { onCancel() }
+}

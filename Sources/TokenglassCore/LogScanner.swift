@@ -1,0 +1,114 @@
+import Foundation
+
+public struct LogFile: Equatable, Sendable {
+    public var path: String
+    public var inode: UInt64
+    public var birth: Date
+    public var size: UInt64
+    /// Sohbet kimliği dosya yolundan gelir; satırlardaki sessionId güvenilmez.
+    public var chatID: String
+    public var isSubagent: Bool
+}
+
+public struct ScanResult: Equatable, Sendable {
+    public var files = 0
+    public var changedFiles = 0
+    public var bytes: UInt64 = 0
+    public var newMessages = 0
+    /// Okunamayan dosyalar; tarama bunlar yüzünden durmaz.
+    public var failed: [String] = []
+
+    public init() {}
+}
+
+/// `~/.claude/projects` altını artımlı okur: dosya başına son tam satırın konumu saklanır.
+public struct LogScanner: Sendable {
+    public let root: URL
+    let store: Store
+    let chunk: Int
+
+    public init(root: URL = LogScanner.defaultRoot, store: Store, chunkSize: Int = 1 << 20) {
+        self.root = root
+        self.store = store
+        chunk = chunkSize
+    }
+
+    public static var defaultRoot: URL {
+        let base = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
+        return base.appending(path: "projects")
+    }
+
+    @discardableResult
+    public func scan() throws -> ScanResult {
+        var result = ScanResult()
+        for file in files() {
+            result.files += 1
+            do {
+                let saved = try store.position(of: file.path)
+                // Dosya değiştirildiyse ya da kısaldıysa baştan; kayıtlar tekilleştiği için güvenli.
+                let fresh = saved.map { $0.inode != file.inode || $0.offset > file.size } ?? true
+                let start = fresh ? 0 : saved!.offset
+                if !fresh, start == file.size { continue }
+                let out = try read(file, from: start, cwd: fresh ? nil : saved!.cwd)
+                if out.bytes > 0 { result.changedFiles += 1 }
+                result.bytes += out.bytes
+                result.newMessages += out.new
+            } catch {
+                result.failed.append("\(file.path): \(error)")
+            }
+        }
+        return result
+    }
+
+    func files() -> [LogFile] {
+        // Yol tabanlı numaralandırma: URL'lerin /var ↔ /private/var çözümü göreli yolu bozmasın.
+        guard let e = FileManager.default.enumerator(atPath: root.path(percentEncoded: false)) else { return [] }
+        var list: [LogFile] = []
+        while let rel = e.nextObject() as? String {
+            guard rel.hasSuffix(".jsonl") else { continue }
+            let parts = rel.split(separator: "/").map(String.init)
+            let path = root.appending(path: rel).path(percentEncoded: false)
+            guard parts.count >= 2,
+                  let a = try? FileManager.default.attributesOfItem(atPath: path),
+                  a[.type] as? FileAttributeType == .typeRegular,
+                  let size = (a[.size] as? NSNumber)?.uint64Value,
+                  let inode = (a[.systemFileNumber] as? NSNumber)?.uint64Value,
+                  let birth = a[.creationDate] as? Date
+            else { continue }
+            let chat = parts[1].hasSuffix(".jsonl") ? String(parts[1].dropLast(6)) : parts[1]
+            list.append(LogFile(path: path, inode: inode, birth: birth, size: size,
+                                chatID: chat, isSubagent: parts.contains("subagents")))
+        }
+        // Eskiden yeniye: ilk taramada mesaj doğrudan gerçek sahibine yazılır.
+        return list.sorted { ($0.birth, $0.path) < ($1.birth, $1.path) }
+    }
+
+    private func read(_ file: LogFile, from start: UInt64, cwd: String?) throws -> (bytes: UInt64, new: Int) {
+        let h = try FileHandle(forReadingFrom: URL(filePath: file.path))
+        defer { try? h.close() }
+        try h.seek(toOffset: start)
+        var offset = start, cwd = cwd, new = 0
+        var buffer = Data()
+        while let piece = try autoreleasepool(invoking: { try h.read(upToCount: chunk) }), !piece.isEmpty {
+            let searchFrom = buffer.count
+            buffer.append(piece)
+            // Yazılmakta olan son satır bir sonraki taramaya kalır.
+            guard let end = buffer[(buffer.startIndex + searchFrom)...].lastIndex(of: 10) else { continue }
+            var events: [LogEvent] = []
+            for line in buffer[buffer.startIndex...end].split(separator: 10) {
+                autoreleasepool {
+                    for ev in LogParser.parse(line: line, needsCwd: cwd == nil) {
+                        if case .cwd(let c) = ev { cwd = c } else { events.append(ev) }
+                    }
+                }
+            }
+            let used = buffer.distance(from: buffer.startIndex, to: end) + 1
+            offset += UInt64(used)
+            // Konum ve kayıtlar tek işlemde: yarıda kesilen tarama veri kaçırmaz.
+            new += try store.ingest(events, file: file, cwd: cwd, offset: offset)
+            buffer = Data(buffer.dropFirst(used))
+        }
+        return (offset - start, new)
+    }
+}

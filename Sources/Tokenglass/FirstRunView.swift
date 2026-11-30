@@ -1,0 +1,30 @@
+import SwiftUI
+
+/// Hiç kayıt yokken panel: ne beklendiği ve neyin okunduğu. Sıfırlarla dolu sekmeler gösterilmez.
+struct FirstRunView: View {
+    let state: FirstRun
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.system(size: 20, weight: .semibold))
+            Text(detail)
+            Text("Everything stays on this Mac. Tokenglass keeps counts, project paths, session titles and tool names, not your conversations.")
+                .font(.system(size: 13)).foregroundStyle(Style.soft)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var title: String {
+        switch state {
+        case .noFolder: "No Claude Code logs found"
+        case .noUsage: "Waiting for your first message"
+        }
+    }
+
+    private var detail: String {
+        switch state {
+        case .noFolder(let path): "Tokenglass looks in \(path). Use Claude Code on this Mac and your usage shows up here."
+        case .noUsage(let path): "\(path) has no usage yet. Send a message in Claude Code and your numbers show up here, usually within 30 seconds."
+        }
+    }
+}
