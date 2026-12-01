@@ -1,8 +1,33 @@
+<div align="center">
+
+<img src="assets/icon.png" width="128" height="128" alt="">
+
 # Tokenglass
 
 See your Claude Code usage from the macOS menu bar: how much, when, and why.
 
+[![Latest release](https://img.shields.io/github/v/release/replikduplik/tokenglass?label=release)](https://github.com/replikduplik/tokenglass/releases/latest)
+![macOS 15 or later](https://img.shields.io/badge/macOS-15%2B-blue)
+![Apple silicon](https://img.shields.io/badge/Apple%20silicon-arm64-blue)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+</div>
+
 ![The four Tokenglass panels, shown with sample data](assets/screenshot.png)
+
+Tokenglass reads the logs Claude Code already keeps on your Mac. No account or API key needed, and no usage data leaves your Mac.
+
+## Install
+
+```sh
+brew install --cask replikduplik/tap/tokenglass
+```
+
+Or download the DMG from the [latest release](https://github.com/replikduplik/tokenglass/releases/latest), open it and drag Tokenglass to Applications.
+
+Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automatically, click the gear in the panel and choose **Open at Login**.
+
+## What it shows
 
 - **Today**: tokens and estimated cost so far, compared with your usual day, by project.
 - **Week**: this week against last week, day by day.
@@ -15,26 +40,36 @@ Each tab opens a larger page with the details.
 | --- | --- |
 | ![Two glasses comparing yesterday and today by project](assets/window-today.png) | ![The most expensive sessions of the week and how the context of one grew](assets/window-why.png) |
 
-## Install
+## Updating and uninstalling
 
-Requires macOS 15 or later on an Apple silicon Mac.
+Tokenglass tells you when a new version is available, however you installed it. To check now, click the gear and choose **Check for Updates…**. Changes are listed in the [changelog](CHANGELOG.md).
 
-With [Homebrew](https://brew.sh):
+To uninstall, quit Tokenglass and move it to the Trash, or with Homebrew:
 
 ```sh
-brew install --cask replikduplik/tap/tokenglass
+brew uninstall --cask tokenglass
 ```
 
-Or download the DMG from the [latest release](https://github.com/replikduplik/tokenglass/releases/latest), open it and drag Tokenglass to Applications.
+Your usage history stays on your Mac. To move it and your settings to the Trash as well, add `--zap`. Tokenglass cannot rebuild the days whose logs Claude Code has already deleted.
 
-To start it automatically, click the gear in the panel and choose **Open at Login**.
+## Questions
 
-## About the numbers
+**Are the dollar amounts my bill?**
+No. They estimate what the same usage would cost on the API. On a subscription they are not what you pay.
 
-- Dollar amounts estimate what the same usage would cost on the API. They are not your bill, and on a subscription they are not what you pay.
-- Prices are built in. Usage with an unknown price counts toward tokens, but not dollars.
-- Five-hour windows are estimates based on your activity.
-- Only Claude Code on this Mac is counted. Conversations on claude.ai and sessions in Claude Cowork are not.
+**Why is some usage not included in the dollar amounts?**
+Prices are built in. Usage with an unknown price, such as a newer model or fast mode, counts toward tokens but not dollars.
+
+**Does it count claude.ai?**
+No. Only Claude Code on this Mac is counted, not conversations on claude.ai or sessions in Claude Cowork.
+
+**How accurate are the five-hour windows?**
+They are estimates based on your activity.
+
+**Where is my usage?**
+If none is found in `~/.claude/projects`, for example because you set `CLAUDE_CONFIG_DIR`, Tokenglass lets you choose another folder.
+
+Found a problem? [Open an issue](https://github.com/replikduplik/tokenglass/issues).
 
 ## Privacy
 
