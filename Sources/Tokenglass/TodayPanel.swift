@@ -4,7 +4,7 @@ import TokenglassCore
 struct TodayPanel: View {
     let r: TodayReport
 
-    private let soft = Style.soft
+    private var soft: Color { Style.soft }
     private let shownProjects = 3
     @State private var expanded = false
 
@@ -14,6 +14,7 @@ struct TodayPanel: View {
                 HStack(alignment: .firstTextBaseline) {
                     (Text(Format.tokens(r.today.tokens.total)).font(.system(size: 42, weight: .semibold))
                         + Text(" tokens").font(.system(size: 18, weight: .semibold)))
+                        .foregroundStyle(Style.hero)
                     Spacer(minLength: 12)
                     Text("≈ " + Format.dollars(r.today.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(soft)
                 }
@@ -54,7 +55,7 @@ struct TodayPanel: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.07), in: .rect(cornerRadius: 10))
+        .background(Style.tile, in: .rect(cornerRadius: 10))
         .accessibilityElement(children: .combine)
         .help(hint)
     }
@@ -68,7 +69,7 @@ struct TodayPanel: View {
                     Spacer()
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium))
                 }
-                .foregroundStyle(Color(hex: 0xA9D0FB))
+                .foregroundStyle(Style.link)
                 .frame(height: 32)
                 .contentShape(.rect)
             }
@@ -104,7 +105,7 @@ struct TodayPanel: View {
             }
             GeometryReader { g in
                 UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3)
-                    .fill(Style.accent)
+                    .fill(Style.bar)
                     .frame(width: max(2, g.size.width * Double(p.summary.tokens.total) / Double(max(1, largest))))
             }
             .frame(height: 6)

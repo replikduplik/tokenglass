@@ -1,16 +1,6 @@
 import SwiftUI
 import TokenglassCore
 
-enum Style {
-    static let text = Color(red: 0.953, green: 0.965, blue: 0.976)   // #f3f6f9
-    static let soft = Color(red: 0.81, green: 0.847, blue: 0.882)    // #cfd8e1
-    static let accent = Color(red: 0.427, green: 0.694, blue: 0.969) // #6db1f7
-    static let muted = Color(red: 0.486, green: 0.529, blue: 0.576)  // #7c8793
-    static let card = Color(hex: 0x1E3142)
-    static let selected = Color(hex: 0x33658F)
-    static let ground = Color(red: 0.086, green: 0.118, blue: 0.153) // #161e27
-}
-
 enum PanelTab: String, CaseIterable, Identifiable {
     case today = "Today", week = "Week", rhythm = "Rhythm", why = "Why"
     var id: Self { self }
@@ -53,7 +43,7 @@ struct Panel: View {
             }
             .padding(EdgeInsets(top: 18, leading: 8, bottom: 12, trailing: 8))
             if let error {
-                Text(error).font(.system(size: 12)).foregroundStyle(.orange).padding([.horizontal, .bottom], 8)
+                Text(error).font(.system(size: 12)).foregroundStyle(Style.warning).padding([.horizontal, .bottom], 8)
             }
             Divider()
             // Yalnızca büyük sayfası hazır olan sekmede.
@@ -69,7 +59,7 @@ struct Panel: View {
                     Image(systemName: "gearshape").font(.system(size: 14)).frame(width: 28, height: 24).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Style.soft)
+                .foregroundStyle(Style.gear)
                 .padding(.vertical, -4)
                 .padding(.leading, -7)
                 .accessibilityLabel("Settings")
@@ -78,7 +68,7 @@ struct Panel: View {
                     Button("Update to \(update)", action: installUpdate)
                         .buttonStyle(.plain)
                         .font(.system(size: 13))
-                        .foregroundStyle(Color(hex: 0xA9D0FB))
+                        .foregroundStyle(Style.link)
                         .lineLimit(1)
                         .padding(.leading, -3)
                 }
@@ -96,13 +86,23 @@ struct Panel: View {
         .font(.system(size: 14))
         .monospacedDigit()
         .foregroundStyle(Style.text)
-        .background(Style.ground.opacity(0.86))
+        .background {
+            switch ThemeState.shared.theme {
+            case .standard: Style.ground.opacity(0.86)
+            case .neonCoast: NeonScene.panel
+            }
+        }
+        .overlay {
+            if let neon = Style.neon {
+                RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(neon.opacity(0.45)).allowsHitTesting(false)
+            }
+        }
         .environment(\.colorScheme, .dark)
     }
 
     private func wide(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).foregroundStyle(Color(hex: 0xA9D0FB)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+            Text(label).foregroundStyle(Style.link).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -117,7 +117,7 @@ struct Panel: View {
                 .buttonStyle(.plain)
                 .background {
                     if t == tab {
-                        RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.2)).matchedGeometryEffect(id: "pill", in: pill)
+                        RoundedRectangle(cornerRadius: 8).fill(Style.pill).matchedGeometryEffect(id: "pill", in: pill)
                     }
                 }
                 .accessibilityAddTraits(t == tab ? .isSelected : [])
@@ -125,7 +125,7 @@ struct Panel: View {
         }
         .padding(3)
         .frame(height: 44)
-        .background(.white.opacity(0.07), in: .rect(cornerRadius: 10))
+        .background(Style.tile, in: .rect(cornerRadius: 10))
         // Animasyon yalnızca hapta: boy da animasyonlanırsa pencereyle ayrışır ve başlıklar kayar.
         .animation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.2), value: tab)
         .geometryGroup()
@@ -135,12 +135,6 @@ struct Panel: View {
         let all = PanelTab.allCases
         direction = all.firstIndex(of: t)! < all.firstIndex(of: tab)! ? -28 : 28
         tab = t
-    }
-}
-
-extension Color {
-    init(hex: Int) {
-        self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 }
 

@@ -42,9 +42,16 @@ final class StatusController: NSObject, NSApplicationDelegate {
     private func trackTitle() {
         withObservationTracking {
             let title = model.menuTitle
-            item.button?.title = title
-            item.button?.image = model.update == nil ? nil : Self.dot
-            item.button?.imagePosition = model.update == nil ? .noImage : .imageLeading
+            switch ThemeState.shared.theme {
+            case .standard:
+                item.button?.title = title
+                item.button?.image = model.update == nil ? nil : Self.dot
+                item.button?.imagePosition = model.update == nil ? .noImage : .imageLeading
+            case .neonCoast:
+                item.button?.title = ""
+                item.button?.image = NeonLabel.image(title, update: model.update != nil)
+                item.button?.imagePosition = .imageOnly
+            }
             item.button?.setAccessibilityLabel(model.update == nil ? title : "\(title), update available")
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackTitle() }

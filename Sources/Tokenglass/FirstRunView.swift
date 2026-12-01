@@ -6,7 +6,7 @@ struct FirstRunView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 20, weight: .semibold))
+            Text(title).font(.system(size: 20, weight: .semibold)).foregroundStyle(Style.hero)
             Text(detail)
             Text("Everything stays on this Mac. Tokenglass keeps counts, project paths, session titles and tool names, not your conversations.")
                 .font(.system(size: 13)).foregroundStyle(Style.soft)

@@ -6,9 +6,9 @@ struct WhyPanel: View {
     @State var open: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let remembered = Color(red: 0.663, green: 0.816, blue: 0.984) // #a9d0fb
-    private let read = Color(red: 0.294, green: 0.576, blue: 0.871)       // #4b93de
-    private let wrote = Color(red: 0.851, green: 0.475, blue: 0.247)      // #d9793f
+    private var remembered: Color { Style.panelKinds[0] }
+    private var read: Color { Style.panelKinds[1] }
+    private var wrote: Color { Style.panelKinds[2] }
 
     var body: some View {
         if r.costs.total <= 0 {
@@ -16,7 +16,7 @@ struct WhyPanel: View {
                 .font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                Text(headline).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(headline).foregroundStyle(Style.hero).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                 bar
                 VStack(spacing: 0) {
                     let p = r.costs.percents

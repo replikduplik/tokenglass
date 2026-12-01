@@ -66,10 +66,10 @@ struct RecapCard: View {
         let n = r.days[i], peak = max(1, r.days.max() ?? 1)
         return VStack(spacing: 4) {
             // Doluluk en yoğun güne göre; küçük ama var olan kullanım görünür kalır.
-            Rectangle().fill(Color(hex: 0x5FABF5))
+            Rectangle().fill(Style.line)
                 .frame(height: n == 0 ? 0 : max(3, 34 * Double(n) / Double(peak)))
                 .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .bottom)
-                .background(Color(hex: 0x0F1A24))
+                .background(Style.well)
                 .clipShape(.rect(cornerRadius: 6))
             Text(short[i]).font(.system(size: 12)).foregroundStyle(Style.soft)
         }

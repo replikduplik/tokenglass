@@ -50,7 +50,7 @@ struct RacePage: View {
     private func chip(_ d: RaceReport.Day) -> some View {
         Button { select(d.id) } label: {
             HStack(spacing: 8) {
-                Circle().fill(d.state == .future ? Style.muted : RaceChart.blue.color).frame(width: 10, height: 10)
+                Circle().fill(d.state == .future ? Style.muted : RaceChart.blue.color).overlay { Circle().strokeBorder(Style.ring) }.frame(width: 10, height: 10)
                 Text(short[d.id]).font(.system(size: 14))
             }
             .padding(.horizontal, 14)
@@ -108,20 +108,16 @@ private struct RaceHeadline: View {
         let a = Int(p), b = min(a + 1, r.weeks.count - 1), t = p - Double(a), n = min(Int(p.rounded()), r.weeks.count - 1)
         let lead = t > 0 && r.isComparable(a) && r.isComparable(b)
             ? Int(Double(r.weeks[a].race.lead) * (1 - t) + Double(r.weeks[b].race.lead) * t) : nil
-        Text(r.headline(n, lead: lead)).font(.system(size: 34, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+        Text(r.headline(n, lead: lead)).foregroundStyle(Style.hero).font(.system(size: 34, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
             .frame(width: 880, alignment: .leading)
     }
 }
 
 /// Her haftanın rolü tekerleğin konumundan gelir: 0 = seçili (mavi), 1 = bir önceki (gri), dışı solar.
 private struct RaceChart: View {
-    struct RGB {
-        var r, g, b: Double
-        var color: Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
-        func mix(_ o: RGB, _ t: Double) -> RGB { RGB(r: r + (o.r - r) * t, g: g + (o.g - g) * t, b: b + (o.b - b) * t) }
-    }
-    static let blue = RGB(r: 0x5F, g: 0xAB, b: 0xF5), gray = RGB(r: 0x8C, g: 0x9A, b: 0xA8)
-    static let left = 50.0, width = 700.0, bottom = 323.0, height = 300.0, ground = Color(hex: 0x14212D)
+    static var blue: RGB { Style.race }
+    static var gray: RGB { Style.raceBefore }
+    static let left = 50.0, width = 700.0, bottom = 323.0, height = 300.0
 
     let r: HistoryReport
     let wheel: WheelState
@@ -134,6 +130,8 @@ private struct RaceChart: View {
 
     var body: some View {
         let p = min(max(wheel.pos, 0), Double(r.weeks.count - 1))
+        // Canvas'ın içindeki okuma izlenmez; tema değişince yeniden çizilsin.
+        let _ = ThemeState.shared.theme
         Canvas { ctx, _ in draw(&ctx, p) }
     }
 
@@ -146,7 +144,7 @@ private struct RaceChart: View {
         ctx.fill(Path(roundedRect: CGRect(x: x(Double(day)), y: 13, width: Self.width / 7, height: 310), cornerRadius: 10), with: .color(Style.card))
         for v in top < 3 ? [0] : RaceReport.ticks(upTo: Int(top)) {
             ctx.stroke(Path { $0.move(to: CGPoint(x: Self.left, y: y(v))); $0.addLine(to: CGPoint(x: Self.left + Self.width, y: y(v))) },
-                       with: .color(Color(hex: 0x2B3F52)), lineWidth: 1)
+                       with: .color(Style.grid), lineWidth: 1)
             ctx.draw(text(Format.tokens(v), 13, Style.soft), at: CGPoint(x: 42, y: y(v)), anchor: .trailing)
         }
         for (i, s) in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].enumerated() {
@@ -185,7 +183,7 @@ private struct RaceChart: View {
             // Grafiğin içinde kalan ad çizgiye binmesin.
             if l.x < Self.left + Self.width {
                 layer.fill(Path(roundedRect: CGRect(x: l.x - 3, y: l.y - size.height / 2, width: size.width + 6, height: size.height), cornerRadius: 4),
-                           with: .color(Self.ground.opacity(0.85)))
+                           with: .color(Style.window.opacity(0.85)))
             }
             layer.draw(label, at: CGPoint(x: l.x, y: l.y), anchor: .leading)
         }

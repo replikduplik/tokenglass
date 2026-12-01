@@ -15,6 +15,7 @@ struct WeekPanel: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(Text(Format.tokens(r.this.tokens.total)).font(.system(size: 42, weight: .semibold)))\(Text(" tokens").font(.system(size: 18, weight: .semibold)))")
+                        .foregroundStyle(Style.hero)
                     Spacer(minLength: 12)
                     Text("≈ " + Format.dollars(r.this.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(Style.soft)
                 }

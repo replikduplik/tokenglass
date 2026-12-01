@@ -58,11 +58,11 @@ struct BigWindowView: View {
                         .accessibilityAddTraits(p == state.page ? .isSelected : [])
                     }
                 }
-                if let error, data != nil { Text(error).foregroundStyle(.orange) }
+                if let error, data != nil { Text(error).foregroundStyle(Style.warning) }
                 Spacer()
                 Text("$ = est. API cost").foregroundStyle(Style.soft)
                 Button("Back to panel", action: backToPanel)
-                    .buttonStyle(.plain).font(.system(size: 15)).foregroundStyle(Color(hex: 0xA9D0FB))
+                    .buttonStyle(.plain).font(.system(size: 15)).foregroundStyle(Style.link)
                     .frame(height: 44).contentShape(.rect)
             }
             .font(.system(size: 13))
@@ -71,7 +71,12 @@ struct BigWindowView: View {
         .frame(width: BigWindow.size.width, height: BigWindow.size.height)
         .monospacedDigit()
         .foregroundStyle(Style.text)
-        .background(Color(hex: 0x14212D))
+        .background {
+            switch ThemeState.shared.theme {
+            case .standard: Style.window
+            case .neonCoast: NeonScene.window
+            }
+        }
         .environment(\.colorScheme, .dark)
         .ignoresSafeArea()
     }
@@ -100,11 +105,19 @@ final class BigWindow: NSWindow {
         isMovableByWindowBackground = true
         isReleasedWhenClosed = false
         appearance = NSAppearance(named: .darkAqua)
-        backgroundColor = NSColor(Color(hex: 0x14212D))
+        followTheme()
         let host = NSHostingView(rootView: BigRoot(model: model, state: state, backToPanel: backToPanel))
         host.sizingOptions = []
         contentView = host
         center()
+    }
+
+    private func followTheme() {
+        withObservationTracking {
+            backgroundColor = NSColor(Style.window)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followTheme() }
+        }
     }
 
     /// Uygulamanın menü çubuğu yok; alışılmış kısayollar burada.

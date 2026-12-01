@@ -3,7 +3,7 @@ import TokenglassCore
 
 @main
 enum Main {
-    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--guncelleme sürüm]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
+    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--guncelleme sürüm] [--tema neonCoast]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
     /// `main` senkron kalmalı: async olursa ana kuyruk NSApplication.run() boyunca kilitli kalır.
     @MainActor static func main() {
         let args = CommandLine.arguments
@@ -21,6 +21,9 @@ enum Main {
     }
 
     @MainActor private static func snapshot(to path: String, at: Date?, tab: PanelTab) async {
+        // Görüntü, kayıtlı seçimden bağımsız: aksi istenmedikçe varsayılan tema.
+        let flag = CommandLine.arguments.firstIndex(of: "--tema").map { CommandLine.arguments.dropFirst($0 + 1).first ?? "" }
+        ThemeState.shared.theme = flag.flatMap(AppTheme.init) ?? .standard
         let model = PanelModel()
         await model.refresh(at: at)
         let big = CommandLine.arguments.contains("--pencere")

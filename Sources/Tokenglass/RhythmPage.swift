@@ -6,7 +6,8 @@ struct RhythmPage: View {
     let r: RhythmReport
     @State private var hovered: Int?
 
-    private let blue = Color(hex: 0x5FABF5), gray = Color(hex: 0x8C9AA8)
+    private var blue: Color { Style.line }
+    private var gray: Color { Style.raceBefore.color }
     private let bottom = 336.0, unit = 46.0
 
     private var hour: Int { hovered ?? r.topHour ?? Calendar.current.component(.hour, from: Date()) }
@@ -15,7 +16,7 @@ struct RhythmPage: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Text(r.headline).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).frame(width: 880, alignment: .leading)
+            Text(r.headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).frame(width: 880, alignment: .leading)
             Text(r.subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).offset(y: 53)
             if r.this.slots + r.last.slots > 0 {
                 HStack {
@@ -47,7 +48,7 @@ struct RhythmPage: View {
         return ZStack(alignment: .topLeading) {
             ForEach([0, 1, 3, 5, 7], id: \.self) { n in
                 Path { $0.move(to: CGPoint(x: 46, y: y(n))); $0.addLine(to: CGPoint(x: 880, y: y(n))) }
-                    .stroke(Color(hex: 0x2B3F52), lineWidth: 1)
+                    .stroke(Style.grid, lineWidth: 1)
                 Text(n == 7 ? "7 days" : "\(n)").font(.system(size: 13)).foregroundStyle(Style.soft)
                     .fixedSize().frame(width: 40, height: 16, alignment: .trailing).offset(y: y(n) - 8)
             }

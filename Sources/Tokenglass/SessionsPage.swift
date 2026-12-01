@@ -6,14 +6,14 @@ struct SessionsPage: View {
     @State private var selected: String?
 
     private let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    private let toolColors = [Color(hex: 0x5FABF5), Color(hex: 0xD9793F), Color(hex: 0xF2C14E), Color(hex: 0x6D8195)]
-    private let kinds = [("Cache read", Color(hex: 0x8CC4FB)), ("Input + cache write", Color(hex: 0x3F88D8)), ("Output", Color(hex: 0xE28A4D))]
+    private var toolColors: [Color] { Style.tools }
+    private var kinds: [(String, Color)] { Array(zip(["Cache read", "Input + cache write", "Output"], Style.kinds)) }
 
     private var current: WhyPageReport.Session? { r.sessions.first { $0.id == selected } ?? r.sessions.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(r.headline).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+            Text(r.headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
             if current == nil {
                 Text("Sessions show up here with the first step that has a known price.")
                     .font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8)
@@ -105,7 +105,7 @@ struct SessionsPage: View {
         return ZStack(alignment: .topLeading) {
             ForEach(RaceReport.ticks(upTo: top), id: \.self) { v in
                 Path { $0.move(to: CGPoint(x: left, y: y(v))); $0.addLine(to: CGPoint(x: w, y: y(v))) }
-                    .stroke(Color(hex: 0x2B3F52), lineWidth: 1)
+                    .stroke(Style.grid, lineWidth: 1)
                 Text(Format.tokens(v)).font(.system(size: 13)).foregroundStyle(Style.soft)
                     .fixedSize().frame(width: 38, height: 16, alignment: .trailing).offset(y: y(v) - 8)
             }
@@ -113,10 +113,10 @@ struct SessionsPage: View {
                 guard let a = pts.first, let z = pts.last else { return }
                 p.addLines([CGPoint(x: a.x, y: bottom)] + pts + [CGPoint(x: z.x, y: bottom)])
             }
-            .fill(Color(hex: 0x2F6EA8).opacity(0.45))
-            Path { $0.addLines(pts) }.stroke(Color(hex: 0x5FABF5), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
+            .fill(Style.area)
+            Path { $0.addLines(pts) }.stroke(Style.line, style: StrokeStyle(lineWidth: 4, lineJoin: .round))
             if n > 0 {
-                Circle().fill(Color(hex: 0x5FABF5)).frame(width: 10, height: 10).offset(x: x(at) - 5, y: y(s.peak) - 5)
+                Circle().fill(Style.line).frame(width: 10, height: 10).offset(x: x(at) - 5, y: y(s.peak) - 5)
                 Text("peak \(Format.tokens(s.peak))").font(.system(size: 13)).foregroundStyle(Style.text)
                     .frame(width: 90, height: 16).offset(x: min(max(x(at) - 45, left), w - 90), y: y(s.peak) - 24)
             }

@@ -12,7 +12,7 @@ struct RhythmPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(r.headline).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(r.headline).foregroundStyle(Style.hero).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                 Text(r.subtitle).font(.system(size: 13)).foregroundStyle(Style.soft).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 5) {
@@ -38,7 +38,7 @@ struct RhythmPanel: View {
             Text(short[d]).font(.system(size: 13)).foregroundStyle(future ? Style.soft : Style.text).frame(width: left, alignment: .leading)
             ForEach(0..<24, id: \.self) { h in
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(q[h] > 0 ? Style.accent.opacity(shades[min(q[h], 4)]) : .white.opacity(future ? 0.03 : 0.07))
+                    .fill(q[h] > 0 ? Style.accent.opacity(shades[min(q[h], 4)]) : (future ? Style.future : Style.cell))
                     .frame(width: 10, height: 20)
                     .padding(.trailing, step - 10)
                     .help(String(format: "%@ %02d:00–%02d:00: ", short[d], h, (h + 1) % 24)
@@ -61,6 +61,6 @@ struct WindowLine: View {
     let r: RhythmReport
     var body: some View {
         Text(r.windowText).fontWeight(r.limited > 0 ? .semibold : .regular)
-            .foregroundStyle(r.limited > 0 ? AnyShapeStyle(.orange) : AnyShapeStyle(Style.soft))
+            .foregroundStyle(r.limited > 0 ? AnyShapeStyle(Style.warning) : AnyShapeStyle(Style.soft))
     }
 }

@@ -15,6 +15,15 @@ enum SettingsMenu {
         default: .off
         }
         menu.addItem(login)
+        let theme = NSMenuItem(title: "Theme", action: nil, keyEquivalent: "")
+        theme.submenu = NSMenu()
+        for t in AppTheme.allCases {
+            let choice = NSMenuItem(title: t.title, action: #selector(StatusController.selectTheme(_:)), keyEquivalent: "")
+            choice.representedObject = t.rawValue
+            choice.state = t == ThemeState.shared.theme ? .on : .off
+            theme.submenu?.addItem(choice)
+        }
+        menu.addItem(theme)
         menu.addItem(.separator())
         if let updater {
             let check = NSMenuItem(title: "Check for Updates…", action: #selector(StatusController.checkForUpdates), keyEquivalent: "")
@@ -54,7 +63,7 @@ enum SettingsMenu {
 extension StatusController {
     func showSettings() {
         let menu = SettingsMenu.make(updater: updater)
-        for item in menu.items where item.action != nil { item.target = self }
+        for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.action != nil { item.target = self }
         guard let view = panel.contentView else { return }
         menu.popUp(positioning: nil, at: NSPoint(x: 13, y: 8), in: view)
     }
@@ -63,6 +72,11 @@ extension StatusController {
     @objc func checkForUpdates() {
         close()
         updater?.check()
+    }
+
+    @objc func selectTheme(_ item: NSMenuItem) {
+        guard let raw = item.representedObject as? String, let theme = AppTheme(rawValue: raw) else { return }
+        ThemeState.shared.select(theme)
     }
 
     @objc func toggleLogin() {

@@ -14,8 +14,6 @@ struct GlassPage: View {
         _risen = State(initialValue: !animated)
     }
 
-    private static let colors = [0x2F78C4, 0x7FBCF7, 0xD9793F, 0xF2C14E, 0x58C7A5, 0xA58BE0].map(Color.init(hex:))
-    private let outline = Color(hex: 0x9FB4C7)
     private let size = CGSize(width: 880, height: 396)
 
     private var current: GlassReport.Project? {
@@ -24,7 +22,7 @@ struct GlassPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(headline).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).allowsHitTesting(false)
+            Text(headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).allowsHitTesting(false)
             Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8).allowsHitTesting(false)
             ZStack(alignment: .topLeading) {
                 glass("Yesterday", r.yesterday, \.yesterday).offset(x: 20, y: 10)
@@ -80,16 +78,17 @@ struct GlassPage: View {
         return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 ForEach(layers) { l in
-                    Rectangle().fill(l.color.opacity(l.id == current?.id ? 1 : 0.5))
-                        .frame(width: 180, height: l.height + 0.5).offset(y: l.y)
+                    Rectangle().fill(l.color.opacity(l.id == current?.id ? 1 : Style.dim))
+                        .frame(width: 180, height: max(l.height + Style.overlap, 0.5)).offset(y: l.y)
                         .onTapGesture { select(l.id) }
                 }
             }
             .frame(width: 180, height: 320, alignment: .topLeading)
             .scaleEffect(y: risen ? 1 : 0, anchor: .bottom)
             .clipShape(GlassShape(closed: true))
-            GlassShape(closed: false).stroke(outline, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            GlassShape(closed: false).stroke(Style.outline, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .frame(width: 180, height: 320)
+                .glow(Style.neon)
             VStack(spacing: 4) {
                 Text("\(name) · \(Format.tokens(side.tokens))").font(.system(size: 24, weight: .bold))
                 Text("≈ \(Format.dollars(side.summary.cost))").font(.system(size: 15)).foregroundStyle(Style.soft)
@@ -103,7 +102,7 @@ struct GlassPage: View {
                     p.move(to: CGPoint(x: 180 - 18 * min(l.mid, 300) / 300, y: l.mid))
                     p.addLine(to: CGPoint(x: 205, y: labels[i]))
                 }
-                .stroke(Color(hex: 0x6D8195), lineWidth: 1)
+                .stroke(Style.leader, lineWidth: 1)
                 HStack(spacing: 9) {
                     Circle().fill(l.color).frame(width: 12, height: 12)
                     Text(l.project.name).lineLimit(1).truncationMode(.middle)
@@ -131,7 +130,7 @@ struct GlassPage: View {
     }
 
     private func color(_ i: Int, _ p: GlassReport.Project) -> Color {
-        p.isRest ? Style.muted : Self.colors[i % Self.colors.count]
+        p.isRest ? Style.rest : Style.projects[i % Style.projects.count]
     }
 
     private func select(_ id: String) {
@@ -143,7 +142,7 @@ struct GlassPage: View {
     private func chip(_ p: GlassReport.Project, _ i: Int) -> some View {
         Button { select(p.id) } label: {
             HStack(spacing: 8) {
-                Circle().fill(color(i, p)).frame(width: 10, height: 10)
+                Circle().fill(color(i, p)).overlay { Circle().strokeBorder(Style.ring) }.frame(width: 10, height: 10)
                 Text(p.name).font(.system(size: 14)).lineLimit(1).truncationMode(.middle)
             }
             .padding(.horizontal, 14)
@@ -243,7 +242,7 @@ private struct RestList: View {
         .background { Button("Close list", action: close).keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
     }
 
-    private static let edge = Color(hex: 0x3D566D)
+    private static var edge: Color { Style.edge }
 
     private var tip: some View {
         let y = Self.height(projects.count)
