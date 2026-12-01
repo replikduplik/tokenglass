@@ -84,10 +84,10 @@ public struct HistoryReport: Equatable, Sendable {
         return headline(i) + (isComparable(i) && w.lead != 0 ? " by now" : "")
     }
 
+    /// Nov 23–29 · Nov 30–Dec 6
     static func range(_ start: Date, _ calendar: Calendar) -> String {
-        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         let a = calendar.dateComponents([.month, .day], from: start)
         let b = calendar.dateComponents([.month, .day], from: calendar.date(byAdding: .day, value: 6, to: start)!)
-        return "\(months[a.month! - 1]) \(a.day!)–\(a.month == b.month ? "" : months[b.month! - 1] + " ")\(b.day!)"
+        return "\(monthNames[a.month! - 1]) \(a.day!)–\(a.month == b.month ? "" : monthNames[b.month! - 1] + " ")\(b.day!)"
     }
 }

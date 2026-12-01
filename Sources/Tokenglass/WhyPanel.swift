@@ -3,7 +3,7 @@ import TokenglassCore
 
 struct WhyPanel: View {
     let r: WhyReport
-    @State var open: String?
+    @State private var open: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var remembered: Color { Style.panelKinds[0] }

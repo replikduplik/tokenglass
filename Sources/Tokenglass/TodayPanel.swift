@@ -9,17 +9,7 @@ struct TodayPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    (Text(Format.tokens(r.today.tokens.total)).font(.system(size: 42, weight: .semibold))
-                        + Text(" tokens").font(.system(size: 18, weight: .semibold)))
-                        .foregroundStyle(Style.hero)
-                    Spacer(minLength: 12)
-                    Text("≈ " + Format.dollars(r.today.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(soft)
-                }
-                .infoMark(.cost)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .contentTransition(.numericText())
+                PanelTotal(summary: r.today)
                 Text(r.answer).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .infoMark(r.usualTip)

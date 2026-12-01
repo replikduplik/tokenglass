@@ -21,16 +21,7 @@ struct MonthPanel: View {
             .padding(.trailing, -9)
             .padding(.vertical, -4)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(Text(Format.tokens(m.total.tokens.total)).font(.system(size: 42, weight: .semibold)))\(Text(" tokens").font(.system(size: 18, weight: .semibold)))")
-                        .foregroundStyle(Style.hero)
-                    Spacer(minLength: 12)
-                    Text("≈ " + Format.dollars(m.total.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(Style.soft)
-                }
-                .infoMark(.cost)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .contentTransition(.numericText())
+                PanelTotal(summary: m.total)
                 Text(m.answer).fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 4) {

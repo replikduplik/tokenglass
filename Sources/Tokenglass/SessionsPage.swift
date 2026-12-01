@@ -5,7 +5,6 @@ struct SessionsPage: View {
     let r: WhyPageReport
     @Binding var selected: String?
 
-    private let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private var toolColors: [Color] { Style.tools }
     private var kinds: [(String, Color)] { Array(zip(["Cache read", "Input", "Output"], Style.kinds)) }
 
@@ -62,7 +61,7 @@ struct SessionsPage: View {
     }
 
     private func when(_ d: Date) -> String {
-        "\(days[(Calendar.current.component(.weekday, from: d) + 5) % 7]) \(Format.clock(d))"
+        "\(dayNames[(Calendar.current.component(.weekday, from: d) + 5) % 7]) \(Format.clock(d))"
     }
 
     private func detail(_ s: WhyPageReport.Session) -> some View {

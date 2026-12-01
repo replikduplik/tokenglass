@@ -8,7 +8,6 @@ struct RecapCard: View {
     @AppStorage("recapChoice", store: .standard) private var choice = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let short = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private var isOpen: Bool { choice.hasPrefix(r.dayKey) ? choice.hasSuffix("open") : r.isMonday }
 
     func toggle() { choice = "\(r.dayKey) \(isOpen ? "closed" : "open")" }
@@ -71,16 +70,16 @@ struct RecapCard: View {
                 .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .bottom)
                 .background(Style.well)
                 .clipShape(.rect(cornerRadius: 6))
-            Text(short[i]).font(.system(size: 12)).foregroundStyle(Style.soft)
+            Text(dayNames[i]).font(.system(size: 12)).foregroundStyle(Style.soft)
         }
         .tip(r.tip(forDay: i))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(short[i]): \(Format.tokens(n)) tokens")
+        .accessibilityLabel("\(dayNames[i]): \(Format.tokens(n)) tokens")
     }
 
     private var highlights: String? {
         var parts: [String] = []
-        if let b = r.busiest { parts.append("Busiest: \(short[b]), \(Format.tokens(r.days[b]))") }
+        if let b = r.busiest { parts.append("Busiest: \(dayNames[b]), \(Format.tokens(r.days[b]))") }
         if let p = r.topProject { parts.append("Most spent on: \(p), \(Format.dollars(r.topCost))") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

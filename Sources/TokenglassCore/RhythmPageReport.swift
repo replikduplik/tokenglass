@@ -90,7 +90,7 @@ public struct RhythmPageReport: Equatable, Sendable {
             longest = Self.duration(l.count)
             func date(_ i: Int) -> String {
                 let c = calendar.dateComponents([.day, .month], from: calendar.date(byAdding: .day, value: i, to: monday)!)
-                return "\(dayNames[i % 7]) \(c.day!) \(Self.months[c.month! - 1])"
+                return "\(dayNames[i % 7]) \(c.day!) \(monthNames[c.month! - 1])"
             }
             let a = l.start / 96, b = (l.end - 1) / 96, end = Self.clock(l.end - b * 96)
             longestTip = Tip("Longest stretch", (a == b ? "\(date(a)), \(Self.clock(l.start % 96))–\(end)" : "\(date(a)) \(Self.clock(l.start % 96)) to \(date(b)) \(end)")
@@ -133,6 +133,5 @@ public struct RhythmPageReport: Equatable, Sendable {
 
     public func average(_ day: Int) -> String { averages[day] == 0 ? "–" : Self.duration(averages[day]) }
 
-    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     private static func clock(_ q: Int) -> String { String(format: "%02d:%02d", q / 4 % 24, q % 4 * 15) }
 }

@@ -38,9 +38,8 @@ public struct GlassReport: Equatable, Sendable {
         let yesterdayStart = calendar.startOfDay(for: yesterdayNow)
         var old: [String: [Message]] = [:], new: [String: [Message]] = [:]
         for m in messages {
-            let name = ProjectName.display(m.project)
-            if m.time >= start, m.time <= now { new[name, default: []].append(m) }
-            else if m.time >= yesterdayStart, m.time <= yesterdayNow { old[name, default: []].append(m) }
+            if m.time >= start, m.time <= now { new[ProjectName.display(m.project), default: []].append(m) }
+            else if m.time >= yesterdayStart, m.time <= yesterdayNow { old[ProjectName.display(m.project), default: []].append(m) }
         }
         func side(_ list: [Message]) -> Side {
             Side(summary: list.summary(prices), chats: Set(list.map(\.chatID)).count,

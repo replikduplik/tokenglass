@@ -77,15 +77,14 @@ public struct LogScanner: Sendable {
             guard rel.hasSuffix(".jsonl") else { continue }
             let parts = rel.split(separator: "/").map(String.init)
             let path = root.appending(path: rel).path(percentEncoded: false)
-            guard parts.count >= 2,
-                  let a = try? FileManager.default.attributesOfItem(atPath: path),
-                  a[.type] as? FileAttributeType == .typeRegular,
-                  let size = (a[.size] as? NSNumber)?.uint64Value,
-                  let inode = (a[.systemFileNumber] as? NSNumber)?.uint64Value,
-                  let birth = a[.creationDate] as? Date
-            else { continue }
+            // attributesOfItem sahip ve grup adlarını da sorar; her taramada her dosya için pahalı.
+            var info = stat()
+            guard parts.count >= 2, lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { continue }
+            let t = info.st_birthtimespec
+            // Foundation'ın hesabıyla birebir: depodaki ownerBirth ile eşitlik aranır.
+            let birth = Date(timeIntervalSinceReferenceDate: Double(t.tv_sec) - Date.timeIntervalBetween1970AndReferenceDate + Double(t.tv_nsec) * 1e-9)
             let chat = parts[1].hasSuffix(".jsonl") ? String(parts[1].dropLast(6)) : parts[1]
-            list.append(LogFile(path: path, inode: inode, birth: birth, size: size,
+            list.append(LogFile(path: path, inode: info.st_ino, birth: birth, size: UInt64(info.st_size),
                                 chatID: chat, isSubagent: parts.contains("subagents"),
                                 sshSession: parts[0].hasPrefix("ssh-") ? String(parts[0].dropFirst(4)) : nil))
         }

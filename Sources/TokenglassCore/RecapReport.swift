@@ -73,10 +73,7 @@ public struct RecapReport: Equatable, Sendable {
         if lastIsPartial { return "Records started that week" }
         if b == 0 { return "No usage the week before" }
         if beforeIsPartial { return "The week before is incomplete" }
-        let ratio = Double(n) / Double(b), p = min(99, Int((abs(1 - ratio) * 100).rounded()))
-        let base = "the week before (\(Format.tokens(b)))"
-        if ratio >= 1.995 { return (ratio < 10 ? String(format: "%.1f", ratio) : "\(Int(ratio.rounded()))") + "× \(base)" }
-        return p == 0 ? "Same as \(base)" : "\(p)% \(ratio < 1 ? "below" : "above") \(base)"
+        return TodayReport.capitalized(TodayReport.comparison(n, b, "the week before (\(Format.tokens(b)))"))
     }
 
     public var activity: String {
@@ -87,11 +84,7 @@ public struct RecapReport: Equatable, Sendable {
     }
 
     /// Nov 23–29 · Nov 30–Dec 6
-    public var range: String {
-        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        let a = calendar.dateComponents([.month, .day], from: start), b = calendar.dateComponents([.month, .day], from: end)
-        return "\(months[a.month! - 1]) \(a.day!)–\(a.month == b.month ? "" : months[b.month! - 1] + " ")\(b.day!)"
-    }
+    public var range: String { HistoryReport.range(start, calendar) }
 
     /// Açık/kapalı seçimi yalnız yapıldığı gün geçerli.
     public var dayKey: String {

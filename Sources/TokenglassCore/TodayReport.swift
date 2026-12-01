@@ -82,7 +82,7 @@ extension TodayReport {
             // Geçmiş 7 günden az: hüküm yok, yalnız dünle kıyas.
             let y = yesterday.tokens.total
             guard y > 0 else { return "No usage by this time yesterday" }
-            return capitalized(Self.comparison(t, y, "yesterday by now"))
+            return Self.capitalized(Self.comparison(t, y, "yesterday by now"))
         }
         if hour < Self.verdictHour {
             return "\(Format.tokens(t)) so far, usually \(usual > 0 ? Format.tokens(usual) : "none") by now"
@@ -97,7 +97,7 @@ extension TodayReport {
         usual.map { "Usual = median of your last \(Self.usualDays) days up to this time: \(Format.tokens($0)) tokens" }
     }
 
-    private static func comparison(_ t: Int, _ base: Int, _ name: String) -> String {
+    static func comparison(_ t: Int, _ base: Int, _ name: String) -> String {
         let ratio = Double(t) / Double(base)
         // Kullanım varken "100% below" yazılmaz.
         let p = min(99, Int((abs(1 - ratio) * 100).rounded()))
@@ -105,7 +105,7 @@ extension TodayReport {
         return p == 0 ? "same as \(name)" : "\(p)% \(ratio < 1 ? "below" : "above") \(name)"
     }
 
-    private func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+    static func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 }
 
 public enum ProjectName {

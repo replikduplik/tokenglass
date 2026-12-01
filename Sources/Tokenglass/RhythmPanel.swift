@@ -5,7 +5,6 @@ import TokenglassCore
 struct RhythmPanel: View {
     let r: RhythmReport
 
-    private let short = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private let left = 40.0, step = 11.6
     private let shades = [0, 0.45, 0.65, 0.82, 1]
 
@@ -38,7 +37,7 @@ struct RhythmPanel: View {
     private func row(_ d: Int) -> some View {
         let q = r.this.quarters[d], future = d > r.today
         return HStack(spacing: 0) {
-            Text(short[d]).font(.system(size: 13)).foregroundStyle(future ? Style.soft : Style.text).frame(width: left, alignment: .leading)
+            Text(dayNames[d]).font(.system(size: 13)).foregroundStyle(future ? Style.soft : Style.text).frame(width: left, alignment: .leading)
             ForEach(0..<24, id: \.self) { h in
                 RoundedRectangle(cornerRadius: 3)
                     .fill(q[h] > 0 ? Style.accent.opacity(shades[min(q[h], 4)]) : (future ? Style.future : Style.cell))
@@ -48,7 +47,7 @@ struct RhythmPanel: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(short[d])
+        .accessibilityLabel(dayNames[d])
         .accessibilityValue(future ? "not yet" : spoken(q))
     }
 

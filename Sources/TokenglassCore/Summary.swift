@@ -26,14 +26,6 @@ extension Sequence where Element == Message {
         grouped(prices) { calendar.startOfDay(for: $0.time) }
     }
 
-    public func byHour(_ prices: PriceTable = .builtin, calendar: Calendar = .current) -> [Date: Summary] {
-        grouped(prices) { calendar.dateInterval(of: .hour, for: $0.time)!.start }
-    }
-
-    public func byProject(_ prices: PriceTable = .builtin) -> [String: Summary] {
-        grouped(prices) { $0.project ?? "" }
-    }
-
     /// Etikete göre (`Message.machine`).
     public func byMachine(_ prices: PriceTable = .builtin) -> [String: Summary] {
         grouped(prices) { $0.machine }
@@ -45,10 +37,6 @@ extension Sequence where Element == Message {
         guard all.count > 1 else { return [] }
         return all.map { MachinePart(tag: $0.key, summary: $0.value) }
             .sorted { ($1.summary.tokens.total, $0.name) < ($0.summary.tokens.total, $1.name) }
-    }
-
-    public func byChat(_ prices: PriceTable = .builtin) -> [String: Summary] {
-        grouped(prices) { $0.chatID }
     }
 
     private func grouped<K: Hashable>(_ prices: PriceTable, _ key: (Message) -> K) -> [K: Summary] {

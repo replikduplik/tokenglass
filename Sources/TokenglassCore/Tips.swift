@@ -58,6 +58,7 @@ extension TodayReport {
 
 /// Gün adları, pazartesiden.
 public let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+let monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 private func amount(_ s: Summary) -> String { "\(Format.tokens(s.tokens.total)) ≈ \(Format.dollars(s.cost))" }
 
@@ -122,15 +123,6 @@ extension WhyReport {
     }
 }
 
-extension WhyPageReport {
-    /// Kartların sırası `WhyReport.tip(forKind:)` ile aynı.
-    public static func tip(forKind i: Int) -> Tip {
-        [Tip("Cache read", "Context Claude reused."),
-         Tip("Input", "Context not read from cache, including cache writes."),
-         Tip("Output", "What Claude wrote.")][i]
-    }
-}
-
 extension GlassReport {
     public func tip(for p: Project, _ key: KeyPath<Project, Side>) -> Tip {
         let s = p[keyPath: key], whole = key == \Project.today ? today : yesterday
@@ -153,6 +145,13 @@ extension HistoryReport {
 }
 
 extension WhyPageReport {
+    /// Kartların sırası `WhyReport.tip(forKind:)` ile aynı.
+    public static func tip(forKind i: Int) -> Tip {
+        [Tip("Cache read", "Context Claude reused."),
+         Tip("Input", "Context not read from cache, including cache writes."),
+         Tip("Output", "What Claude wrote.")][i]
+    }
+
     public static let toolsTip = Tip("Tool output", "Text that tools returned into this session's context this week, estimated from its length. Subagents and images aren't counted.")
 }
 

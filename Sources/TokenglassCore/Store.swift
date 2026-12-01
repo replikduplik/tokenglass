@@ -261,20 +261,20 @@ public final class Store: Sendable {
     }
 
     /// [from, to) aralığındaki adımlar, zaman sırasıyla; `extras` ile logsuz paylar da (`isExtra`), bağlı oldukları adımın anında.
-    public func messages(from: Date = .distantPast, to: Date = .distantFuture, chatID: String? = nil, extras: Bool = true) throws -> [Message] {
+    public func messages(from: Date = .distantPast, to: Date = .distantFuture, extras: Bool = true) throws -> [Message] {
         try db.read { db in
             try Row.fetchAll(db, sql: """
                 SELECT key, time, chat, subagent, project, model, speed, input, output, write5m, write1h, cacheRead, 0 AS extra,
                        coalesce(cm.machine, '') AS machine
                 FROM message LEFT JOIN chatMachine cm USING (chat)
-                WHERE time >= :from AND time < :to AND (:chat IS NULL OR chat = :chat)
+                WHERE time >= :from AND time < :to
                 UNION ALL
                 SELECT m.key, m.time, m.chat, m.subagent, m.project, e.model, 'standard',
                        e.input, e.output, e.write5m, e.write1h, e.cacheRead, 1, coalesce(cm.machine, '')
                 FROM extra e JOIN message m ON m.key = e.key LEFT JOIN chatMachine cm ON cm.chat = m.chat
-                WHERE :extras AND m.time >= :from AND m.time < :to AND (:chat IS NULL OR m.chat = :chat)
+                WHERE :extras AND m.time >= :from AND m.time < :to
                 ORDER BY time, key, extra
-                """, arguments: ["from": from.timeIntervalSince1970, "to": to.timeIntervalSince1970, "chat": chatID, "extras": extras]).map {
+                """, arguments: ["from": from.timeIntervalSince1970, "to": to.timeIntervalSince1970, "extras": extras]).map {
                 Message(time: Date(timeIntervalSince1970: $0["time"]), chatID: $0["chat"],
                         isSubagent: $0["subagent"], project: $0["project"], model: $0["model"], speed: $0["speed"],
                         tokens: Self.tokens($0), isExtra: $0["extra"], machine: $0["machine"])

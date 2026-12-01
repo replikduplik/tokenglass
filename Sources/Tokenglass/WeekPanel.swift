@@ -6,29 +6,18 @@ struct WeekPanel: View {
     let recap: RecapReport
     let answer: String
 
-    private let short = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private let barHeight: CGFloat = 120
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if recap.last.tokens.total > 0 { RecapCard(r: recap) }
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(Text(Format.tokens(r.this.tokens.total)).font(.system(size: 42, weight: .semibold)))\(Text(" tokens").font(.system(size: 18, weight: .semibold)))")
-                        .foregroundStyle(Style.hero)
-                    Spacer(minLength: 12)
-                    Text("≈ " + Format.dollars(r.this.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(Style.soft)
-                }
-                .infoMark(.cost)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .contentTransition(.numericText())
+                PanelTotal(summary: r.this)
                 Text(answer).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 16) {
-                legend("This week", nil, Style.accent)
-                // Geçen haftanın toplamı üstteki şeritte.
-                legend("Last week", nil, Style.muted)
+                legend("This week", Style.accent)
+                legend("Last week", Style.muted)
             }
             if !r.machines.isEmpty { MachineRows(parts: r.machines) }
             HStack(alignment: .bottom, spacing: 8) {
@@ -41,10 +30,10 @@ struct WeekPanel: View {
         .animation(.smooth, value: r)
     }
 
-    private func legend(_ name: String, _ s: Summary?, _ color: Color) -> some View {
+    private func legend(_ name: String, _ color: Color) -> some View {
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 10, height: 10)
-            Text(s.map { "\(name) \(Format.tokens($0.tokens.total)) · $\(Int($0.cost.rounded()))" } ?? name)
+            Text(name)
                 .font(.system(size: 12)).foregroundStyle(Style.soft).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
@@ -56,7 +45,7 @@ struct WeekPanel: View {
                 bar(d.this, Style.accent)
             }
             .frame(height: barHeight, alignment: .bottom)
-            Text(short[d.id]).font(.system(size: 12)).foregroundStyle(Style.soft)
+            Text(dayNames[d.id]).font(.system(size: 12)).foregroundStyle(Style.soft)
         }
         .frame(maxWidth: .infinity)
         .contentShape(.rect)
@@ -75,7 +64,7 @@ struct WeekPanel: View {
 
     private func label(_ d: WeekReport.Day) -> String {
         func part(_ s: Summary) -> String { "\(Format.tokens(s.tokens.total)) tokens (≈ \(Format.dollars(s.cost)))" }
-        return "\(short[d.id]): this week \(d.isFuture ? "not yet" : part(d.this)), last week \(part(d.last))"
+        return "\(dayNames[d.id]): this week \(d.isFuture ? "not yet" : part(d.this)), last week \(part(d.last))"
     }
 
     private var footer: String {

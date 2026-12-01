@@ -31,11 +31,4 @@ public struct TokenCounts: Equatable, Sendable {
         a.write1h += b.write1h
         a.cacheRead += b.cacheRead
     }
-
-    /// Aynı mesajın tekrar satırları toplanmaz, alan başına en büyüğü alınır.
-    public func fieldwiseMax(_ o: TokenCounts) -> TokenCounts {
-        TokenCounts(input: max(input, o.input), output: max(output, o.output),
-                    write5m: max(write5m, o.write5m), write1h: max(write1h, o.write1h),
-                    cacheRead: max(cacheRead, o.cacheRead))
-    }
 }

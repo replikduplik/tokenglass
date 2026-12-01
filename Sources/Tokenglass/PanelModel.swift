@@ -124,7 +124,6 @@ actor Reader {
     private var scanner: (Store, LogScanner)?
     /// Kapanmış haftalar; anahtar değişmedikçe yeniden hesaplanmaz.
     private var closed: (key: String, weeks: [HistoryReport.Week])?
-
     private var closedMonths: (key: String, months: [MonthReport.Month])?
 
     private func open() throws -> (Store, LogScanner) {
@@ -153,7 +152,11 @@ actor Reader {
         if let extra { failed += try LogScanner(root: extra, store: store).scan().failed.count }
         let now = date ?? Date()
         // Geçen haftanın başı her zaman dünden öncedir; oturum zinciri için biraz daha geriden başlanır.
-        let messages = try store.messages(from: store.sessionAnchor(before: WeekReport.start(for: now)))
+        let anchor = try store.sessionAnchor(before: WeekReport.start(for: now))
+        // Özet bir hafta daha geriye bakar; tek okuma ikisine de yeter.
+        let wide = try store.messages(from: min(anchor, RecapReport.from(now: now)))
+        let messages = Array(wide.drop { $0.time < anchor })
+        let titles = try store.titles(), first = try store.firstMessage()
         let sessions = SessionReport(messages: messages, limits: try store.limitEvents(), now: now)
         var firstRun: FirstRun?
         if try store.isEmpty() {
@@ -162,27 +165,26 @@ actor Reader {
             firstRun = FileManager.default.fileExists(atPath: root) ? .noUsage(path) : .noFolder(path)
         }
         let data = PanelData(firstRun: firstRun,
-                             today: TodayReport(messages: messages, first: try store.firstMessage(), now: now),
+                             today: TodayReport(messages: messages, first: first, now: now),
                              week: WeekReport(messages: messages, now: now),
-                             recap: RecapReport(messages: try store.messages(from: RecapReport.from(now: now)),
+                             recap: RecapReport(messages: wide,
                                                 activity: try store.activity(), now: now),
-                             why: WhyReport(messages: messages, titles: try store.titles(),
+                             why: WhyReport(messages: messages, titles: titles,
                                             chatStarts: try store.chatStarts(), now: now),
                              glass: GlassReport(messages: messages, now: now),
-                             race: try history(store, messages, now),
-                             month: try months(store, now),
+                             race: try history(store, messages, first ?? now, now),
+                             month: try months(store, titles, first ?? now, now),
                              rhythm: RhythmReport(sessions: sessions, messages: messages, now: now),
                              rhythmPage: RhythmPageReport(times: try store.usedQuarters(from: RhythmPageReport.from(now: now), to: now),
-                                                          first: try store.firstMessage(),
+                                                          first: first,
                                                           limited: sessions.days.flatMap { $0.this + $0.last }.filter(\.confirmed).map(\.start), now: now),
-                             whyPage: WhyPageReport(messages: messages, titles: try store.titles(),
+                             whyPage: WhyPageReport(messages: messages, titles: titles,
                                                     tools: try store.toolCalls(from: WeekReport.start(for: now), to: now),
                                                     mcpLoads: try store.mcpLoads(), now: now))
         return (data, failed)
     }
 
-    private func months(_ store: Store, _ now: Date) throws -> MonthReport {
-        let first = try store.firstMessage() ?? now
+    private func months(_ store: Store, _ titles: [String: String], _ first: Date, _ now: Date) throws -> MonthReport {
         let start = MonthReport.start(of: now)
         let key = "\(start.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: start))"
         if closedMonths?.key != key {
@@ -190,11 +192,10 @@ actor Reader {
         }
         let closed = closedMonths!.months
         return MonthReport(closed: closed, messages: try store.messages(from: MonthReport.from(now: now, closed: closed)), first: first, now: now,
-                           titles: try store.titles())
+                           titles: titles)
     }
 
-    private func history(_ store: Store, _ messages: [Message], _ now: Date) throws -> HistoryReport {
-        let first = try store.firstMessage() ?? now
+    private func history(_ store: Store, _ messages: [Message], _ first: Date, _ now: Date) throws -> HistoryReport {
         let monday = HistoryReport.monday(of: now)
         let key = "\(monday.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: monday))"
         if closed?.key != key {

@@ -11,6 +11,7 @@ All releases: https://github.com/replikduplik/tokenglass/releases
 - The project, day or session you pick in a window stays picked when you switch pages
 - Fixed: the Why window now counts subagent steps in a session, like Month and the cost already did
 - "Input + cache write" is now just "Input" everywhere
+- Uses less CPU in the background: the panel and the window are no longer redrawn while hidden
 
 ## [0.6] — 2026-12-01
 

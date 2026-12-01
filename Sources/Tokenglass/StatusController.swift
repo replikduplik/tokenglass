@@ -11,6 +11,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
     private var item: NSStatusItem!
     private(set) var panel: MenuPanel!
     let bigState = BigWindowState()
+    private let surface = Surface()
     private var outside: Any?
     private(set) lazy var window = BigWindow(model: model, state: bigState) { [weak self] in self?.backToPanel() }
 
@@ -24,7 +25,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: .leftMouseDown)
-        panel = MenuPanel(content: PanelRoot(model: model, openWindow: { [weak self] in self?.openWindow($0, month: $1) },
+        panel = MenuPanel(content: PanelRoot(model: model, surface: surface, openWindow: { [weak self] in self?.openWindow($0, month: $1) },
                                                openSettings: { [weak self] in self?.showSettings() },
                                                chooseFolder: { [weak self] in self?.chooseFolder() },
                                                installUpdate: { [weak self] in self?.checkForUpdates() }) { [weak self] in
@@ -73,6 +74,9 @@ final class StatusController: NSObject, NSApplicationDelegate {
     @objc func toggle() { panel.isVisible ? close() : open() }
 
     func open() {
+        // Güncel veri ve boy, panel görünmeden.
+        surface.show()
+        panel.contentView?.layoutSubtreeIfNeeded()
         place()
         panel.makeKeyAndOrderFront(nil)
         item.button?.highlight(true)
@@ -92,7 +96,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         bigState.month.show(month)
         close()
         NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        window.open()
     }
 
     func backToPanel() {
@@ -104,6 +108,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         if let outside { NSEvent.removeMonitor(outside) }
         outside = nil
         panel.orderOut(nil)
+        surface.hide()
         item.button?.highlight(false)
     }
 
@@ -137,6 +142,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
 /// Panel içeriği. Doğal boyunu bildirir; pencere o boya getirilene kadar üste yaslı kalır.
 private struct PanelRoot: View {
     let model: PanelModel
+    let surface: Surface
     let openWindow: (PanelTab, Date?) -> Void
     let openSettings: () -> Void
     let chooseFolder: () -> Void
@@ -144,9 +150,10 @@ private struct PanelRoot: View {
     let resize: (CGFloat) -> Void
 
     var body: some View {
+        let now = surface.current(model)
         // İçerik sığdığı sürece kaydırılmaz; kısa ekranda dişli ve Quit erişilebilir kalır.
         ScrollView {
-            Panel(data: model.data, error: model.error, update: model.update, news: model.news, openWindow: openWindow, openSettings: openSettings,
+            Panel(data: now.data, error: now.error, update: model.update, news: model.news, openWindow: openWindow, openSettings: openSettings,
                   chooseFolder: chooseFolder, installUpdate: installUpdate, closeNews: model.closeNews)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }

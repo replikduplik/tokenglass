@@ -57,8 +57,8 @@ struct Panel: View {
                 Text(error).font(.system(size: 12)).foregroundStyle(Style.warning).padding([.horizontal, .bottom], 8)
             }
             Divider()
-            // Yalnızca büyük sayfası hazır olan sekmede.
-            if let label = tab.openLabel, data != nil, data?.firstRun == nil {
+            if data != nil, data?.firstRun == nil {
+                let label = tab.openLabel
                 let profile = tab == .rhythm ? data?.rhythmPage.profile : nil
                 wide(profile.map { "Your profile: \($0.rawValue)" } ?? label) { openWindow(tab, month) }
                     .accessibilityLabel(profile.map { "Your profile: \($0.rawValue), \(label.lowercased())" } ?? label)
@@ -162,5 +162,23 @@ private struct SlideIn: ViewModifier {
             .opacity(shown ? 1 : 0)
             .offset(x: shown ? 0 : from)
             .onAppear { withAnimation(.smooth(duration: 0.3)) { shown = true } }
+    }
+}
+
+/// Today, Week ve Month panellerinin başındaki token ve tutar.
+struct PanelTotal: View {
+    let summary: Summary
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("\(Text(Format.tokens(summary.tokens.total)).font(.system(size: 42, weight: .semibold)))\(Text(" tokens").font(.system(size: 18, weight: .semibold)))")
+                .foregroundStyle(Style.hero)
+            Spacer(minLength: 12)
+            Text("≈ " + Format.dollars(summary.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(Style.soft)
+        }
+        .infoMark(.cost)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .contentTransition(.numericText())
     }
 }

@@ -11,7 +11,6 @@ struct RacePage: View {
     @Binding var selected: (week: Date, day: Int)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let short = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private var index: Int { min(wheel.nearest, r.weeks.count - 1) }
     private var week: HistoryReport.Week { r.weeks[index] }
     private var day: Int { selected.flatMap { $0.week == week.start ? $0.day : nil } ?? week.defaultDay }
@@ -56,7 +55,7 @@ struct RacePage: View {
     private func select(_ d: Int) { selected = (week.start, d) }
 
     private func chip(_ d: RaceReport.Day) -> some View {
-        ChoiceChip(name: short[d.id], color: d.state == .future ? Style.muted : RaceChart.blue.color, on: d.id == day) { select(d.id) }
+        ChoiceChip(name: dayNames[d.id], color: d.state == .future ? Style.muted : RaceChart.blue.color, on: d.id == day) { select(d.id) }
     }
 
     // MARK: Yazılar
@@ -84,7 +83,7 @@ struct RacePage: View {
     }
 
     private var detail: String {
-        let w = week, d = w.race.days[day], name = short[day]
+        let w = week, d = w.race.days[day], name = dayNames[day]
         let which = w.isCurrent ? "last \(name)" : "the \(name) before"
         let before = d.last.tokens.total == 0 ? "none \(which)" : "\(which) \(Format.tokens(d.last.tokens.total))"
         if d.state == .future { return "\(name): not here yet, \(before)." }
@@ -144,7 +143,7 @@ private struct RaceChart: View {
                        with: .color(Style.grid), lineWidth: 1)
             ctx.draw(text(Format.tokens(v), 13, Style.soft), at: CGPoint(x: 42, y: y(v)), anchor: .trailing)
         }
-        for (i, s) in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].enumerated() {
+        for (i, s) in dayNames.enumerated() {
             ctx.draw(text(s, 13, Style.soft), at: CGPoint(x: x(Double(i) + 0.5), y: 341))
         }
 

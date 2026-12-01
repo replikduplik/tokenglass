@@ -15,8 +15,8 @@ final class BigWindowState {
 }
 
 extension PanelTab {
-    /// Büyük sayfası hazır olan sekmelerde paneldeki düğmenin adı; nil = sayfa yok.
-    var openLabel: String? {
+    /// Paneldeki, büyük sayfayı açan düğmenin adı.
+    var openLabel: String {
         switch self {
         case .today: "See the difference"
         case .week: "See the race"
@@ -25,10 +25,9 @@ extension PanelTab {
         case .why: "See the sessions"
         }
     }
-    static var pages: [PanelTab] { allCases.filter { $0.openLabel != nil } }
 }
 
-/// Büyük pencerenin kabuğu. Sayfalar yazıldıkça alt çubuğa eklenir.
+/// Büyük pencerenin kabuğu.
 struct BigWindowView: View {
     var data: PanelData?
     var error: String?
@@ -55,7 +54,7 @@ struct BigWindowView: View {
             .padding(.top, 36)
             HStack(spacing: 16) {
                 HStack(spacing: 6) {
-                    ForEach(PanelTab.pages) { p in
+                    ForEach(PanelTab.allCases) { p in
                         Button { state.page = p } label: {
                             Text(p.rawValue).font(.system(size: 15)).padding(.horizontal, 20).frame(height: 44)
                                 .background(p == state.page ? Style.selected : Style.card, in: .capsule)
@@ -92,15 +91,18 @@ struct BigWindowView: View {
 
 private struct BigRoot: View {
     let model: PanelModel
+    let surface: Surface
     let state: BigWindowState
     let backToPanel: () -> Void
     var body: some View {
-        BigWindowView(data: model.data, error: model.error, state: state, backToPanel: backToPanel)
+        let now = surface.current(model)
+        BigWindowView(data: now.data, error: now.error, state: state, backToPanel: backToPanel)
     }
 }
 
 final class BigWindow: NSWindow {
     private let state: BigWindowState
+    private let surface = Surface()
     static let size = CGSize(width: 960, height: 680)
 
     init(model: PanelModel, state: BigWindowState, backToPanel: @escaping () -> Void) {
@@ -114,10 +116,28 @@ final class BigWindow: NSWindow {
         isReleasedWhenClosed = false
         appearance = NSAppearance(named: .darkAqua)
         followTheme()
-        let host = NSHostingView(rootView: BigRoot(model: model, state: state, backToPanel: backToPanel))
+        let host = NSHostingView(rootView: BigRoot(model: model, surface: surface, state: state, backToPanel: backToPanel))
         host.sizingOptions = []
         contentView = host
         center()
+        NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged), name: NSWindow.didChangeOcclusionStateNotification, object: self)
+    }
+
+    /// Güncel veri pencere görünmeden çizilir.
+    func open() {
+        surface.show()
+        contentView?.layoutSubtreeIfNeeded()
+        makeKeyAndOrderFront(nil)
+    }
+
+    override func close() {
+        super.close()
+        surface.hide()
+    }
+
+    /// Simge durumu, başka masaüstü ya da bütünüyle örtülme.
+    @objc private func occlusionChanged() {
+        if occlusionState.contains(.visible) { surface.show() } else { surface.hide() }
     }
 
     private func followTheme() {
