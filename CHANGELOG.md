@@ -2,6 +2,12 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [0.2] — 2026-12-01
+
+- New theme: **Neon Coast**, a neon sunset by the sea. Click the gear and choose **Theme**
+- With Neon Coast, the menu bar shows your usage in its own label, readable on any wallpaper
+- The default look is unchanged
+
 ## [0.1.1] — 2026-12-01
 
 - No changes to the app. This release checks that automatic updates work
