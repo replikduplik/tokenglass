@@ -18,3 +18,5 @@ data.json
 /scripts/release-dmg-notarized.sh
 /scripts/make-dmg-background.swift
 /scripts/update-cask.sh
+/scripts/release-lib.sh
+/scripts/publish.sh
