@@ -43,16 +43,21 @@ struct SessionsPage: View {
 
     private func row(_ s: WhyPageReport.Session, on: Bool) -> some View {
         Button { selected = s.id } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.project).font(.system(size: 16, weight: .bold)).lineLimit(1).truncationMode(.middle)
-                    Text("\(when(s.start)) · \(Format.count(s.steps, "step"))").font(.system(size: 13)).foregroundStyle(Style.soft)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(s.title ?? "Untitled session").font(.system(size: 15, weight: .semibold)).lineLimit(2)
+                        .multilineTextAlignment(.leading).foregroundStyle(s.title == nil ? Style.soft : Style.text)
+                    Spacer(minLength: 0)
+                    Text(Format.dollars(s.costs.total)).font(.system(size: 18, weight: .bold)).fixedSize()
                 }
-                Spacer(minLength: 0)
-                Text(Format.dollars(s.costs.total)).font(.system(size: 18, weight: .bold)).fixedSize()
+                HStack(spacing: 0) {
+                    Text(s.project).lineLimit(1).truncationMode(.middle)
+                    Text(" · \(when(s.start)) · \(Format.count(s.steps, "step"))").fixedSize()
+                }
+                .font(.system(size: 13)).foregroundStyle(Style.soft)
             }
             .padding(.horizontal, 14)
-            .frame(height: 64)
+            .frame(height: 78)
             .background(on ? Style.selected : Style.card, in: .rect(cornerRadius: 14))
             .contentShape(.rect)
         }
@@ -120,6 +125,11 @@ struct SessionsPage: View {
                 Text("peak \(Format.tokens(s.peak))").font(.system(size: 13)).foregroundStyle(Style.text)
                     .frame(width: 90, height: 16).offset(x: min(max(x(at) - 45, left), w - 90), y: y(s.peak) - 24)
             }
+            // Her adıma dar bir şerit; uzun sohbette adımlar seyreltilir.
+            let marks = s.marks(), band = (w - left - 4) / Double(max(marks.count - 1, 1))
+            ForEach(marks, id: \.self) { i in
+                Color.clear.frame(width: band, height: height).tip(s.tip(step: i)).offset(x: x(i) - band / 2, y: bottom - height)
+            }
             HStack {
                 Text("first step \(Format.tokens(s.context.first ?? 0))")
                 Spacer()
@@ -141,12 +151,14 @@ struct SessionsPage: View {
                 Text(toolNote(s)).foregroundStyle(Style.soft)
             }
             .font(.system(size: 14))
+            .infoMark(WhyPageReport.toolsTip)
             if s.toolTokens > 0 {
                 GeometryReader { g in
                     HStack(spacing: 2) {
                         ForEach(s.tools.indices, id: \.self) { i in
                             toolColors[color(s, i)]
                                 .frame(width: max(1, (g.size.width - 2 * Double(s.tools.count - 1)) * Double(s.tools[i].tokens) / Double(s.toolTokens)))
+                                .tip(s.tip(for: s.tools[i]))
                         }
                     }
                 }
@@ -160,6 +172,7 @@ struct SessionsPage: View {
                             Text("\(s.tools[i].name) ~\(Format.tokens(s.tools[i].tokens))").lineLimit(1)
                         }
                         .accessibilityElement(children: .combine)
+                        .tip(s.tip(for: s.tools[i]))
                     }
                 }
                 .font(.system(size: 13)).foregroundStyle(Style.soft)

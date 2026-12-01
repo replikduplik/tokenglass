@@ -11,8 +11,8 @@ public struct Summary: Equatable, Sendable {
 
     public mutating func add(_ m: Message, _ prices: PriceTable) {
         tokens += m.tokens
-        messages += 1
-        if let c = prices.cost(of: m) { cost += c } else { unpricedMessages += 1 }
+        if !m.isExtra { messages += 1 }
+        if let c = prices.cost(of: m) { cost += c } else if !m.isExtra { unpricedMessages += 1 }
     }
 }
 

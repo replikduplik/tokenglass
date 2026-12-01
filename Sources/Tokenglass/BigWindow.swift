@@ -77,6 +77,7 @@ struct BigWindowView: View {
             case .neonCoast: NeonScene.window
             }
         }
+        .tipLayer()
         .environment(\.colorScheme, .dark)
         .ignoresSafeArea()
     }

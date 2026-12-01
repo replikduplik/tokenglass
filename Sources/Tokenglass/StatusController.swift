@@ -16,6 +16,8 @@ final class StatusController: NSObject, NSApplicationDelegate {
 
     static let width: CGFloat = 360
     private static let gap: CGFloat = 4
+    /// İçeriğin doğal boyu; ekrana sığmazsa pencere daha kısa olur ve içerik kayar.
+    private var natural: CGFloat = 300
 
     func applicationDidFinishLaunching(_ note: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -52,6 +54,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
                 item.button?.image = NeonLabel.image(title, update: model.update != nil)
                 item.button?.imagePosition = .imageOnly
             }
+            item.button?.toolTip = model.menuTip
             item.button?.setAccessibilityLabel(model.update == nil ? title : "\(title), update available")
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackTitle() }
@@ -69,7 +72,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
     @objc func toggle() { panel.isVisible ? close() : open() }
 
     func open() {
-        place(height: panel.frame.height)
+        place()
         panel.makeKeyAndOrderFront(nil)
         item.button?.highlight(true)
         Task { await model.refresh() }
@@ -113,14 +116,16 @@ final class StatusController: NSObject, NSApplicationDelegate {
     var anchor: NSRect? { item.button?.window?.frame }
 
     private func setHeight(_ height: CGFloat) {
-        guard height > 0, abs(panel.frame.height - height) > 0.5 else { return }
-        place(height: height)
+        guard height > 0, abs(natural - height) > 0.5 else { return }
+        natural = height
+        place()
     }
 
     /// Üst kenar her zaman menü çubuğuna bağlı; boy yalnızca aşağı doğru değişir.
-    private func place(height: CGFloat) {
+    private func place() {
         guard let anchor else { return }
         let screen = (item.button?.window?.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        let height = min(natural, max(200, anchor.minY - Self.gap - screen.minY - 8))
         // Menü yazısı uzayınca düğme kayar; panel açıkken yana sıçramasın.
         let x = panel.isVisible ? panel.frame.minX : min(max(anchor.minX, screen.minX + 8), screen.maxX - Self.width - 8)
         panel.setFrame(NSRect(x: x, y: anchor.minY - Self.gap - height, width: Self.width, height: height), display: true)
@@ -137,11 +142,16 @@ private struct PanelRoot: View {
     let resize: (CGFloat) -> Void
 
     var body: some View {
-        Panel(data: model.data, error: model.error, update: model.update, openWindow: openWindow, openSettings: openSettings,
-              chooseFolder: chooseFolder, installUpdate: installUpdate)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // İçerik sığdığı sürece kaydırılmaz; kısa ekranda dişli ve Quit erişilebilir kalır.
+        ScrollView {
+            Panel(data: model.data, error: model.error, update: model.update, openWindow: openWindow, openSettings: openSettings,
+                  chooseFolder: chooseFolder, installUpdate: installUpdate)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.never)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 

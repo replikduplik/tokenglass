@@ -15,11 +15,13 @@ public enum MenuDisplay: String, CaseIterable, Sendable {
     }
 
     /// 16.4M · $8.30 · 16.4M · $8.30
-    public func text(tokens: Int, cost: Double) -> String {
-        switch self {
-        case .both: "\(Format.tokens(tokens)) · \(Format.dollars(cost))"
+    /// `partial`: fiyatı bilinmeyen adım var, tutar en az bu kadar: $8.30+
+    public func text(tokens: Int, cost: Double, partial: Bool = false) -> String {
+        let dollars = Format.dollars(cost) + (partial ? "+" : "")
+        return switch self {
+        case .both: "\(Format.tokens(tokens)) · \(dollars)"
         case .tokens: Format.tokens(tokens)
-        case .cost: Format.dollars(cost)
+        case .cost: dollars
         }
     }
 

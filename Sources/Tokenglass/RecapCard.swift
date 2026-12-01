@@ -73,7 +73,7 @@ struct RecapCard: View {
                 .clipShape(.rect(cornerRadius: 6))
             Text(short[i]).font(.system(size: 12)).foregroundStyle(Style.soft)
         }
-        .help("\(short[i]): \(Format.tokens(n)) tokens")
+        .tip(r.tip(forDay: i))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(short[i]): \(Format.tokens(n)) tokens")
     }

@@ -39,13 +39,13 @@ public struct WhyReport: Equatable, Sendable {
                 if isLong { lastLong += cost ?? 0 }
                 continue
             }
-            if cost == nil { unpricedMessages += 1 }
+            if cost == nil, !m.isExtra { unpricedMessages += 1 }
             total += cost ?? 0
             if isLong { long += cost ?? 0 }
             costs.add(m, prices)
             byChat[m.chatID, default: Chat(id: m.chatID, title: titles[m.chatID],
                                            project: ProjectName.display(m.project), cost: 0)].cost += cost ?? 0
-            if !m.isSubagent, chatStarts[m.chatID] == m.time, openings[m.chatID] == nil {
+            if !m.isSubagent, !m.isExtra, chatStarts[m.chatID] == m.time, openings[m.chatID] == nil {
                 openings[m.chatID] = (m.time, m.tokens.prompt)
             }
         }

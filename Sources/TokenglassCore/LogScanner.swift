@@ -47,10 +47,10 @@ public struct LogScanner: Sendable {
             do {
                 let saved = try store.position(of: file.path)
                 // Dosya değiştirildiyse ya da kısaldıysa baştan; kayıtlar tekilleştiği için güvenli.
-                let fresh = saved.map { $0.inode != file.inode || $0.offset > file.size } ?? true
+                let fresh = saved.map { !$0.complete || $0.inode != file.inode || $0.offset > file.size } ?? true
                 let start = fresh ? 0 : saved!.offset
                 if !fresh, start == file.size { continue }
-                let out = try read(file, from: start, cwd: fresh ? nil : saved!.cwd)
+                let out = try read(file, from: start, cwd: fresh ? nil : saved!.cwd, last: fresh ? nil : saved!.last)
                 if out.bytes > 0 { result.changedFiles += 1 }
                 result.bytes += out.bytes
                 result.newMessages += out.new
@@ -58,6 +58,8 @@ public struct LogScanner: Sendable {
                 result.failed.append("\(file.path): \(error)")
             }
         }
+        // Sohbetin dosyaları (alt ajanlar) ayrı ayrı okunur; fark hepsi okunduktan sonra hesaplanır.
+        try store.updateUnlogged()
         return result
     }
 
@@ -84,11 +86,11 @@ public struct LogScanner: Sendable {
         return list.sorted { ($0.birth, $0.path) < ($1.birth, $1.path) }
     }
 
-    private func read(_ file: LogFile, from start: UInt64, cwd: String?) throws -> (bytes: UInt64, new: Int) {
+    private func read(_ file: LogFile, from start: UInt64, cwd: String?, last: String?) throws -> (bytes: UInt64, new: Int) {
         let h = try FileHandle(forReadingFrom: URL(filePath: file.path))
         defer { try? h.close() }
         try h.seek(toOffset: start)
-        var offset = start, cwd = cwd, new = 0
+        var offset = start, cwd = cwd, last = last, new = 0
         var buffer = Data()
         while let piece = try autoreleasepool(invoking: { try h.read(upToCount: chunk) }), !piece.isEmpty {
             let searchFrom = buffer.count
@@ -98,15 +100,20 @@ public struct LogScanner: Sendable {
             var events: [LogEvent] = []
             for line in buffer[buffer.startIndex...end].split(separator: 10) {
                 autoreleasepool {
+                    if let t = LogParser.timestamp(line), t > last ?? "" { last = t }
                     for ev in LogParser.parse(line: line, needsCwd: cwd == nil) {
-                        if case .cwd(let c) = ev { cwd = c } else { events.append(ev) }
+                        switch ev {
+                        case .cwd(let c): cwd = c
+                        case .costState(_, let totals): events.append(.costState(at: last.flatMap(LogParser.date), totals: totals))
+                        default: events.append(ev)
+                        }
                     }
                 }
             }
             let used = buffer.distance(from: buffer.startIndex, to: end) + 1
             offset += UInt64(used)
             // Konum ve kayıtlar tek işlemde: yarıda kesilen tarama veri kaçırmaz.
-            new += try store.ingest(events, file: file, cwd: cwd, offset: offset)
+            new += try store.ingest(events, file: file, cwd: cwd, offset: offset, last: last)
             buffer = Data(buffer.dropFirst(used))
         }
         return (offset - start, new)

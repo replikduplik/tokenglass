@@ -79,7 +79,7 @@ struct GlassPage: View {
             ZStack(alignment: .topLeading) {
                 ForEach(layers) { l in
                     Rectangle().fill(l.color.opacity(l.id == current?.id ? 1 : Style.dim))
-                        .frame(width: 180, height: max(l.height + Style.overlap, 0.5)).offset(y: l.y)
+                        .frame(width: 180, height: max(l.height + Style.overlap, 0.5)).tip(r.tip(for: l.project, key)).offset(y: l.y)
                         .onTapGesture { select(l.id) }
                 }
             }
@@ -110,7 +110,7 @@ struct GlassPage: View {
                 }
                 .font(.system(size: 16))
                 .frame(width: 225, height: 24, alignment: .leading)
-                .contentShape(.rect)
+                .tip(r.tip(for: l.project, key))
                 .onTapGesture { select(l.id) }
                 .offset(x: 199, y: labels[i] - 12)
             }

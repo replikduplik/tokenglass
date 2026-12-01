@@ -62,6 +62,7 @@ struct WhyPanel: View {
             HStack(spacing: 2) {
                 ForEach(parts.indices, id: \.self) { i in
                     parts[i].1.frame(width: max(0, (g.size.width - 4) * parts[i].0 / r.costs.total))
+                        .tip(r.tip(forKind: i))
                 }
             }
         }
@@ -125,7 +126,7 @@ struct WhyPanel: View {
                 Text(c.title ?? "Untitled session").foregroundStyle(Style.text).lineLimit(1).truncationMode(.tail)
                 Text(c.project).font(.system(size: 12)).lineLimit(1)
             }
-            .help(c.title ?? "")
+            .tip(Tip(c.title ?? "Untitled session", "\(c.project) · \(Format.dollars(c.cost))"))
             Spacer(minLength: 12)
             Text(Format.dollars(c.cost)).foregroundStyle(Style.text).fixedSize()
         }

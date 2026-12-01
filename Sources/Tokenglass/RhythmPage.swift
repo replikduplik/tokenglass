@@ -33,7 +33,7 @@ struct RhythmPage: View {
                     Capsule().fill(gray).frame(width: 16, height: 3).padding(.leading, 6)
                     Text("All of last week")
                 }
-                .font(.system(size: 13)).foregroundStyle(Style.soft).frame(width: 880).offset(y: 130)
+                .font(.system(size: 13)).foregroundStyle(Style.soft).frame(width: 880).infoMark(RhythmReport.columnTip).offset(y: 130)
                 chart.offset(y: 158)
             } else {
                 Text("No usage in these two weeks").font(.system(size: 16)).offset(y: 104)

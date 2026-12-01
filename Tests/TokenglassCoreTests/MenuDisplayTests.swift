@@ -33,4 +33,10 @@ struct MenuDisplayTests {
         #expect(MenuDisplay.tokens.text(tokens: 16_400_000, cost: 8.3) == "16.4M")
         #expect(MenuDisplay.cost.text(tokens: 16_400_000, cost: 8.3) == "$8.30")
     }
+
+    @Test func unpricedUsageMarksTheCost() {
+        #expect(MenuDisplay.both.text(tokens: 16_400_000, cost: 8.3, partial: true) == "16.4M · $8.30+")
+        #expect(MenuDisplay.tokens.text(tokens: 16_400_000, cost: 8.3, partial: true) == "16.4M")
+        #expect(MenuDisplay.cost.text(tokens: 16_400_000, cost: 0, partial: true) == "$0.00+")
+    }
 }

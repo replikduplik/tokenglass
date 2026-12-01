@@ -2,6 +2,17 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [0.3] — 2026-12-01
+
+- **More complete numbers**: Claude Code makes some calls it does not log step by step. Tokenglass now adds them from Claude Code's own session totals, including for past days whose logs are still on your Mac. Your totals may go up, and a session that is still open can read low until it closes
+- **Tips**: hover a number for its details, or an "i" for what it means
+- **Menu Bar** setting: show tokens and cost, tokens only or cost only. Thanks to tberk
+- The Why window lists sessions by title
+- Project names are right for more folders, such as `~/projects`, `~/work`, iCloud Drive and external disks
+- A `+` after the cost in the menu bar means some usage has no known price
+- The panel scrolls when it is taller than the screen
+- Much less background CPU use
+
 ## [0.2] — 2026-12-01
 
 - New theme: **Neon Coast**, a neon sunset by the sea. Click the gear and choose **Theme**

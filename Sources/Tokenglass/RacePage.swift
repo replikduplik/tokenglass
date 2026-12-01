@@ -24,7 +24,16 @@ struct RacePage: View {
                 Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft)
                     .lineLimit(1).minimumScaleFactor(0.8).frame(width: 880, alignment: .leading).offset(y: 88)
                 RaceChart(r: r, wheel: wheel, day: day)
-                    .frame(width: 880, height: 362).offset(y: 106)
+                    .frame(width: 880, height: 362)
+                    .overlay(alignment: .topLeading) {
+                        HStack(spacing: 0) {
+                            ForEach(0..<7, id: \.self) { d in
+                                Color.clear.frame(width: RaceChart.width / 7, height: 310).tip(r.tip(week: index, day: d))
+                            }
+                        }
+                        .offset(x: RaceChart.left, y: 13)
+                    }
+                    .offset(y: 106)
                     .gesture(SpatialTapGesture().onEnded { tap in
                         let d = (tap.location.x - RaceChart.left) / RaceChart.width * 7
                         if d >= 0, d < 7 { select(Int(d)) }

@@ -106,8 +106,10 @@ extension TodayReport {
 }
 
 public enum ProjectName {
+    /// Küçük harfle; karşılaştırma harf boyuna bakmaz.
     private static let containers: Set<String> = [
-        "Documents", "Desktop", "Downloads", "Developer", "Projects", "Code", "code", "dev", "src", "repos", "git", "GitHub",
+        "documents", "desktop", "downloads", "developer", "development", "projects", "code", "coding", "dev", "src", "source",
+        "repos", "repositories", "git", "github", "gitlab", "work", "workspace", "workspaces", "sites",
     ]
 
     /// Çalışma klasöründen görünen ad.
@@ -120,11 +122,15 @@ public enum ProjectName {
         if parts.contains(where: { $0.hasPrefix("scratch-") }) { return "Temp sessions" }
         // Worktree'ler ana projeye sayılır.
         if let i = parts.firstIndex(of: ".claude"), i > 0 { parts = Array(parts[..<i]) }
-        guard parts.first == "Users", parts.count >= 2 else { return parts.last ?? path }
-        if parts.count == 2 { return "Home folder" }
+        // Harici diskte diskin adı, kullanıcı adının yerindedir.
+        guard let top = parts.first, top == "Users" || top == "Volumes", parts.count >= 2 else { return parts.last ?? path }
+        if parts.count == 2 { return top == "Users" ? "Home folder" : parts[1] }
+        // iCloud Drive: klasörler ev klasöründeymiş gibi okunur.
+        let cloud = ["Library", "Mobile Documents", "com~apple~CloudDocs"]
+        if parts.count > 5, Array(parts[2..<5]) == cloud { parts.removeSubrange(2..<5) }
         // Proje = kap klasörlerin altındaki ilk klasör; onun alt klasörleri aynı projedir.
         let inside = parts.dropFirst(2)
-        return inside.first { !containers.contains($0) } ?? inside.last!
+        return inside.first { !containers.contains($0.lowercased()) } ?? inside.last!
     }
 }
 

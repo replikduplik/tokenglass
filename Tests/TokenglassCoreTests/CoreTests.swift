@@ -171,3 +171,10 @@ func message(_ t: Double, _ model: String = "claude-opus-5-5", speed: String = "
         #expect(w.count == 2 && w[0].confirmed && w[0].end == l.resetsAt && !w[1].confirmed)
     }
 }
+
+@Suite struct ModelNameTests {
+    @Test(arguments: [("claude-x", "claude-x"), ("claude-x-20260101", "claude-x"), ("claude-x[1m]", "claude-x"),
+                      ("claude-x-20260101[1m]", "claude-x"), ("claude-x-2026010", "claude-x-2026010"), ("", ""), ("[1m]", ""),
+                      ("claude-x-2026010a", "claude-x-2026010a")])
+    func sadelesir(model: String, name: String) { #expect(PriceTable.normalize(model) == name) }
+}

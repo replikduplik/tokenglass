@@ -67,9 +67,9 @@ public struct WhyPageReport: Equatable, Sendable {
         for m in messages where m.time >= start && m.time <= now {
             var s = chats[m.chatID] ?? Session(id: m.chatID, title: titles[m.chatID],
                                                project: ProjectName.display(m.project), start: m.time)
-            if prices.cost(of: m) == nil { unpricedMessages += 1 }
+            if prices.cost(of: m) == nil, !m.isExtra { unpricedMessages += 1 }
             s.costs.add(m, prices)
-            if !m.isSubagent {
+            if !m.isSubagent, !m.isExtra {
                 s.steps += 1
                 s.context.append(m.tokens.prompt)
             }

@@ -45,7 +45,10 @@ import Testing
 
     @Test(arguments: [("/Users/x/Documents/Projects/a/.claude/worktrees/w", "a"), ("/Users/x/Desktop/evrak", "evrak"),
                       ("/Users/x/code/b/.claude/worktrees/w", "b"), ("/Users/x/kap/workspaces/w/alt", "kap"), ("/Users/x/Documents/dosyalar/alt/d", "dosyalar"),
-                      ("/Users/x/Documents", "Documents"), ("/Volumes/Disk/p", "p"), ("/Users/x", "Home folder"),
+                      ("/Users/x/Documents", "Documents"), ("/Users/x/projects/a", "a"), ("/Users/x/work/a/alt", "a"), ("/Users/x/Sites/a", "a"),
+                      ("/Users/x/workspace/GitHub/a", "a"), ("/Users/x/work", "work"), ("/Volumes/Disk", "Disk"),
+                      ("/Volumes/Disk/Projects/a/packages/api", "a"), ("/Users/x/Library/Mobile Documents/com~apple~CloudDocs/Projects/a", "a"),
+                      ("/Volumes/Disk/p", "p"), ("/Users/x", "Home folder"),
                       ("/Users/x/y/scratch-2026-11-25-75be19", "Temp sessions"), ("/private/tmp/z", "Temp sessions"), ("", "Unknown folder")])
     func projeAdi(path: String, name: String) { #expect(ProjectName.display(path) == name) }
 

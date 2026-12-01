@@ -18,20 +18,22 @@ struct TodayPanel: View {
                     Spacer(minLength: 12)
                     Text("≈ " + Format.dollars(r.today.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(soft)
                 }
+                .infoMark(.cost)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .contentTransition(.numericText())
                 Text(r.answer).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                    .help(r.basis ?? "")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .infoMark(r.usualTip)
                 if r.yesterday.tokens.total > 0 {
                     Text("\(Format.tokens(r.yesterday.tokens.total)) · \(Format.dollars(r.yesterday.cost)) by this time yesterday")
                         .font(.system(size: 13)).foregroundStyle(soft)
                 }
             }
             HStack(spacing: 8) {
-                kind("Input", r.today.tokens.read, r.costs.read, r.yesterday.tokens.read, "Context not read from cache")
-                kind("Output", r.today.tokens.wrote, r.costs.wrote, r.yesterday.tokens.wrote, "What Claude wrote")
-                kind("Cache read", r.today.tokens.remembered, r.costs.remembered, r.yesterday.tokens.remembered, "Context Claude reused")
+                kind("Input", r.today.tokens.read, r.costs.read, r.yesterday.tokens.read, r.inputTip)
+                kind("Output", r.today.tokens.wrote, r.costs.wrote, r.yesterday.tokens.wrote, r.outputTip)
+                kind("Cache read", r.today.tokens.remembered, r.costs.remembered, r.yesterday.tokens.remembered, r.cacheTip)
             }
             if !r.projects.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -45,7 +47,7 @@ struct TodayPanel: View {
         .animation(.smooth, value: r)
     }
 
-    private func kind(_ name: String, _ tokens: Int, _ cost: Double, _ before: Int, _ hint: String) -> some View {
+    private func kind(_ name: String, _ tokens: Int, _ cost: Double, _ before: Int, _ tip: Tip) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(name).font(.system(size: 12)).foregroundStyle(soft)
             Text(Format.tokens(tokens)).font(.system(size: 18, weight: .semibold))
@@ -57,7 +59,7 @@ struct TodayPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Style.tile, in: .rect(cornerRadius: 10))
         .accessibilityElement(children: .combine)
-        .help(hint)
+        .tip(tip)
     }
 
     /// Kalan projeler: kapalıyken tek satır, açılınca yerinde kaydırılan liste.
@@ -80,12 +82,13 @@ struct TodayPanel: View {
                     VStack(spacing: 0) {
                         ForEach(list) { p in
                             HStack {
-                                Text(p.name).lineLimit(1).truncationMode(.middle).help(p.name)
+                                Text(p.name).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 12)
                                 Text("\(Format.tokens(p.summary.tokens.total)) · \(Format.dollars(p.summary.cost))").fixedSize()
                             }
                             .frame(height: 28)
                             .accessibilityElement(children: .combine)
+                            .tip(r.tip(for: p))
                         }
                     }
                 }
@@ -112,11 +115,11 @@ struct TodayPanel: View {
             .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
+        .tip(r.tip(for: p))
     }
 
     private func footer(_ r: TodayReport) -> String {
         var s = Format.count(r.chatCount, "session")
-        s += " · $ = est. API cost\nInput includes cache write"
         if r.today.unpricedMessages > 0 { s += "\n" + Format.unpriced(r.today.unpricedMessages) }
         return s
     }

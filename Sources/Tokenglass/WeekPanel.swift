@@ -19,6 +19,7 @@ struct WeekPanel: View {
                     Spacer(minLength: 12)
                     Text("≈ " + Format.dollars(r.this.cost)).font(.system(size: 24, weight: .semibold)).foregroundStyle(Style.soft)
                 }
+                .infoMark(.cost)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .contentTransition(.numericText())
@@ -32,6 +33,8 @@ struct WeekPanel: View {
                 ForEach(r.days) { day($0) }
             }
             Text(footer).font(.system(size: 13)).foregroundStyle(Style.soft).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .infoMark(WeekReport.freshTip)
         }
         .animation(.smooth, value: r)
     }
@@ -55,7 +58,7 @@ struct WeekPanel: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(.rect)
-        .help(label(d))
+        .tip(r.tip(for: d))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label(d))
     }
@@ -75,7 +78,6 @@ struct WeekPanel: View {
 
     private var footer: String {
         var s = "Without cache reads: \(Format.tokens(r.this.tokens.fresh)), all of last week \(Format.tokens(r.last.tokens.fresh))"
-        s += "\n$ = est. API cost, not what you paid"
         let n = r.this.unpricedMessages + r.last.unpricedMessages
         if n > 0 { s += "\n" + Format.unpriced(n) }
         return s

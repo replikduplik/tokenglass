@@ -34,7 +34,7 @@ Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automati
 - **Rhythm**: the hours you use Claude Code, and whether you hit a rate limit.
 - **Why**: what the cost went to: cache reads, new context or Claude's output.
 
-Each tab opens a larger page with the details.
+Each tab opens a larger page with the details. Hover a number to learn more about it. To choose what the menu bar shows, click the gear and choose **Menu Bar**.
 
 | Today against yesterday, by project | What a session spent its tokens on |
 | --- | --- |
@@ -65,6 +65,9 @@ No. They estimate what the same usage would cost on the API. On a subscription t
 
 **Why is some usage not included in the dollar amounts?**
 Prices are built in. Usage with an unknown price, such as a newer model or fast mode, counts toward tokens but not dollars.
+
+**Why are the numbers higher than in other tools?**
+Claude Code makes some calls it does not log step by step, but includes them in its own session totals. Tokenglass adds the difference, spread over the turns of that session. The total is written when a session closes, so a session that is still open can read low until then.
 
 **Does it count claude.ai?**
 No. Only Claude Code on this Mac is counted, not conversations on claude.ai or sessions in Claude Cowork.

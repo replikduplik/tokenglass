@@ -39,13 +39,20 @@ public struct PriceTable: Sendable {
     /// Mesajın tabi olduğu tarife; istem uzunluğu mesajın bütününe bakılarak seçilir.
     public func price(for m: Message) -> Price? {
         guard m.speed == "standard", let e = entries[Self.normalize(m.model)] else { return nil }
-        if let l = e.long, m.tokens.prompt > l.limit { return l.price }
+        // Logsuz payın istem boyu tek bir çağrınınki değildir; kısa tarife sayılır.
+        if let l = e.long, !m.isExtra, m.tokens.prompt > l.limit { return l.price }
         return e.price
     }
 
     /// `claude-x-20260101` ve `claude-x[1m]` → `claude-x`
     static func normalize(_ model: String) -> String {
-        model.replacing(/\[.*\]$/, with: "").replacing(/-\d{8}$/, with: "")
+        // Her yenilemede her mesaj için çağrılır; düzenli ifade yenilemenin yarısından çoğunu tutuyordu.
+        var s = model[...]
+        if s.hasSuffix("]"), let i = s.firstIndex(of: "[") { s = s[..<i] }
+        let date = s.utf8.suffix(9)
+        if date.count == 9, date.first == UInt8(ascii: "-"),
+           date.dropFirst().allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }) { s = s.dropLast(9) }
+        return String(s)
     }
 
     /// Kaynak: Anthropic belgeleri, 3 Kasım 2026 kopyası.

@@ -26,6 +26,8 @@ struct RhythmPanel: View {
                 .accessibilityHidden(true)
                 Text("Box = one hour. Brighter = more of that hour in use.")
                     .font(.system(size: 12)).foregroundStyle(Style.soft).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .infoMark(RhythmReport.boxTip)
             }
             WindowLine(r: r).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
         }
@@ -41,8 +43,7 @@ struct RhythmPanel: View {
                     .fill(q[h] > 0 ? Style.accent.opacity(shades[min(q[h], 4)]) : (future ? Style.future : Style.cell))
                     .frame(width: 10, height: 20)
                     .padding(.trailing, step - 10)
-                    .help(String(format: "%@ %02d:00–%02d:00: ", short[d], h, (h + 1) % 24)
-                        + (q[h] > 0 ? "usage in \(q[h]) of 4 quarter-hours" : "no usage"))
+                    .tip(r.tip(day: d, hour: h))
             }
         }
         .accessibilityElement(children: .ignore)

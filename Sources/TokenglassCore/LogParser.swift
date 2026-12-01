@@ -6,6 +6,8 @@ public struct UsageRecord: Equatable, Sendable {
     public var model: String
     public var speed: String
     public var tokens: TokenCounts
+    /// Turun son adımı.
+    public var endsTurn = false
 }
 
 public enum ToolName {
@@ -38,6 +40,8 @@ public enum LogEvent: Equatable, Sendable {
     /// Yalnız boy: sonuç metni saklanmaz. Görseller karakterle ölçülmez, ayrı sayılır.
     case toolResult(id: String, chars: Int, images: Int, error: Bool)
     case mcpLoaded(server: String)
+    /// Sohbetin o ana kadarki toplamı, modele göre. Satırda zaman yok; tarayıcı önceki satırlardan verir.
+    case costState(at: Date?, totals: [String: TokenCounts])
 }
 
 /// JSONL satırlarını olaylara çevirir. Log formatı resmî API değil: tanımadığı,
@@ -51,11 +55,12 @@ public enum LogParser {
     private static let quota = Data("\"quotaLimits\"".utf8)
     private static let toolResult = Data("\"tool_result\"".utf8)
     private static let toolDelta = Data("\"deferred_tools_delta\"".utf8)
+    private static let costState = Data("\"cost-state\"".utf8)
     private static let cwd = Data("\"cwd\"".utf8)
 
     public static func parse(line: Data, needsCwd: Bool) -> [LogEvent] {
         func has(_ d: Data) -> Bool { line.range(of: d) != nil }
-        guard has(usage) || has(aiTitle) || has(customTitle) || has(quota) || has(toolResult) || has(toolDelta) || (needsCwd && has(cwd)),
+        guard has(usage) || has(aiTitle) || has(customTitle) || has(quota) || has(toolResult) || has(toolDelta) || has(costState) || (needsCwd && has(cwd)),
               let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any]
         else { return [] }
 
@@ -95,9 +100,30 @@ public enum LogParser {
             guard let a = o["attachment"] as? [String: Any], a["type"] as? String == "deferred_tools_delta" else { break }
             let servers = Set((a["addedNames"] as? [String] ?? []).compactMap(ToolName.server))
             events += servers.sorted().map { .mcpLoaded(server: $0) }
+        case "cost-state":
+            var totals: [String: TokenCounts] = [:]
+            for (model, v) in o["modelUsage"] as? [String: Any] ?? [:] {
+                guard let u = v as? [String: Any] else { continue }
+                func n(_ k: String) -> Int { max(0, (u[k] as? NSNumber)?.intValue ?? 0) }
+                let h = n("cacheCreationEphemeral1hInputTokens")
+                totals[PriceTable.normalize(model), default: TokenCounts()] += TokenCounts(
+                    input: n("inputTokens"), output: n("outputTokens"),
+                    write5m: max(n("cacheCreationInputTokens") - h, n("cacheCreationEphemeral5mInputTokens")),
+                    write1h: h, cacheRead: n("cacheReadInputTokens"))
+            }
+            if !totals.isEmpty { events.append(.costState(at: nil, totals: totals)) }
         default: break
         }
         return events
+    }
+
+    private static let stamp = Data("\"timestamp\":\"".utf8)
+
+    /// Satırın zamanı, JSON açılmadan; yalnız UTC ("…Z") biçimi, metin olarak sıralanabilir.
+    static func timestamp(_ line: Data) -> String? {
+        guard let r = line.range(of: stamp), let end = line[r.upperBound...].prefix(32).firstIndex(of: 34) else { return nil }
+        let s = String(decoding: line[r.upperBound..<end], as: UTF8.self)
+        return s.hasSuffix("Z") && s.utf8.count >= 20 ? s : nil
     }
 
     private static func blocks(_ o: [String: Any]) -> [[String: Any]] {
@@ -119,7 +145,8 @@ public enum LogParser {
                                  write5m: max(written - h, n(split, "ephemeral_5m_input_tokens")),
                                  write1h: h, cacheRead: n(u, "cache_read_input_tokens"))
         return UsageRecord(key: id + "|" + (o["requestId"] as? String ?? ""), time: time, model: model,
-                           speed: u["speed"] as? String ?? "standard", tokens: tokens)
+                           speed: u["speed"] as? String ?? "standard", tokens: tokens,
+                           endsTurn: m["stop_reason"] as? String == "end_turn")
     }
 
     static func date(_ s: String) -> Date? {

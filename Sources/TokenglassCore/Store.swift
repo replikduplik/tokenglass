@@ -10,6 +10,8 @@ public struct Message: Equatable, Sendable {
     public var model: String
     public var speed: String
     public var tokens: TokenCounts
+    /// Adım değil: loga yazılmayan çağrıların payı (`Unlogged`). Yalnız token ve tutara girer.
+    public var isExtra = false
 }
 
 public struct ToolCall: Equatable, Sendable {
@@ -70,26 +72,57 @@ public final class Store: Sendable {
                 UPDATE file SET offset = 0;
                 """)
         }
+        // Loga yazılmayan çağrılar. Ayrı tablolar: önceki sürüm aynı depoyu açabilsin.
+        m.registerMigration("v3") { db in
+            try db.execute(sql: """
+                CREATE TABLE fileTime (path TEXT PRIMARY KEY, offset INTEGER NOT NULL, last TEXT);
+                CREATE TABLE turnEnd (key TEXT PRIMARY KEY);
+                CREATE TABLE copied (chat TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (chat, key));
+                CREATE TABLE costState (
+                    chat TEXT NOT NULL, at REAL NOT NULL, model TEXT NOT NULL,
+                    input INTEGER NOT NULL, output INTEGER NOT NULL,
+                    write5m INTEGER NOT NULL, write1h INTEGER NOT NULL, cacheRead INTEGER NOT NULL,
+                    PRIMARY KEY (chat, at, model));
+                CREATE TABLE extra (
+                    chat TEXT NOT NULL, key TEXT NOT NULL, model TEXT NOT NULL,
+                    input INTEGER NOT NULL, output INTEGER NOT NULL,
+                    write5m INTEGER NOT NULL, write1h INTEGER NOT NULL, cacheRead INTEGER NOT NULL,
+                    PRIMARY KEY (chat, key, model));
+                CREATE TABLE pending (chat TEXT PRIMARY KEY);
+                UPDATE file SET offset = 0;
+                """)
+        }
         try m.migrate(db)
     }
 
     // MARK: Yazma
 
-    func position(of path: String) throws -> (inode: UInt64, offset: UInt64, cwd: String?)? {
+    /// `complete` değilse konumu önceki sürüm (v3 öncesi) ilerletmiştir: o satırların toplamları okunmadı.
+    func position(of path: String) throws -> (inode: UInt64, offset: UInt64, cwd: String?, last: String?, complete: Bool)? {
         try db.read { db in
-            try Row.fetchOne(db, sql: "SELECT inode, offset, cwd FROM file WHERE path = ?", arguments: [path])
-                .map { (UInt64(bitPattern: $0["inode"] as Int64), UInt64($0["offset"] as Int64), $0["cwd"]) }
+            try Row.fetchOne(db, sql: "SELECT f.*, t.last, t.offset IS f.offset AS complete FROM file f LEFT JOIN fileTime t USING (path) WHERE path = ?", arguments: [path])
+                .map { (UInt64(bitPattern: $0["inode"] as Int64), UInt64($0["offset"] as Int64), $0["cwd"], $0["last"], $0["complete"]) }
         }
     }
 
     /// Eklenen yeni mesaj sayısını döndürür.
-    func ingest(_ events: [LogEvent], file: LogFile, cwd: String?, offset: UInt64) throws -> Int {
+    func ingest(_ events: [LogEvent], file: LogFile, cwd: String?, offset: UInt64, last: String? = nil) throws -> Int {
         try db.write { db in
             let count = { try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM message") ?? 0 }
             let before = try count()
             for e in events {
                 switch e {
                 case .usage(let u):
+                    let owner = try String.fetchOne(db, sql: "SELECT chat FROM message WHERE key = ?", arguments: [u.key])
+                    if let owner, owner != file.chatID {
+                        for chat in [owner, file.chatID] {
+                            try db.execute(sql: "INSERT OR IGNORE INTO copied VALUES (?,?)", arguments: [chat, u.key])
+                            try db.execute(sql: "INSERT OR IGNORE INTO pending VALUES (?)", arguments: [chat])
+                        }
+                    }
+                    if u.endsTurn, !file.isSubagent {
+                        try db.execute(sql: "INSERT OR IGNORE INTO turnEnd VALUES (?)", arguments: [u.key])
+                    }
                     // Çatışmada sahiplik birthtime'ı en eski dosyaya geçer; sayılar alan başına en büyük.
                     try db.execute(sql: """
                         INSERT INTO message VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -124,6 +157,12 @@ public final class Store: Sendable {
                     if !file.isSubagent {
                         try db.execute(sql: "INSERT OR IGNORE INTO mcpLoaded VALUES (?,?)", arguments: [file.chatID, server])
                     }
+                case .costState(let at, let totals):
+                    guard let at, !file.isSubagent else { break }
+                    for (model, t) in totals {
+                        try db.execute(sql: "INSERT OR REPLACE INTO costState VALUES (?,?,?,?,?,?,?,?)", arguments: [
+                            file.chatID, at.timeIntervalSince1970, model, t.input, t.output, t.write5m, t.write1h, t.cacheRead])
+                    }
                 case .cwd: break
                 }
             }
@@ -135,8 +174,44 @@ public final class Store: Sendable {
             }
             try db.execute(sql: "INSERT OR REPLACE INTO file VALUES (?,?,?,?)",
                            arguments: [file.path, Int64(bitPattern: file.inode), Int64(offset), cwd])
+            try db.execute(sql: "INSERT OR REPLACE INTO fileTime VALUES (?,?,?)", arguments: [file.path, Int64(offset), last])
+            try db.execute(sql: "INSERT OR IGNORE INTO pending VALUES (?)", arguments: [file.chatID])
             return try count() - before
         }
+    }
+
+    /// Değişen sohbetlerin logsuz payını yeniden hesaplar.
+    func updateUnlogged() throws {
+        let chats = try db.read { try String.fetchAll($0, sql: "SELECT chat FROM pending") }
+        guard !chats.isEmpty else { return }
+        try db.write { db in
+            for chat in chats {
+                var states: [Double: [String: TokenCounts]] = [:]
+                for r in try Row.fetchAll(db, sql: "SELECT * FROM costState WHERE chat = ?", arguments: [chat]) {
+                    states[r["at"], default: [:]][r["model"]] = Self.tokens(r)
+                }
+                if !states.isEmpty {
+                    let steps = try Row.fetchAll(db, sql: """
+                        SELECT m.*, t.key IS NOT NULL AS ends FROM message m LEFT JOIN turnEnd t ON t.key = m.key
+                        WHERE m.chat = ? OR m.key IN (SELECT key FROM copied WHERE chat = ?) ORDER BY m.time, m.key
+                        """, arguments: [chat, chat]).map { r in
+                        Unlogged.Step(key: r["key"], time: r["time"], model: r["model"], tokens: Self.tokens(r),
+                                      isSubagent: r["subagent"], endsTurn: r["ends"], isCopy: r["chat"] as String != chat)
+                    }
+                    try db.execute(sql: "DELETE FROM extra WHERE chat = ?", arguments: [chat])
+                    for e in Unlogged.extras(states: states.map { .init(at: $0.key, totals: $0.value) }, steps: steps) {
+                        let t = e.tokens
+                        try db.execute(sql: "INSERT INTO extra VALUES (?,?,?,?,?,?,?,?)", arguments: [
+                            chat, e.key, e.model, t.input, t.output, t.write5m, t.write1h, t.cacheRead])
+                    }
+                }
+                try db.execute(sql: "DELETE FROM pending WHERE chat = ?", arguments: [chat])
+            }
+        }
+    }
+
+    private static func tokens(_ r: Row) -> TokenCounts {
+        TokenCounts(input: r["input"], output: r["output"], write5m: r["write5m"], write1h: r["write1h"], cacheRead: r["cacheRead"])
     }
 
     /// Çağrı ve sonuç ayrı satırlarda, ayrı taramalarda gelebilir: gelen yarı diğerini tamamlar.
@@ -177,16 +252,22 @@ public final class Store: Sendable {
         }
     }
 
-    /// [from, to) aralığındaki mesajlar, zaman sırasıyla.
-    public func messages(from: Date = .distantPast, to: Date = .distantFuture, chatID: String? = nil) throws -> [Message] {
+    /// [from, to) aralığındaki adımlar, zaman sırasıyla; `extras` ile logsuz paylar da (`isExtra`), bağlı oldukları adımın anında.
+    public func messages(from: Date = .distantPast, to: Date = .distantFuture, chatID: String? = nil, extras: Bool = true) throws -> [Message] {
         try db.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT * FROM message WHERE time >= ? AND time < ? AND (? IS NULL OR chat = ?) ORDER BY time, key
-                """, arguments: [from.timeIntervalSince1970, to.timeIntervalSince1970, chatID, chatID]).map {
+                SELECT key, time, chat, subagent, project, model, speed, input, output, write5m, write1h, cacheRead, 0 AS extra
+                FROM message WHERE time >= :from AND time < :to AND (:chat IS NULL OR chat = :chat)
+                UNION ALL
+                SELECT m.key, m.time, m.chat, m.subagent, m.project, e.model, 'standard',
+                       e.input, e.output, e.write5m, e.write1h, e.cacheRead, 1
+                FROM extra e JOIN message m ON m.key = e.key
+                WHERE :extras AND m.time >= :from AND m.time < :to AND (:chat IS NULL OR m.chat = :chat)
+                ORDER BY time, key, extra
+                """, arguments: ["from": from.timeIntervalSince1970, "to": to.timeIntervalSince1970, "chat": chatID, "extras": extras]).map {
                 Message(time: Date(timeIntervalSince1970: $0["time"]), chatID: $0["chat"],
                         isSubagent: $0["subagent"], project: $0["project"], model: $0["model"], speed: $0["speed"],
-                        tokens: TokenCounts(input: $0["input"], output: $0["output"], write5m: $0["write5m"],
-                                            write1h: $0["write1h"], cacheRead: $0["cacheRead"]))
+                        tokens: Self.tokens($0), isExtra: $0["extra"])
             }
         }
     }
@@ -221,7 +302,8 @@ public final class Store: Sendable {
         try db.read { db in
             try Row.fetchOne(db, sql: """
                 SELECT count(*) || '/' || count(project) || '/' || coalesce(sum(input), 0) || '/' || coalesce(sum(output), 0)
-                    || '/' || coalesce(sum(write5m + write1h + cacheRead), 0) || '/' || coalesce(sum(ownerBirth), 0) AS f
+                    || '/' || coalesce(sum(write5m + write1h + cacheRead), 0) || '/' || coalesce(sum(ownerBirth), 0)
+                    || '/' || (SELECT count(*) || '/' || coalesce(sum(input + output + write5m + write1h + cacheRead), 0) FROM extra) AS f
                 FROM message WHERE time < ?
                 """, arguments: [date.timeIntervalSince1970])!["f"]
         }

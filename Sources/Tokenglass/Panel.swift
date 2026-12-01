@@ -97,6 +97,7 @@ struct Panel: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(neon.opacity(0.45)).allowsHitTesting(false)
             }
         }
+        .tipLayer()
         .environment(\.colorScheme, .dark)
     }
 
