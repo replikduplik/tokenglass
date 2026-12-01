@@ -6,49 +6,65 @@ import Synchronization
 public final class SSHSessions: Sendable {
     /// `~/Library/Application Support/Claude`.
     public let dir: URL
-    private let cache = Mutex<(names: [String: String], tried: Set<String>)>(([:], []))
+
+    private struct Record {
+        var stamp: [FileAttributeKey: AnyHashable]
+        /// nil: SSH oturumu değil ya da kayıt henüz eksik.
+        var session: (id: String, host: String)?
+    }
+    /// Kayıtlar dosya başına saklanır; yalnız değişen dosya yeniden ayrıştırılır.
+    private let cache = Mutex<(records: [String: Record], parsed: Int)>(([:], 0))
 
     public init(dir: URL) { self.dir = dir }
 
     public static let standard = SSHSessions(dir: URL.applicationSupportDirectory.appending(path: "Claude"))
 
-    /// Oturum kimliğinden makine adına. Bilinmeyen kimlik görülünce kayıtlar bir kez yeniden okunur.
+    /// Bugüne kadar ayrıştırılan kayıt sayısı (test için).
+    var parsed: Int { cache.withLock { $0.parsed } }
+
+    /// Oturum kimliğinden makine adına. Bulunamayan kimlik her taramada yeniden aranır:
+    /// uygulama kaydı logdan sonra yazmış ya da sonradan tamamlamış olabilir.
     func machines(for ids: Set<String>) -> [String: String] {
-        cache.withLock { c in
-            if !ids.subtracting(c.names.keys).subtracting(c.tried).isEmpty {
-                c.names = read()
-                c.tried.formUnion(ids)
-            }
-            return c.names.filter { ids.contains($0.key) }
-        }
+        read().filter { ids.contains($0.key) }
     }
 
     /// Makine adı uygulamadaki bağlantının adıdır ("PC"); bağlantı silinmişse adres.
+    /// Etiket bir kez yazılıp değişmediği için bağlantı adları okunamıyorsa hiçbir ad verilmez.
     func read() -> [String: String] {
+        guard let configs = json(dir.appending(path: "ssh_configs.json"))?["configs"] as? [[String: Any]] else { return [:] }
         var hosts: [String: String] = [:]
-        if let configs = json(dir.appending(path: "ssh_configs.json"))?["configs"] as? [[String: Any]] {
-            for c in configs {
-                if let host = c["sshHost"] as? String, let name = c["name"] as? String, hosts[host] == nil {
-                    hosts[host] = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                }
+        for c in configs {
+            if let host = c["sshHost"] as? String, let name = c["name"] as? String, hosts[host] == nil {
+                hosts[host] = name.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }
         var names: [String: String] = [:]
-        let fm = FileManager.default
-        let sessions = dir.appending(path: "claude-code-sessions")
-        // claude-code-sessions/<hesap>/<kurulum>/local_<id>.json
-        for a in (try? fm.contentsOfDirectory(at: sessions, includingPropertiesForKeys: nil)) ?? [] {
-            for b in (try? fm.contentsOfDirectory(at: a, includingPropertiesForKeys: nil)) ?? [] {
-                for f in (try? fm.contentsOfDirectory(at: b, includingPropertiesForKeys: nil)) ?? []
-                where f.lastPathComponent.hasPrefix("local_") && f.pathExtension == "json" {
-                    guard let s = json(f), let id = s["cliSessionId"] as? String,
-                          let host = (s["sshConfig"] as? [String: Any])?["sshHost"] as? String, !host.isEmpty
-                    else { continue }
-                    names[id] = hosts[host].flatMap { $0.isEmpty ? nil : $0 } ?? host
+        cache.withLock { c in
+            var seen: [String: Record] = [:]
+            for f in files() {
+                let path = f.path(percentEncoded: false)
+                guard let a = try? FileManager.default.attributesOfItem(atPath: path) else { continue }
+                let stamp = a.filter { [.modificationDate, .size, .systemFileNumber].contains($0.key) } as? [FileAttributeKey: AnyHashable] ?? [:]
+                if let old = c.records[path], old.stamp == stamp {
+                    seen[path] = old
+                } else if let s = json(f) {
+                    c.parsed += 1
+                    let host = (s["sshConfig"] as? [String: Any])?["sshHost"] as? String ?? ""
+                    let id = s["cliSessionId"] as? String
+                    seen[path] = Record(stamp: stamp, session: id.flatMap { host.isEmpty ? nil : ($0, host) })
                 }
+                if let s = seen[path]?.session { names[s.id] = hosts[s.host].flatMap { $0.isEmpty ? nil : $0 } ?? s.host }
             }
+            c.records = seen
         }
         return names
+    }
+
+    /// claude-code-sessions/<hesap>/<kurulum>/local_<id>.json
+    private func files() -> [URL] {
+        func list(_ u: URL) -> [URL] { (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil)) ?? [] }
+        return list(dir.appending(path: "claude-code-sessions")).flatMap(list).flatMap(list)
+            .filter { $0.lastPathComponent.hasPrefix("local_") && $0.pathExtension == "json" }
     }
 
     private func json(_ url: URL) -> [String: Any]? {

@@ -65,6 +65,48 @@ import Testing
         #expect(try s.store.messages().map(\.machine) == ["PC", "PC"])
     }
 
+    /// Kayıt logdan sonra yazılırsa oturum, uygulama yeniden başlamadan etiketlenir.
+    @Test func gecGelenKayitYenidenDenenir() throws {
+        let sessions = SSHSessions(dir: app)
+        try s.write("ssh-c4/c4.jsonl", msg("a"))
+        try scan(sessions)
+        #expect(try s.store.messages().map(\.machine) == [""])
+        try json("claude-code-sessions/acct/inst/local_d.json", #"{"cliSessionId":"c4"}"#)
+        try scan(sessions)
+        #expect(try s.store.messages().map(\.machine) == [""])
+        // Aynı dosya sonradan tamamlanır.
+        try json("claude-code-sessions/acct/inst/local_d.json", #"{"cliSessionId":"c4","sshConfig":{"sshHost":"10.0.0.5"}}"#)
+        try scan(sessions)
+        #expect(try s.store.messages().map(\.machine) == ["PC"])
+    }
+
+    /// Etiket bir kez yazılır: bağlantı adları okunamıyorken adres yazılmaz, beklenir.
+    @Test(arguments: [nil, "{\"configs\":[{\"na", "{}"]) func adlarOkunamazsaEtiketYazilmaz(broken: String?) throws {
+        let good = try Data(contentsOf: app.appending(path: "ssh_configs.json"))
+        let sessions = SSHSessions(dir: app)
+        try s.write("ssh-c1/c1.jsonl", msg("a"))
+        try s.write("ssh-c2/c2.jsonl", msg("b", t: "2026-11-10T12:00:00.000Z"))
+        if let broken { try json("ssh_configs.json", broken) } else { try FileManager.default.removeItem(at: app.appending(path: "ssh_configs.json")) }
+        try scan(sessions)
+        #expect(try s.store.messages().map(\.machine) == ["", ""])
+        try good.write(to: app.appending(path: "ssh_configs.json"))
+        try scan(sessions)
+        #expect(Set(try s.store.messages().map(\.machine)) == ["PC", "box.lan"])
+    }
+
+    /// Değişmeyen kayıt yeniden ayrıştırılmaz, silinen kayıt bellekte kalmaz.
+    @Test func yalnizDegisenKayitOkunur() throws {
+        let sessions = SSHSessions(dir: app)
+        _ = sessions.read()
+        #expect(sessions.parsed == 3)
+        _ = sessions.read()
+        #expect(sessions.parsed == 3)
+        try json("claude-code-sessions/acct/inst/local_c.json", #"{"cliSessionId":"c3","sshConfig":{"sshHost":"10.0.0.5"}}"#)
+        #expect(sessions.read()["c3"] == "PC" && sessions.parsed == 4)
+        try FileManager.default.removeItem(at: app.appending(path: "claude-code-sessions/acct/inst/local_c.json"))
+        #expect(sessions.read()["c3"] == nil)
+    }
+
     @Test func tekMakinedeKirilimYok() {
         let m = Message(time: .now, chatID: "c", isSubagent: false, model: "claude-opus-5-5", speed: "standard",
                         tokens: TokenCounts(input: 0, output: 10, write5m: 0, write1h: 0, cacheRead: 0))
