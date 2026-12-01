@@ -24,7 +24,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: .leftMouseDown)
-        panel = MenuPanel(content: PanelRoot(model: model, openWindow: { [weak self] in self?.openWindow($0) },
+        panel = MenuPanel(content: PanelRoot(model: model, openWindow: { [weak self] in self?.openWindow($0, month: $1) },
                                                openSettings: { [weak self] in self?.showSettings() },
                                                chooseFolder: { [weak self] in self?.chooseFolder() },
                                                installUpdate: { [weak self] in self?.checkForUpdates() }) { [weak self] in
@@ -85,9 +85,10 @@ final class StatusController: NSObject, NSApplicationDelegate {
         }
     }
 
-    func openWindow(_ page: PanelTab) {
+    func openWindow(_ page: PanelTab, month: Date? = nil) {
         bigState.page = page
         bigState.wheel.reset()
+        bigState.month.show(month)
         close()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -135,7 +136,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
 /// Panel içeriği. Doğal boyunu bildirir; pencere o boya getirilene kadar üste yaslı kalır.
 private struct PanelRoot: View {
     let model: PanelModel
-    let openWindow: (PanelTab) -> Void
+    let openWindow: (PanelTab, Date?) -> Void
     let openSettings: () -> Void
     let chooseFolder: () -> Void
     let installUpdate: () -> Void

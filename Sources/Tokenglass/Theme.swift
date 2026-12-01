@@ -86,6 +86,9 @@ enum Style {
     static var palette: Palette { .of(ThemeState.shared.theme) }
     static subscript<T>(dynamicMember path: KeyPath<Palette, T>) -> T { palette[keyPath: path] }
 
+    /// Takvim hücresinde siyah mı beyaz mı rakam? Eşik ölçüldü: iki temada da kontrast en az 4,5 (Neon 0,57'de).
+    static func darkText(on level: Double) -> Bool { level > 0.57 }
+
     static var hero: AnyShapeStyle { fill(palette.hero) }
     static var bar: AnyShapeStyle { fill(palette.bar) }
     private static func fill(_ c: [Color]) -> AnyShapeStyle {

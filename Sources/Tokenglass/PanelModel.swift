@@ -13,6 +13,7 @@ struct PanelData: Sendable {
     var why: WhyReport
     var glass: GlassReport
     var race: HistoryReport
+    var month: MonthReport
     var rhythm: RhythmReport
     var whyPage: WhyPageReport
 }
@@ -87,6 +88,8 @@ actor Reader {
     /// Kapanmış haftalar; anahtar değişmedikçe yeniden hesaplanmaz.
     private var closed: (key: String, weeks: [HistoryReport.Week])?
 
+    private var closedMonths: (key: String, months: [MonthReport.Month])?
+
     func read(at date: Date?) throws -> (PanelData, failed: Int) {
         if scanner == nil {
             // Geliştirme: TOKENGLASS_DIR ile gerçek depoya dokunmadan kopyada çalışılır.
@@ -119,11 +122,24 @@ actor Reader {
                                             chatStarts: try store.chatStarts(), now: now),
                              glass: GlassReport(messages: messages, now: now),
                              race: try history(store, messages, now),
+                             month: try months(store, now),
                              rhythm: RhythmReport(sessions: sessions, messages: messages, now: now),
                              whyPage: WhyPageReport(messages: messages, titles: try store.titles(),
                                                     tools: try store.toolCalls(from: WeekReport.start(for: now), to: now),
                                                     mcpLoads: try store.mcpLoads(), now: now))
         return (data, failed)
+    }
+
+    private func months(_ store: Store, _ now: Date) throws -> MonthReport {
+        let first = try store.firstMessage() ?? now
+        let start = MonthReport.start(of: now)
+        let key = "\(start.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: start))"
+        if closedMonths?.key != key {
+            closedMonths = (key, MonthReport.closedMonths(messages: try store.messages(to: start), first: first, now: now))
+        }
+        let closed = closedMonths!.months
+        return MonthReport(closed: closed, messages: try store.messages(from: MonthReport.from(now: now, closed: closed)), first: first, now: now,
+                           titles: try store.titles())
     }
 
     private func history(_ store: Store, _ messages: [Message], _ now: Date) throws -> HistoryReport {

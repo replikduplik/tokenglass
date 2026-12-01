@@ -5,8 +5,6 @@ struct TodayPanel: View {
     let r: TodayReport
 
     private var soft: Color { Style.soft }
-    private let shownProjects = 3
-    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -35,13 +33,7 @@ struct TodayPanel: View {
                 kind("Output", r.today.tokens.wrote, r.costs.wrote, r.yesterday.tokens.wrote, r.outputTip)
                 kind("Cache read", r.today.tokens.remembered, r.costs.remembered, r.yesterday.tokens.remembered, r.cacheTip)
             }
-            if !r.projects.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    let top = r.projects.prefix(shownProjects)
-                    ForEach(top) { project($0, largest: top[0].summary.tokens.total) }
-                    if r.projects.count > shownProjects { more(Array(r.projects.dropFirst(shownProjects))) }
-                }
-            }
+            if !r.projects.isEmpty { ProjectList(projects: r.projects, tip: r.tip(for:)) }
             Text(footer(r)).font(.system(size: 13)).foregroundStyle(soft).fixedSize(horizontal: false, vertical: true)
         }
         .animation(.smooth, value: r)
@@ -60,62 +52,6 @@ struct TodayPanel: View {
         .background(Style.tile, in: .rect(cornerRadius: 10))
         .accessibilityElement(children: .combine)
         .tip(tip)
-    }
-
-    /// Kalan projeler: kapalıyken tek satır, açılınca yerinde kaydırılan liste.
-    private func more(_ list: [TodayReport.Project]) -> some View {
-        VStack(spacing: 0) {
-            Button { expanded.toggle() } label: {
-                HStack {
-                    Text(expanded ? "Show fewer" : "+" + Format.count(list.count, "project"))
-                    Spacer()
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium))
-                }
-                .foregroundStyle(Style.link)
-                .frame(height: 32)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(expanded ? "expanded" : "collapsed")
-            if expanded {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(list) { p in
-                            HStack {
-                                Text(p.name).lineLimit(1).truncationMode(.middle)
-                                Spacer(minLength: 12)
-                                Text("\(Format.tokens(p.summary.tokens.total)) · \(Format.dollars(p.summary.cost))").fixedSize()
-                            }
-                            .frame(height: 28)
-                            .accessibilityElement(children: .combine)
-                            .tip(r.tip(for: p))
-                        }
-                    }
-                }
-                // Yarım görünen son satır devamı olduğunu belli eder.
-                .frame(height: min(28 * Double(list.count), 154))
-            }
-        }
-        .padding(.vertical, -6)
-    }
-
-    private func project(_ p: TodayReport.Project, largest: Int) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(p.name).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 12)
-                Text("\(Format.tokens(p.summary.tokens.total)) · \(Format.dollars(p.summary.cost))").fixedSize()
-            }
-            GeometryReader { g in
-                UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3)
-                    .fill(Style.bar)
-                    .frame(width: max(2, g.size.width * Double(p.summary.tokens.total) / Double(max(1, largest))))
-            }
-            .frame(height: 6)
-            .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
-        .tip(r.tip(for: p))
     }
 
     private func footer(_ r: TodayReport) -> String {

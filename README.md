@@ -13,7 +13,7 @@ See your Claude Code usage from the macOS menu bar: how much, when, and why.
 
 </div>
 
-![The four Tokenglass panels, shown with sample data](assets/screenshot.png)
+![The five Tokenglass panels, shown with sample data](assets/screenshot.png)
 
 Tokenglass reads the logs Claude Code already keeps on your Mac. No account or API key needed, and no usage data leaves your Mac.
 
@@ -31,14 +31,16 @@ Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automati
 
 - **Today**: tokens and estimated cost so far, compared with your usual day, by project.
 - **Week**: this week against last week, day by day.
+- **Month**: a calendar of the month, your projects and which models the cost went to.
 - **Rhythm**: the hours you use Claude Code, and whether you hit a rate limit.
 - **Why**: what the cost went to: cache reads, new context or Claude's output.
+- **Your history stays**: Claude Code deletes old logs, by default after 30 days. Tokenglass keeps its own record on your Mac, so you can look back at months whose logs are gone.
 
 Each tab opens a larger page with the details. Hover a number to learn more about it. To choose what the menu bar shows, click the gear and choose **Menu Bar**.
 
-| Today against yesterday, by project | What a session spent its tokens on |
-| --- | --- |
-| ![Two glasses comparing yesterday and today by project](assets/window-today.png) | ![The most expensive sessions of the week and how the context of one grew](assets/window-why.png) |
+| Today against yesterday, by project | What you worked on each day | What a session spent its tokens on |
+| --- | --- | --- |
+| ![Two glasses comparing yesterday and today by project](assets/window-today.png) | ![A calendar of the month with the projects and sessions of the selected day](assets/window-month.png) | ![The most expensive sessions of the week and how the context of one grew](assets/window-why.png) |
 
 ## Themes
 

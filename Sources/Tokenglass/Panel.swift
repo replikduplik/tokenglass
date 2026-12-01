@@ -2,7 +2,7 @@ import SwiftUI
 import TokenglassCore
 
 enum PanelTab: String, CaseIterable, Identifiable {
-    case today = "Today", week = "Week", rhythm = "Rhythm", why = "Why"
+    case today = "Today", week = "Week", month = "Month", rhythm = "Rhythm", why = "Why"
     var id: Self { self }
 }
 
@@ -11,7 +11,9 @@ struct Panel: View {
     var error: String?
     var update: String?
     @State var tab: PanelTab = .today
-    var openWindow: (PanelTab) -> Void = { _ in }
+    /// Month'ta seçili ay; geniş sayfa aynı ayla açılır.
+    @State var month: Date?
+    var openWindow: (PanelTab, Date?) -> Void = { _, _ in }
     var openSettings: () -> Void = {}
     var chooseFolder: () -> Void = {}
     var installUpdate: () -> Void = {}
@@ -31,6 +33,7 @@ struct Panel: View {
                         switch tab {
                         case .today: TodayPanel(r: data.today)
                         case .week: WeekPanel(r: data.week, recap: data.recap, answer: data.race.weekAnswer)
+                        case .month: MonthPanel(r: data.month, selected: $month)
                         case .rhythm: RhythmPanel(r: data.rhythm)
                         case .why: WhyPanel(r: data.why)
                         }
@@ -48,7 +51,7 @@ struct Panel: View {
             Divider()
             // Yalnızca büyük sayfası hazır olan sekmede.
             if let label = tab.openLabel, data != nil, data?.firstRun == nil {
-                wide(label) { openWindow(tab) }
+                wide(label) { openWindow(tab, month) }
                 Divider()
             } else if data?.firstRun != nil {
                 wide("Choose Folder…", action: chooseFolder)

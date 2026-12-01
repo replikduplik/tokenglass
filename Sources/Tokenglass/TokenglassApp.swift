@@ -3,7 +3,7 @@ import TokenglassCore
 
 @main
 enum Main {
-    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--guncelleme sürüm] [--tema neonCoast]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
+    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--ay kaç ay geri] [--gun ayın günü] [--guncelleme sürüm] [--tema neonCoast]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
     /// `main` senkron kalmalı: async olursa ana kuyruk NSApplication.run() boyunca kilitli kalır.
     @MainActor static func main() {
         let args = CommandLine.arguments
@@ -35,8 +35,12 @@ enum Main {
             // 0 = ilk kayıtlı hafta; kesirli konum geçişin ara hâlini çizer.
             if let i = args.firstIndex(of: "--hafta"), i + 1 < args.count, let p = Double(args[i + 1]) { state.wheel.jump(to: p) }
         }
+        let back = args.firstIndex(of: "--ay").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 0
+        let month = model.data.flatMap { $0.month.months.dropLast(max(0, back)).last?.start }
+        state.month.show(month)
+        if let i = args.firstIndex(of: "--gun"), i + 1 < args.count { state.month.day = Int(args[i + 1]) }
         let update = args.firstIndex(of: "--guncelleme").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-        let renderer = ImageRenderer(content: big ? AnyView(BigWindowView(data: model.data, error: model.error, animated: false, state: state)) : AnyView(Panel(data: model.data, error: model.error, update: update, tab: tab)
+        let renderer = ImageRenderer(content: big ? AnyView(BigWindowView(data: model.data, error: model.error, animated: false, state: state)) : AnyView(Panel(data: model.data, error: model.error, update: update, tab: tab, month: month)
             .background(Color(red: 0.114, green: 0.2, blue: 0.278))))
         renderer.scale = 2
         guard let image = renderer.cgImage,

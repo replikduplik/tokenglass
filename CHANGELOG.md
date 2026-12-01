@@ -2,6 +2,12 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [0.4] — 2026-12-01
+
+- New tab: **Month**. A calendar of the month, brighter on busier days, with your projects and which models the cost went to. Use the arrows to see earlier months
+- **See the days** opens the calendar in the window. Pick a day to see the projects and sessions you worked on
+- The difference from the month before is shown only when both months were recorded from the first day
+
 ## [0.3] — 2026-12-01
 
 - **More complete numbers**: Claude Code makes some calls it does not log step by step. Tokenglass now adds them from Claude Code's own session totals, including for past days whose logs are still on your Mac. Your totals may go up, and a session that is still open can read low until it closes

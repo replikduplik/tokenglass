@@ -7,6 +7,7 @@ import TokenglassCore
 final class BigWindowState {
     var page: PanelTab = .today
     let wheel = WheelState()
+    let month = MonthState()
 }
 
 extension PanelTab {
@@ -15,6 +16,7 @@ extension PanelTab {
         switch self {
         case .today: "See the difference"
         case .week: "See the race"
+        case .month: "See the days"
         case .rhythm: "See the hours"
         case .why: "See the sessions"
         }
@@ -36,6 +38,7 @@ struct BigWindowView: View {
                 if let data {
                     switch state.page {
                     case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated)
+                    case .month: MonthPage(r: data.month, state: state.month)
                     case .rhythm: RhythmPage(r: data.rhythm)
                     case .why: SessionsPage(r: data.whyPage)
                     case .today: GlassPage(r: data.glass, animated: animated)
@@ -131,14 +134,18 @@ final class BigWindow: NSWindow {
             default: break
             }
         }
-        if state.page == .week, event.type == .keyDown,
+        if state.page == .week || state.page == .month, event.type == .keyDown,
            event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
             switch event.specialKey {
-            case .leftArrow: state.wheel.step(-1); return true
-            case .rightArrow: state.wheel.step(1); return true
+            case .leftArrow: step(-1); return true
+            case .rightArrow: step(1); return true
             default: break
             }
         }
         return super.performKeyEquivalent(with: event)
+    }
+
+    private func step(_ n: Int) {
+        if state.page == .week { state.wheel.step(n) } else { state.month.step(n) }
     }
 }
