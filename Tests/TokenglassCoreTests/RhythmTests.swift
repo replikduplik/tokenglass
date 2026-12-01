@@ -58,6 +58,8 @@ import Testing
     @Test func haftaBasi() {
         let last = days([9, 10], week: -1)
         #expect(report(last + [at(0, 9)], day: 2).headline == "Last week: mostly 9–11")
+        #expect(report(last + [at(0, 9)], day: 2).headlineIsLastWeek && !report([], day: 0).headlineIsLastWeek)
+        #expect(!report(last, day: 6).headlineIsLastWeek)
         #expect(report(last + [at(0, 9)], day: 3).headline == "No set hours")
         #expect(report(last + days([14]), day: 2).headline == "Mostly 14–15")
         #expect(report([at(0, 9, week: -1)], day: 0).headline == "Last week: no set hours")

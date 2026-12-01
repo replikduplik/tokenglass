@@ -114,11 +114,20 @@ extension RhythmPageReport {
 }
 
 extension WhyReport {
-    /// 0 = cache read, 1 = input + cache write, 2 = output.
+    /// 0 = cache read, 1 = input (cache write dahil), 2 = output.
     public func tip(forKind i: Int) -> Tip {
-        let name = ["Cache read", "Input + cache write", "Output"][i]
+        let name = ["Cache read", "Input", "Output"][i]
         let cost = [costs.remembered, costs.read, costs.wrote][i]
         return Tip(name, "\(Format.dollars(cost)), \(TodayReport.share(cost, of: costs.total)) of this week's cost.")
+    }
+}
+
+extension WhyPageReport {
+    /// Kartların sırası `WhyReport.tip(forKind:)` ile aynı.
+    public static func tip(forKind i: Int) -> Tip {
+        [Tip("Cache read", "Context Claude reused."),
+         Tip("Input", "Context not read from cache, including cache writes."),
+         Tip("Output", "What Claude wrote.")][i]
     }
 }
 

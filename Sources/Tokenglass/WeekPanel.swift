@@ -26,8 +26,9 @@ struct WeekPanel: View {
                 Text(answer).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 16) {
-                legend("This week", r.this, Style.accent)
-                legend("Last week", r.last, Style.muted)
+                legend("This week", nil, Style.accent)
+                // Geçen haftanın toplamı üstteki şeritte.
+                legend("Last week", nil, Style.muted)
             }
             if !r.machines.isEmpty { MachineRows(parts: r.machines) }
             HStack(alignment: .bottom, spacing: 8) {
@@ -40,10 +41,10 @@ struct WeekPanel: View {
         .animation(.smooth, value: r)
     }
 
-    private func legend(_ name: String, _ s: Summary, _ color: Color) -> some View {
+    private func legend(_ name: String, _ s: Summary?, _ color: Color) -> some View {
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 10, height: 10)
-            Text("\(name) \(Format.tokens(s.tokens.total)) · $\(Int(s.cost.rounded()))")
+            Text(s.map { "\(name) \(Format.tokens($0.tokens.total)) · $\(Int($0.cost.rounded()))" } ?? name)
                 .font(.system(size: 12)).foregroundStyle(Style.soft).lineLimit(1).minimumScaleFactor(0.8)
         }
     }

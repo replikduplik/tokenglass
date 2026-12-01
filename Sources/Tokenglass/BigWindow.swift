@@ -8,6 +8,10 @@ final class BigWindowState {
     var page: PanelTab = .today
     let wheel = WheelState()
     let month = MonthState()
+    /// Sayfalardaki seçimler; sayfa değişince görünüm yıkılır, seçim burada kalır.
+    var project: String?
+    var day: (week: Date, day: Int)?
+    var session: String?
 }
 
 extension PanelTab {
@@ -37,11 +41,11 @@ struct BigWindowView: View {
             Group {
                 if let data {
                     switch state.page {
-                    case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated)
-                    case .month: MonthPage(r: data.month, state: state.month)
+                    case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated, selected: $state.day)
+                    case .month: MonthPage(r: data.month, state: state.month, interactive: animated)
                     case .rhythm: RhythmPage(r: data.rhythmPage)
-                    case .why: SessionsPage(r: data.whyPage)
-                    case .today: GlassPage(r: data.glass, animated: animated)
+                    case .why: SessionsPage(r: data.whyPage, selected: $state.session)
+                    case .today: GlassPage(r: data.glass, selected: $state.project, animated: animated)
                     }
                 } else {
                     Text(error ?? "Reading logs…").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -146,6 +150,6 @@ final class BigWindow: NSWindow {
     }
 
     private func step(_ n: Int) {
-        if state.page == .week { state.wheel.step(n) } else { state.month.step(n) }
+        (state.page == .week ? state.wheel : state.month.wheel).step(n)
     }
 }

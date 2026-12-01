@@ -22,7 +22,7 @@ struct WhyPanel: View {
                     let p = r.costs.percents
                     row("Cache read", "Context Claude reused", "\(p[0])%", remembered,
                         "Claude rereads the conversation so far with every step. The longer the session, the bigger this share.")
-                    row("Input + cache write", "Context not read from cache", "\(p[1])%", read, "New files, command output and instructions, plus older context written to the cache again after it expired, usually after a long break.")
+                    row("Input", "Context not read from cache", "\(p[1])%", read, "New files, command output and instructions, plus older context written to the cache again after it expired, usually after a long break.")
                     row("Output", "What Claude wrote", "\(p[2])%", wrote, "Code, replies and thinking that Claude produced.")
                     if r.longShare != nil || r.top3Share != nil || r.openingLoad != nil {
                         Text("Same spend, other angles").font(.system(size: 12)).foregroundStyle(Style.soft)
@@ -69,7 +69,7 @@ struct WhyPanel: View {
         .frame(height: 18)
         .clipShape(.rect(cornerRadius: 5))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Cache read \(r.costs.percents[0]) percent, input and cache write \(r.costs.percents[1]) percent, output \(r.costs.percents[2]) percent")
+        .accessibilityLabel("Cache read \(r.costs.percents[0]) percent, input \(r.costs.percents[1]) percent, output \(r.costs.percents[2]) percent")
     }
 
     private var longText: String {

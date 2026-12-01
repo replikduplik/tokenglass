@@ -74,6 +74,9 @@ public struct RhythmReport: Equatable, Sendable {
         return this.slots == 0 ? "No usage yet this week" : "No set hours"
     }
 
+    /// Manşet geçen haftayı anlatırken harita bu haftadır; panel haritayı ayrıca adlandırır.
+    public var headlineIsLastWeek: Bool { this.usual == nil && today < Self.minDays && last.slots > 0 }
+
     public var subtitle: String {
         "Used in \(this.slots) of \(elapsedSlots) hour slots so far, " + (last.slots == 0 ? "none last week." : "\(last.slots) of 168 last week.")
     }

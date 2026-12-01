@@ -8,7 +8,7 @@ struct RacePage: View {
     /// Görüntüye çizerken AppKit görünümü konmaz.
     var interactive = true
     /// Elle seçilen gün; hafta değişince o haftanın kendi gününe döner.
-    @State private var selected: (week: Date, day: Int)?
+    @Binding var selected: (week: Date, day: Int)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let short = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -21,8 +21,7 @@ struct RacePage: View {
             WeekWheel(names: r.weeks.map(\.name), wheel: wheel, interactive: interactive).offset(y: -15)
             Group {
                 RaceHeadline(r: r, wheel: wheel).offset(y: 40)
-                Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft)
-                    .lineLimit(1).minimumScaleFactor(0.8).frame(width: 880, alignment: .leading).offset(y: 88)
+                PageSubtitle(text: subtitle).frame(width: 880, alignment: .leading).offset(y: 88)
                 RaceChart(r: r, wheel: wheel, day: day)
                     .frame(width: 880, height: 362)
                     .overlay(alignment: .topLeading) {
@@ -57,18 +56,7 @@ struct RacePage: View {
     private func select(_ d: Int) { selected = (week.start, d) }
 
     private func chip(_ d: RaceReport.Day) -> some View {
-        Button { select(d.id) } label: {
-            HStack(spacing: 8) {
-                Circle().fill(d.state == .future ? Style.muted : RaceChart.blue.color).overlay { Circle().strokeBorder(Style.ring) }.frame(width: 10, height: 10)
-                Text(short[d.id]).font(.system(size: 14))
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 44)
-            .background(d.id == day ? Style.selected : Style.card, in: .rect(cornerRadius: 12))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(d.id == day ? .isSelected : [])
+        ChoiceChip(name: short[d.id], color: d.state == .future ? Style.muted : RaceChart.blue.color, on: d.id == day) { select(d.id) }
     }
 
     // MARK: Yazılar
@@ -117,7 +105,7 @@ private struct RaceHeadline: View {
         let a = Int(p), b = min(a + 1, r.weeks.count - 1), t = p - Double(a), n = min(Int(p.rounded()), r.weeks.count - 1)
         let lead = t > 0 && r.isComparable(a) && r.isComparable(b)
             ? Int(Double(r.weeks[a].race.lead) * (1 - t) + Double(r.weeks[b].race.lead) * t) : nil
-        Text(r.headline(n, lead: lead)).foregroundStyle(Style.hero).font(.system(size: 34, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+        PageTitle(text: r.headline(n, lead: lead), size: PageTitle.underWheel)
             .frame(width: 880, alignment: .leading)
     }
 }

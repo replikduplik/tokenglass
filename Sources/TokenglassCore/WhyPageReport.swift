@@ -15,7 +15,7 @@ public struct WhyPageReport: Equatable, Sendable {
         public var project: String
         /// Bu haftaki ilk mesaj.
         public var start: Date
-        /// Ana sohbetin adımları; alt ajanlar sayılmaz.
+        /// Alt ajanlar dahil: tutarla aynı kapsam, Month ile aynı sayı kuralı.
         public var steps = 0
         /// Alt ajanlar dahil.
         public var costs = CostParts()
@@ -29,18 +29,21 @@ public struct WhyPageReport: Equatable, Sendable {
         public var peak: Int { context.max() ?? 0 }
         public var toolTokens: Int { tools.reduce(0) { $0 + $1.tokens } }
 
+        /// Context yalnız ana adımlarla büyür; karttaki sayıdan farklıysa adı da farklı.
+        private var growthSteps: String { Format.count(context.count, context.count == steps ? "step" : "main step") }
+
         /// Kural: tutarın yarısı tek türdeyse o; hatırlamada context büyümüşse büyüme yazılır. Yoksa dağılım.
         public var why: String {
             let p = costs.percents
             if costs.remembered * 2 >= costs.total {
                 let first = context.first ?? 0
                 return peak >= 2 * max(1, first) && context.count > 1
-                    ? "Context grew from \(Format.tokens(first)) to \(Format.tokens(peak)) over \(Format.count(steps, "step")). \(p[0])% of the cost was cache reads."
+                    ? "Context grew from \(Format.tokens(first)) to \(Format.tokens(peak)) over \(growthSteps). \(p[0])% of the cost was cache reads."
                     : "\(p[0])% of the cost was cache reads over \(Format.count(steps, "step"))."
             }
             if costs.read * 2 >= costs.total { return "Mostly uncached input: \(p[1])% of the cost was input and cache writes." }
             if costs.wrote * 2 >= costs.total { return "Mostly writing: \(p[2])% of the cost was output." }
-            return "No single cause: cache reads \(p[0])%, input + cache write \(p[1])%, output \(p[2])%."
+            return "No single cause: cache reads \(p[0])%, input \(p[1])%, output \(p[2])%."
         }
     }
 
@@ -69,9 +72,9 @@ public struct WhyPageReport: Equatable, Sendable {
                                                project: ProjectName.display(m.project), start: m.time)
             if prices.cost(of: m) == nil, !m.isExtra { unpricedMessages += 1 }
             s.costs.add(m, prices)
-            if !m.isSubagent, !m.isExtra {
+            if !m.isExtra {
                 s.steps += 1
-                s.context.append(m.tokens.prompt)
+                if !m.isSubagent { s.context.append(m.tokens.prompt) }
             }
             chats[m.chatID] = s
         }

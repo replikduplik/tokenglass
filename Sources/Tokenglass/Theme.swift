@@ -42,7 +42,7 @@ struct Palette: Sendable {
         text: Color(red: 0.953, green: 0.965, blue: 0.976), soft: Color(red: 0.81, green: 0.847, blue: 0.882), gear: Color(red: 0.81, green: 0.847, blue: 0.882),
         link: Color(hex: 0xA9D0FB), warning: .orange, accent: Color(red: 0.427, green: 0.694, blue: 0.969),
         muted: Color(red: 0.486, green: 0.529, blue: 0.576), rest: Color(red: 0.486, green: 0.529, blue: 0.576),
-        card: Color(hex: 0x1E3142), selected: Color(hex: 0x33658F),
+        card: Color(hex: 0x1E3142), selected: Color(hex: 0x2F5F88),
         ground: Color(red: 0.086, green: 0.118, blue: 0.153), window: Color(hex: 0x14212D), well: Color(hex: 0x0F1A24),
         tile: .white.opacity(0.07), pill: .white.opacity(0.2), cell: .white.opacity(0.07), future: .white.opacity(0.03),
         grid: Color(hex: 0x2B3F52), edge: Color(hex: 0x3D566D), outline: Color(hex: 0x9FB4C7), leader: Color(hex: 0x6D8195), ring: .clear,

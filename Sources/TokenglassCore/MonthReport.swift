@@ -103,6 +103,14 @@ public struct MonthReport: Equatable, Sendable {
     public var months: [Month]
     public var titles: [String: String]
 
+    /// Tekerlekteki adlar: This month · November · Nov 2025.
+    public var wheelNames: [String] {
+        let year = months.last?.name.suffix(4)
+        return months.map { m in
+            m.isCurrent ? "This month" : m.name.suffix(4) == year ? String(m.name.dropLast(5)) : "\(m.name.prefix(3)) \(m.name.suffix(4))"
+        }
+    }
+
     static let names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     static func index(_ name: String) -> Int { names.firstIndex { name.hasPrefix($0) } ?? 0 }
 

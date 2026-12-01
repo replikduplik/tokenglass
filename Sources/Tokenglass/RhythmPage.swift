@@ -11,11 +11,7 @@ struct RhythmPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Text(r.headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold))
-                if let why = r.why { InfoMark(tip: why, size: 17, wide: true) }
-            }
-            Text(r.line).font(.system(size: 17)).foregroundStyle(Style.soft).padding(.top, 6)
+            PageHeader(title: r.headline, subtitle: r.line, info: r.why)
             if r.hasUsage {
                 map.padding(.top, 44)
                 legend.padding(.leading, left).padding(.top, 8)
@@ -79,6 +75,7 @@ struct RhythmPage: View {
                     .accessibilityLabel("Usual hours, \(m.lowerBound) to \(m.upperBound)")
                     .offset(x: left + Double(m.lowerBound) * step, y: -27)
                 }
+                Text(r.span == 28 ? "Last 4 weeks" : "Last \(Format.count(r.span, "day"))").font(.system(size: 13)).foregroundStyle(Style.soft).fixedSize().offset(y: -24)
                 Text("Average").font(.system(size: 13)).foregroundStyle(Style.soft).frame(width: 880, alignment: .trailing).offset(y: -24)
             }
         }
@@ -86,7 +83,7 @@ struct RhythmPage: View {
 
     private var legend: some View {
         HStack(spacing: 5) {
-            Text(r.span == 28 ? "Last 4 weeks. Days you used that hour:" : "Days you used that hour:")
+            Text("Days you used that hour:")
             ForEach(1..<5, id: \.self) { n in
                 RoundedRectangle(cornerRadius: 3).fill(Style.accent.opacity(shades[n])).frame(width: 14, height: 14).padding(.leading, 6)
                 Text("\(n)")

@@ -1,48 +1,66 @@
 import SwiftUI
 import TokenglassCore
 
-/// Geniş Month sayfasının seçimi. nil = kendiliğinden: bu ay, ayın varsayılan günü.
+/// Geniş Month sayfasının seçimi: ay tekerlekte, gün elle seçildiyse o ayla birlikte.
 @MainActor @Observable
 final class MonthState {
-    private(set) var month: Date?
-    var day: Int?
-    /// Sayfadaki ayların başları; klavye adımı için.
+    let wheel = WheelState()
+    private var picked: (month: Date, day: Int)?
     @ObservationIgnored private var starts: [Date] = []
+    /// Aylar okunmadan istenen ay.
+    @ObservationIgnored private var wanted: Date?
 
-    func sync(_ s: [Date]) { starts = s }
+    func sync(_ s: [Date]) {
+        starts = s
+        wheel.sync(s)
+        if let w = wanted, let i = s.firstIndex(of: w) { wheel.jump(to: Double(i)) }
+        wanted = nil
+    }
 
+    /// nil = bu ay.
     func show(_ m: Date?) {
-        month = m
-        day = nil
+        picked = nil
+        wanted = nil
+        guard let m else { wheel.reset(); return }
+        if let i = starts.firstIndex(of: m) { wheel.jump(to: Double(i)) } else { wanted = m }
     }
 
-    func step(_ n: Int) {
-        let i = (starts.firstIndex { $0 == month } ?? starts.count - 1) + n
-        // Son ay nil tutulur: ay dönünce sayfa yeni aya geçer.
-        if starts.indices.contains(i) { show(i == starts.count - 1 ? nil : starts[i]) }
-    }
+    /// Ay değişince o ayın kendi gününe döner.
+    func day(in m: Date) -> Int? { picked.flatMap { $0.month == m ? $0.day : nil } }
+
+    func pick(_ day: Int?, in m: Date) { picked = day.map { (m, $0) } }
 }
 
+/// Aylar tekerleği, seçili ayın takvimi ve seçili günün ayrıntısı.
 struct MonthPage: View {
     let r: MonthReport
     let state: MonthState
+    /// Görüntüye çizerken AppKit görünümü konmaz.
+    var interactive = true
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
     private let side = 332.0, shown = 3
-    private var index: Int { r.months.firstIndex { $0.start == state.month } ?? r.months.count - 1 }
+    private var index: Int { min(state.wheel.nearest, r.months.count - 1) }
 
     var body: some View {
-        let m = r.months[index]
-        let d = m.days[min(max(1, state.day ?? m.defaultDay), m.days.count) - 1]
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Text(m.headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
-                Spacer(minLength: 12)
-                arrow("chevron.left", "Previous month", -1)
-                arrow("chevron.right", "Next month", 1)
+        ZStack(alignment: .topLeading) {
+            WeekWheel(names: r.wheelNames, wheel: state.wheel, label: "Month", interactive: interactive).offset(y: -15)
+            // Takvim tekerlekle akamaz; ay ortaya gelince solarak değişir.
+            ZStack(alignment: .topLeading) {
+                content(r.months[index]).id(r.months[index].start).transition(.opacity)
             }
-            .padding(.trailing, -12)
-            Text(subtitle(m)).font(.system(size: 16)).foregroundStyle(Style.soft).lineLimit(1).padding(.top, 8)
+            .animation(.easeInOut(duration: 0.15), value: index)
+            .offset(y: 40)
+        }
+        .frame(width: 880, height: 564, alignment: .topLeading)
+        .onAppear { state.sync(r.months.map(\.start)) }
+        .onChange(of: r.months.map(\.start)) { state.sync($1) }
+    }
+
+    private func content(_ m: MonthReport.Month) -> some View {
+        let d = m.days[min(max(1, state.day(in: m.start) ?? m.defaultDay), m.days.count) - 1]
+        return VStack(alignment: .leading, spacing: 0) {
+            PageHeader(title: m.headline, subtitle: subtitle(m), size: PageTitle.underWheel)
             HStack(alignment: .top, spacing: 28) {
                 VStack(spacing: 6) {
                     LazyVGrid(columns: columns, spacing: 6) {
@@ -59,8 +77,6 @@ struct MonthPage: View {
             }
             .padding(.top, 20)
         }
-        .onAppear { state.sync(r.months.map(\.start)) }
-        .onChange(of: r.months.map(\.start)) { state.sync($1) }
     }
 
     private func subtitle(_ m: MonthReport.Month) -> String {
@@ -69,20 +85,9 @@ struct MonthPage: View {
         return s
     }
 
-    private func arrow(_ symbol: String, _ label: String, _ n: Int) -> some View {
-        let on = r.months.indices.contains(index + n)
-        return Button { state.step(n) } label: {
-            Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 36, height: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(on ? Style.link : Style.muted)
-        .disabled(!on)
-        .accessibilityLabel(label)
-    }
-
     private func cell(_ d: MonthReport.Day, _ m: MonthReport.Month, on: Bool) -> some View {
         let t = m.level(d), known = d.state == .past || d.state == .today
-        return Button { if known { state.day = d.id == m.defaultDay ? nil : d.id } } label: {
+        return Button { if known { state.pick(d.id == m.defaultDay ? nil : d.id, in: m.start) } } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(d.id)").font(.system(size: 13))
                 Spacer(minLength: 0)
@@ -125,7 +130,12 @@ struct MonthPage: View {
                     .font(.system(size: 15, weight: .bold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .infoMark(MonthReport.Chat.tip)
-                VStack(spacing: 8) { ForEach(d.chats.prefix(shown)) { chat($0) } }
+                VStack(spacing: 0) {
+                    ForEach(d.chats.prefix(shown)) { c in
+                        Rectangle().fill(Style.grid).frame(height: 1)
+                        chat(c)
+                    }
+                }
             }
         }
         .frame(width: side, alignment: .topLeading)
@@ -169,9 +179,7 @@ struct MonthPage: View {
             }
             .font(.system(size: 13)).foregroundStyle(Style.soft)
         }
-        .padding(.horizontal, 12)
         .frame(height: 56)
-        .background(Style.card, in: .rect(cornerRadius: 12))
         .help(title ?? "")
         .accessibilityElement(children: .combine)
     }

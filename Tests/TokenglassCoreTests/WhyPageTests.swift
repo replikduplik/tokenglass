@@ -109,12 +109,19 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         #expect(report([]).headline == "No priced usage yet this week")
     }
 
-    /// Alt ajan: tutara girer; adıma, context'e ve araç boyuna girmez.
+    /// Alt ajan: tutara ve adıma girer; context'e ve araç boyuna girmez.
     @Test func altAjan() {
         let s = report([m("a", TokenCounts(input: 100)), m("a", TokenCounts(input: 900), sub: true, plus: 1)],
                        [call("Bash", 400), call("WebFetch", 99_999, sub: true, images: 3)]).sessions[0]
-        #expect(s.steps == 1 && s.context == [100] && abs(s.costs.total - 0.004) < 1e-12)
+        #expect(s.steps == 2 && s.context == [100] && abs(s.costs.total - 0.004) < 1e-12)
         #expect(s.tools == [.init(name: "Bash", tokens: 181)] && s.images == 0)
+    }
+
+    /// Kartta bütün adımlar, büyüme cümlesinde yalnız ana adımlar.
+    @Test func altAjanliBuyumeCumlesi() {
+        let s = report([m("a", TokenCounts(cacheRead: 60_000)), m("a", TokenCounts(cacheRead: 240_000), plus: 1),
+                        m("a", TokenCounts(cacheRead: 10_000), sub: true, plus: 2)]).sessions[0]
+        #expect(s.steps == 3 && s.why == "Context grew from 60k to 240k over 2 main steps. 100% of the cost was cache reads.")
     }
 
     @Test func araclarUcVeDiger() {
@@ -138,7 +145,7 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         #expect(why([TokenCounts(cacheRead: 60_000)]) == "100% of the cost was cache reads over 1 step.")
         #expect(why([TokenCounts(input: 10)]) == "Mostly uncached input: 100% of the cost was input and cache writes.")
         #expect(why([TokenCounts(output: 10)]) == "Mostly writing: 100% of the cost was output.")
-        #expect(why([TokenCounts(input: 500, output: 100, cacheRead: 10_000)]) == "No single cause: cache reads 33%, input + cache write 34%, output 33%."
-            || why([TokenCounts(input: 500, output: 100, cacheRead: 10_000)]) == "No single cause: cache reads 34%, input + cache write 33%, output 33%.")
+        #expect(why([TokenCounts(input: 500, output: 100, cacheRead: 10_000)]) == "No single cause: cache reads 33%, input 34%, output 33%."
+            || why([TokenCounts(input: 500, output: 100, cacheRead: 10_000)]) == "No single cause: cache reads 34%, input 33%, output 33%.")
     }
 }

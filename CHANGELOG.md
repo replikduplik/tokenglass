@@ -7,6 +7,10 @@ All releases: https://github.com/replikduplik/tokenglass/releases
 - **Your profile**: the Rhythm window now gives your hours a name, like Double Shift or Night Owl. There are 24, and the ⓘ next to it tells you why you got yours. It takes 14 days of history
 - The Rhythm window shows the last 4 weeks, hour by hour, with your usual hours and the average for each day
 - Below it, the last 7 days against the 7 before, your longest stretch, and how much was late at night
+- The Month window has the same wheel as Week: drag, scroll, click a month or use the arrow keys
+- The project, day or session you pick in a window stays picked when you switch pages
+- Fixed: the Why window now counts subagent steps in a session, like Month and the cost already did
+- "Input + cache write" is now just "Input" everywhere
 
 ## [0.6] — 2026-12-01
 

@@ -124,6 +124,13 @@ import Testing
         #expect(r.months.map(\.headline) == ["2k tokens in November", "No usage in December"])
     }
 
+    /// Bu ay adıyla değil yeriyle söylenir; başka yılın ayında yıl var.
+    @Test func tekerlekAdlari() {
+        let r = report([at("2025-11-04T08:00:00Z", 100)], first: "2025-11-04T08:00:00Z", now: "2026-02-02T12:00:00Z")
+        #expect(r.wheelNames == ["Nov 2025", "Dec 2025", "January", "This month"])
+        #expect(report([], first: "2026-12-01T08:00:00Z", now: "2026-12-02T12:00:00Z").wheelNames == ["This month"])
+    }
+
     @Test func parlaklik() {
         let m = report([at("2026-12-01T08:00:00Z", 100), at("2026-12-02T08:00:00Z", 400)], first: "2026-12-01T08:00:00Z", now: "2026-12-02T12:00:00Z").months[0]
         #expect(m.level(m.days[0]) == 0.5 && m.level(m.days[1]) == 1 && m.level(m.days[2]) == 0)

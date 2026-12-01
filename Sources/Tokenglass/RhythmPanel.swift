@@ -16,6 +16,7 @@ struct RhythmPanel: View {
                 Text(r.subtitle).font(.system(size: 13)).foregroundStyle(Style.soft).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 5) {
+                if r.headlineIsLastWeek { Text("This week").font(.system(size: 13, weight: .semibold)) }
                 ForEach(0..<7, id: \.self) { row($0) }
                 ZStack(alignment: .topLeading) {
                     ForEach([0, 6, 12, 18], id: \.self) { h in

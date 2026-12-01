@@ -2,7 +2,7 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Tekerleğin konumu: tam sayı = hafta, kesir = iki haftanın arası. Yaylanma kendi adımıyla
+/// Tekerleğin konumu (Week'te haftalar, Month'ta aylar): tam sayı = dönem, kesir = iki dönemin arası. Yaylanma kendi adımıyla
 /// yürür; çizim de aynı sayıdan beslendiği için grafik parmakla birlikte akar.
 @MainActor @Observable
 final class WheelState: NSObject {
@@ -95,10 +95,11 @@ final class WheelState: NSObject {
     }
 }
 
-/// Seçili hafta ortada; komşular silindirin arkasına doğru küçülüp solar.
+/// Seçili dönem ortada; komşular silindirin arkasına doğru küçülüp solar.
 struct WeekWheel: View {
     let names: [String]
     let wheel: WheelState
+    var label = "Week"
     var interactive = true
 
     static let angle = 0.62, radius = 300.0
@@ -118,7 +119,7 @@ struct WeekWheel: View {
         }
         .frame(width: 880, height: 42)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Week")
+        .accessibilityLabel(label)
         .accessibilityValue(names.indices.contains(wheel.nearest) ? names[wheel.nearest] : "")
         .accessibilityAdjustableAction { wheel.step($0 == .increment ? 1 : -1) }
     }

@@ -3,18 +3,19 @@ import TokenglassCore
 
 struct GlassPage: View {
     let r: GlassReport
-    @State private var selected: String?
+    @Binding var selected: String?
     @State private var listOpen = false
     @State private var risen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `animated: false` yalnızca görüntü çiziminde.
-    init(r: GlassReport, animated: Bool = true) {
+    init(r: GlassReport, selected: Binding<String?>, animated: Bool = true) {
         self.r = r
+        _selected = selected
         _risen = State(initialValue: !animated)
     }
 
-    private let size = CGSize(width: 880, height: 396)
+    private let size = CGSize(width: 880, height: 388)
 
     private var current: GlassReport.Project? {
         r.projects.first { $0.name == selected } ?? r.biggestChange
@@ -22,11 +23,10 @@ struct GlassPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).allowsHitTesting(false)
-            Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8).allowsHitTesting(false)
+            PageHeader(title: headline, subtitle: subtitle).allowsHitTesting(false)
             ZStack(alignment: .topLeading) {
-                glass("Yesterday", r.yesterday, \.yesterday).offset(x: 20, y: 10)
-                glass("Today", r.today, \.today).offset(x: 470, y: 10)
+                glass("Yesterday", r.yesterday, \.yesterday).offset(x: 20, y: 18)
+                glass("Today", r.today, \.today).offset(x: 470, y: 18)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             HStack(spacing: 8) {
@@ -66,15 +66,15 @@ struct GlassPage: View {
     private func glass(_ name: String, _ side: GlassReport.Side, _ key: KeyPath<GlassReport.Project, GlassReport.Side>) -> some View {
         // Dolu bardak, iki günün büyüğünün biraz üstü: en yüksek sıvı da ağza değmez.
         let full = Double(max(r.yesterday.tokens, r.today.tokens, 1)) / 0.96
-        var y = 320.0
+        var y = 296.0
         let layers = r.projects.enumerated().compactMap { i, p -> Layer? in
             let n = p[keyPath: key].tokens
             guard n > 0 else { return nil }
-            let h = Double(n) / full * 320
+            let h = Double(n) / full * 296
             y -= h
             return Layer(project: p, tokens: n, color: color(i, p), y: y, height: h)
         }
-        let labels = GlassReport.spread(layers.map(\.mid), spacing: 28, low: 10, high: 312)
+        let labels = GlassReport.spread(layers.map(\.mid), spacing: 28, low: 10, high: 288)
         return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 ForEach(layers) { l in
@@ -83,11 +83,11 @@ struct GlassPage: View {
                         .onTapGesture { select(l.id) }
                 }
             }
-            .frame(width: 180, height: 320, alignment: .topLeading)
+            .frame(width: 180, height: 296, alignment: .topLeading)
             .scaleEffect(y: risen ? 1 : 0, anchor: .bottom)
             .clipShape(GlassShape(closed: true))
             GlassShape(closed: false).stroke(Style.outline, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .frame(width: 180, height: 320)
+                .frame(width: 180, height: 296)
                 .glow(Style.neon)
             VStack(spacing: 4) {
                 Text("\(name) · \(Format.tokens(side.tokens))").font(.system(size: 24, weight: .bold))
@@ -95,11 +95,11 @@ struct GlassPage: View {
             }
             .fixedSize()
             .frame(width: 180)
-            .offset(y: 330)
+            .offset(y: 306)
             .allowsHitTesting(false)
             ForEach(Array(layers.enumerated()), id: \.element.id) { i, l in
                 Path { p in
-                    p.move(to: CGPoint(x: 180 - 18 * min(l.mid, 300) / 300, y: l.mid))
+                    p.move(to: CGPoint(x: 180 - 18 * min(l.mid, 276) / 276, y: l.mid))
                     p.addLine(to: CGPoint(x: 205, y: labels[i]))
                 }
                 .stroke(Style.leader, lineWidth: 1)
@@ -140,19 +140,8 @@ struct GlassPage: View {
     }
 
     private func chip(_ p: GlassReport.Project, _ i: Int) -> some View {
-        Button { select(p.id) } label: {
-            HStack(spacing: 8) {
-                Circle().fill(color(i, p)).overlay { Circle().strokeBorder(Style.ring) }.frame(width: 10, height: 10)
-                Text(p.name).font(.system(size: 14)).lineLimit(1).truncationMode(.middle)
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 44)
-            .background(p.id == current?.id ? Style.selected : Style.card, in: .rect(cornerRadius: 12))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
+        ChoiceChip(name: p.name, color: color(i, p), on: p.id == current?.id) { select(p.id) }
         .anchorPreference(key: RestChipKey.self, value: .bounds) { p.isRest ? $0 : nil }
-        .accessibilityAddTraits(p.id == current?.id ? .isSelected : [])
         .accessibilityValue(p.isRest ? (listOpen && p.id == current?.id ? "list open" : "list closed") : "")
     }
 
@@ -172,7 +161,7 @@ struct GlassPage: View {
     private var subtitle: String {
         if r.mood == .empty { return "No usage by this time yesterday either." }
         let y = r.yesterday.tokens == 0 ? "No usage by this time yesterday" : "\(Format.tokens(r.yesterday.tokens)) tokens by this time yesterday"
-        var s = "\(y), \(Format.tokens(r.today.tokens)) today. Click a project to see its difference."
+        var s = "\(y), \(Format.tokens(r.today.tokens)) today. Pick a project to see its difference."
         let n = r.yesterday.summary.unpricedMessages + r.today.summary.unpricedMessages
         if n > 0 { s += " \(Format.count(n, "step")) unpriced." }
         return s
@@ -263,16 +252,16 @@ private struct RestList: View {
     }
 }
 
-/// 180×320 bardak: aşağı doğru daralan, dibi yuvarlak.
+/// 180×296 bardak: aşağı doğru daralan, dibi yuvarlak.
 private struct GlassShape: Shape {
     var closed: Bool
     func path(in _: CGRect) -> Path {
         Path { p in
             p.move(to: .zero)
-            p.addLine(to: CGPoint(x: 18, y: 300))
-            p.addQuadCurve(to: CGPoint(x: 40, y: 320), control: CGPoint(x: 20, y: 320))
-            p.addLine(to: CGPoint(x: 140, y: 320))
-            p.addQuadCurve(to: CGPoint(x: 162, y: 300), control: CGPoint(x: 160, y: 320))
+            p.addLine(to: CGPoint(x: 18, y: 276))
+            p.addQuadCurve(to: CGPoint(x: 40, y: 296), control: CGPoint(x: 20, y: 296))
+            p.addLine(to: CGPoint(x: 140, y: 296))
+            p.addQuadCurve(to: CGPoint(x: 162, y: 276), control: CGPoint(x: 160, y: 296))
             p.addLine(to: CGPoint(x: 180, y: 0))
             if closed { p.closeSubpath() }
         }

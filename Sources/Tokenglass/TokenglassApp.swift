@@ -37,8 +37,9 @@ enum Main {
         }
         let back = args.firstIndex(of: "--ay").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 0
         let month = model.data.flatMap { $0.month.months.dropLast(max(0, back)).last?.start }
+        if let months = model.data?.month.months { state.month.sync(months.map(\.start)) }
         state.month.show(month)
-        if let i = args.firstIndex(of: "--gun"), i + 1 < args.count { state.month.day = Int(args[i + 1]) }
+        if let i = args.firstIndex(of: "--gun"), i + 1 < args.count, let month { state.month.pick(Int(args[i + 1]), in: month) }
         let update = args.firstIndex(of: "--guncelleme").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
         let news = args.firstIndex(of: "--yenilik").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }.flatMap {
             WhatsNew(version: $0, seen: nil, hadStore: true)

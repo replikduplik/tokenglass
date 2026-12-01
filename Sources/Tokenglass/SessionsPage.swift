@@ -3,23 +3,18 @@ import TokenglassCore
 
 struct SessionsPage: View {
     let r: WhyPageReport
-    @State private var selected: String?
+    @Binding var selected: String?
 
     private let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private var toolColors: [Color] { Style.tools }
-    private var kinds: [(String, Color)] { Array(zip(["Cache read", "Input + cache write", "Output"], Style.kinds)) }
+    private var kinds: [(String, Color)] { Array(zip(["Cache read", "Input", "Output"], Style.kinds)) }
 
     private var current: WhyPageReport.Session? { r.sessions.first { $0.id == selected } ?? r.sessions.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(r.headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
-            if current == nil {
-                Text("Sessions show up here with the first step that has a known price.")
-                    .font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8)
-            }
+            PageHeader(title: r.headline, subtitle: current == nil ? "Sessions show up here with the first step that has a known price." : subtitle)
             if let s = current {
-                Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8)
                 HStack(alignment: .top, spacing: 28) {
                     VStack(spacing: 8) { ForEach(r.sessions) { row($0, on: $0.id == s.id) } }.frame(width: 290)
                     detail(s)
@@ -90,6 +85,7 @@ struct SessionsPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Style.card, in: .rect(cornerRadius: 12))
                     .accessibilityElement(children: .combine)
+                    .tip(WhyPageReport.tip(forKind: i))
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
