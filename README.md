@@ -19,7 +19,15 @@ Each tab opens a larger page with the details.
 
 Requires macOS 15 or later on an Apple silicon Mac.
 
-Download the DMG from the [latest release](https://github.com/replikduplik/tokenglass/releases/latest), open it and drag Tokenglass to Applications. To start it automatically, click the gear in the panel and choose **Open at Login**.
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask replikduplik/tap/tokenglass
+```
+
+Or download the DMG from the [latest release](https://github.com/replikduplik/tokenglass/releases/latest), open it and drag Tokenglass to Applications.
+
+To start it automatically, click the gear in the panel and choose **Open at Login**.
 
 ## About the numbers
 

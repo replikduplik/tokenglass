@@ -17,3 +17,4 @@ data.json
 # Yayın betikleri yalnız yerelde
 /scripts/release-dmg-notarized.sh
 /scripts/make-dmg-background.swift
+/scripts/update-cask.sh
