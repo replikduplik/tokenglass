@@ -2,9 +2,11 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
-## Unreleased
+## [0.5] — 2026-12-01
 
-- **Other computers**: sessions you run over SSH from the Claude desktop app were already counted. Today and Week now show how much ran on each computer, named like the SSH connection
+- **Other computers**: Today and Week show how much ran on each computer you use over SSH from the Claude desktop app. These sessions were already counted. Thanks to tberk
+- The panel tells you more clearly when an update is available, and links to the release notes after you update
+- With Neon Coast, the label in the menu bar shows a cocktail glass
 - Project names are right for Linux home folders (`/home/…`)
 
 ## [0.4] — 2026-12-01

@@ -10,6 +10,7 @@ struct Panel: View {
     var data: PanelData?
     var error: String?
     var update: String?
+    var news: WhatsNew?
     @State var tab: PanelTab = .today
     /// Month'ta seçili ay; geniş sayfa aynı ayla açılır.
     @State var month: Date?
@@ -17,6 +18,7 @@ struct Panel: View {
     var openSettings: () -> Void = {}
     var chooseFolder: () -> Void = {}
     var installUpdate: () -> Void = {}
+    var closeNews: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var direction: CGFloat = 0
@@ -25,6 +27,12 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if data?.firstRun == nil { tabs }
+            // İkisi birden çıkmaz: yeni sürüm varken eskisinin haberi bekler.
+            if let update {
+                UpdateStrip(version: update, install: installUpdate).padding(.top, data?.firstRun == nil ? 12 : 0)
+            } else if let news, data?.firstRun == nil {
+                WhatsNewStrip(news: news, close: closeNews).padding(.top, 12)
+            }
             Group {
                 if let first = data?.firstRun {
                     FirstRunView(state: first)
@@ -67,14 +75,6 @@ struct Panel: View {
                 .padding(.leading, -7)
                 .accessibilityLabel("Settings")
                 .help("Settings")
-                if let update {
-                    Button("Update to \(update)", action: installUpdate)
-                        .buttonStyle(.plain)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Style.link)
-                        .lineLimit(1)
-                        .padding(.leading, -3)
-                }
                 Spacer()
                 Button("Quit Tokenglass") { NSApplication.shared.terminate(nil) }
                     .buttonStyle(.plain)

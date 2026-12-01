@@ -32,6 +32,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         })
         panel.onCancel = { [weak self] in self?.close() }
         trackTitle()
+        model.loadNews()
         model.start()
         updater = Updater { [weak self] in self?.model.update = $0 }
 
@@ -145,8 +146,8 @@ private struct PanelRoot: View {
     var body: some View {
         // İçerik sığdığı sürece kaydırılmaz; kısa ekranda dişli ve Quit erişilebilir kalır.
         ScrollView {
-            Panel(data: model.data, error: model.error, update: model.update, openWindow: openWindow, openSettings: openSettings,
-                  chooseFolder: chooseFolder, installUpdate: installUpdate)
+            Panel(data: model.data, error: model.error, update: model.update, news: model.news, openWindow: openWindow, openSettings: openSettings,
+                  chooseFolder: chooseFolder, installUpdate: installUpdate, closeNews: model.closeNews)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
         }

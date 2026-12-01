@@ -25,6 +25,8 @@ final class PanelModel {
     private(set) var error: String?
     /// Bulunan yeni sürüm.
     var update: String?
+    /// Güncellemeden sonraki satır; kapatılınca nil.
+    var news: WhatsNew?
     private let reader = Reader()
     private var loop: Task<Void, Never>?
     private var refreshing = false
@@ -37,6 +39,20 @@ final class PanelModel {
                 try? await Task.sleep(for: .seconds(30), tolerance: .seconds(5))
             }
         }
+    }
+
+    /// Taramadan önce çağrılır: tarama depoyu oluşturur.
+    func loadNews() {
+        let d = UserDefaults.standard, seen = d.string(forKey: WhatsNew.key)
+        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return }
+        let hadStore = FileManager.default.fileExists(atPath: Reader.storeURL.path(percentEncoded: false))
+        news = WhatsNew(version: version, seen: seen, hadStore: hadStore)
+        if let s = WhatsNew.seenAtLaunch(seen, version: version, hadStore: hadStore) { d.set(s, forKey: WhatsNew.key) }
+    }
+
+    func closeNews() {
+        if let news { UserDefaults.standard.set(news.version, forKey: WhatsNew.key) }
+        news = nil
     }
 
     func refresh(at now: Date? = nil) async {
@@ -84,6 +100,9 @@ final class PanelModel {
 
 actor Reader {
     static let extraRootKey = "extraLogRoot"
+    /// Geliştirme: TOKENGLASS_DIR ile gerçek depoya dokunmadan kopyada çalışılır.
+    static let storeURL = (ProcessInfo.processInfo.environment["TOKENGLASS_DIR"].map { URL(filePath: $0) }
+        ?? URL.applicationSupportDirectory.appending(path: "Tokenglass")).appending(path: "tokenglass.sqlite")
     private var scanner: (Store, LogScanner)?
     /// Kapanmış haftalar; anahtar değişmedikçe yeniden hesaplanmaz.
     private var closed: (key: String, weeks: [HistoryReport.Week])?
@@ -92,11 +111,8 @@ actor Reader {
 
     func read(at date: Date?) throws -> (PanelData, failed: Int) {
         if scanner == nil {
-            // Geliştirme: TOKENGLASS_DIR ile gerçek depoya dokunmadan kopyada çalışılır.
-            let dir = ProcessInfo.processInfo.environment["TOKENGLASS_DIR"].map { URL(filePath: $0) }
-                ?? URL.applicationSupportDirectory.appending(path: "Tokenglass")
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let store = try Store(path: dir.appending(path: "tokenglass.sqlite").path(percentEncoded: false))
+            try FileManager.default.createDirectory(at: Self.storeURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let store = try Store(path: Self.storeURL.path(percentEncoded: false))
             scanner = (store, LogScanner(store: store))
         }
         let (store, logs) = scanner!
