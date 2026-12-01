@@ -5,7 +5,7 @@ import TokenglassCore
 /// Panelin altındaki dişlinin menüsü ve klasör seçimi.
 @MainActor
 enum SettingsMenu {
-    static func make(updater: Updater?) -> NSMenu {
+    static func make(updater: Updater?, display: MenuDisplay) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let login = NSMenuItem(title: "Open at Login", action: #selector(StatusController.toggleLogin), keyEquivalent: "")
@@ -24,6 +24,15 @@ enum SettingsMenu {
             theme.submenu?.addItem(choice)
         }
         menu.addItem(theme)
+        let bar = NSMenuItem(title: "Menu Bar", action: nil, keyEquivalent: "")
+        bar.submenu = NSMenu()
+        for option in MenuDisplay.allCases {
+            let choice = NSMenuItem(title: option.title, action: #selector(StatusController.selectMenuDisplay(_:)), keyEquivalent: "")
+            choice.representedObject = option.rawValue
+            choice.state = option == display ? .on : .off
+            bar.submenu?.addItem(choice)
+        }
+        menu.addItem(bar)
         menu.addItem(.separator())
         if let updater {
             let check = NSMenuItem(title: "Check for Updates…", action: #selector(StatusController.checkForUpdates), keyEquivalent: "")
@@ -62,7 +71,7 @@ enum SettingsMenu {
 
 extension StatusController {
     func showSettings() {
-        let menu = SettingsMenu.make(updater: updater)
+        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay)
         for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.action != nil { item.target = self }
         guard let view = panel.contentView else { return }
         menu.popUp(positioning: nil, at: NSPoint(x: 13, y: 8), in: view)
@@ -77,6 +86,11 @@ extension StatusController {
     @objc func selectTheme(_ item: NSMenuItem) {
         guard let raw = item.representedObject as? String, let theme = AppTheme(rawValue: raw) else { return }
         ThemeState.shared.select(theme)
+    }
+
+    @objc func selectMenuDisplay(_ item: NSMenuItem) {
+        guard let raw = item.representedObject as? String, let display = MenuDisplay(rawValue: raw) else { return }
+        model.menuDisplay = display
     }
 
     @objc func toggleLogin() {

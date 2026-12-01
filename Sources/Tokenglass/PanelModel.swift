@@ -67,7 +67,12 @@ final class PanelModel {
         case .busy: " ↑"
         case .usual, nil: ""
         }
-        return "\(Format.tokens(r.today.tokens.total)) · \(Format.dollars(r.today.cost))\(arrow)"
+        return menuDisplay.text(tokens: r.today.tokens.total, cost: r.today.cost) + arrow
+    }
+
+    /// Menü çubuğunda ne gösterileceği; değişince başlık hemen yenilenir.
+    var menuDisplay = MenuDisplay.load(from: .standard) {
+        didSet { menuDisplay.save(to: .standard) }
     }
 }
 
