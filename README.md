@@ -40,6 +40,12 @@ Each tab opens a larger page with the details.
 | --- | --- |
 | ![Two glasses comparing yesterday and today by project](assets/window-today.png) | ![The most expensive sessions of the week and how the context of one grew](assets/window-why.png) |
 
+## Themes
+
+Tokenglass comes with two looks: the default and **Neon Coast**. To switch, click the gear and choose **Theme**. Neon Coast also gives your usage its own label in the menu bar.
+
+<img src="assets/neon-coast.png" width="200" alt="The Neon Coast theme: the menu bar label and the Today panel over a neon sunset, shown with sample data">
+
 ## Updating and uninstalling
 
 Tokenglass tells you when a new version is available, however you installed it. To check now, click the gear and choose **Check for Updates…**. Changes are listed in the [changelog](CHANGELOG.md).
