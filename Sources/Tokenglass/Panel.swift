@@ -19,8 +19,12 @@ enum PanelTab: String, CaseIterable, Identifiable {
 struct Panel: View {
     var data: PanelData?
     var error: String?
+    var update: String?
     @State var tab: PanelTab = .today
     var openWindow: (PanelTab) -> Void = { _ in }
+    var openSettings: () -> Void = {}
+    var chooseFolder: () -> Void = {}
+    var installUpdate: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var direction: CGFloat = 0
@@ -54,13 +58,30 @@ struct Panel: View {
             Divider()
             // Yalnızca büyük sayfası hazır olan sekmede.
             if let label = tab.openLabel, data != nil, data?.firstRun == nil {
-                Button { openWindow(tab) } label: {
-                    Text(label).foregroundStyle(Color(hex: 0xA9D0FB)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
+                wide(label) { openWindow(tab) }
+                Divider()
+            } else if data?.firstRun != nil {
+                wide("Choose Folder…", action: chooseFolder)
                 Divider()
             }
             HStack {
+                Button(action: openSettings) {
+                    Image(systemName: "gearshape").font(.system(size: 14)).frame(width: 28, height: 24).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Style.soft)
+                .padding(.vertical, -4)
+                .padding(.leading, -7)
+                .accessibilityLabel("Settings")
+                .help("Settings")
+                if let update {
+                    Button("Update to \(update)", action: installUpdate)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: 0xA9D0FB))
+                        .lineLimit(1)
+                        .padding(.leading, -3)
+                }
                 Spacer()
                 Button("Quit Tokenglass") { NSApplication.shared.terminate(nil) }
                     .buttonStyle(.plain)
@@ -77,6 +98,13 @@ struct Panel: View {
         .foregroundStyle(Style.text)
         .background(Style.ground.opacity(0.86))
         .environment(\.colorScheme, .dark)
+    }
+
+    private func wide(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).foregroundStyle(Color(hex: 0xA9D0FB)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private var tabs: some View {

@@ -11,3 +11,9 @@ data.json
 /DEVAM.md
 /araclar/
 /.claude/
+# Dağıtım çıktıları
+/build/
+/dist/
+# Yayın betikleri yalnız yerelde
+/scripts/release-dmg-notarized.sh
+/scripts/make-dmg-background.swift

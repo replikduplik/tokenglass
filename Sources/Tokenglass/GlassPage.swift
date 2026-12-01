@@ -4,6 +4,7 @@ import TokenglassCore
 struct GlassPage: View {
     let r: GlassReport
     @State private var selected: String?
+    @State private var listOpen = false
     @State private var risen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -23,8 +24,8 @@ struct GlassPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(headline).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8)
+            Text(headline).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).allowsHitTesting(false)
+            Text(subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).padding(.top, 8).allowsHitTesting(false)
             ZStack(alignment: .topLeading) {
                 glass("Yesterday", r.yesterday, \.yesterday).offset(x: 20, y: 10)
                 glass("Today", r.today, \.today).offset(x: 470, y: 10)
@@ -36,6 +37,25 @@ struct GlassPage: View {
             Text(current.map(detail) ?? "").font(.system(size: 16)).lineSpacing(3)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
                 .padding(.top, 10)
+                .allowsHitTesting(false)
+        }
+        // Boş yere tıklayınca liste kapanır.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            if listOpen {
+                Button { listOpen = false } label: { Color.clear.contentShape(.rect) }
+                    .buttonStyle(.plain).focusable(false).accessibilityHidden(true)
+            }
+        }
+        .overlayPreferenceValue(RestChipKey.self) { anchor in
+            GeometryReader { g in
+                if listOpen, current?.isRest == true, let anchor {
+                    let chip = g[anchor]
+                    let x = min(max(chip.midX - RestList.width / 2, 0), size.width + 14 - RestList.width)
+                    RestList(projects: r.rest, arrow: chip.midX - x) { listOpen = false }
+                        .offset(x: x, y: chip.minY - 12 - RestList.height(r.rest.count))
+                }
+            }
         }
         .onAppear {
             guard !risen else { return }
@@ -77,6 +97,7 @@ struct GlassPage: View {
             .fixedSize()
             .frame(width: 180)
             .offset(y: 330)
+            .allowsHitTesting(false)
             ForEach(Array(layers.enumerated()), id: \.element.id) { i, l in
                 Path { p in
                     p.move(to: CGPoint(x: 180 - 18 * min(l.mid, 300) / 300, y: l.mid))
@@ -114,6 +135,8 @@ struct GlassPage: View {
     }
 
     private func select(_ id: String) {
+        // "Diğer" seçiliyken yeniden tıklamak listeyi kapatır.
+        listOpen = id == GlassReport.restName && !r.rest.isEmpty && !(listOpen && current?.id == id)
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { selected = id }
     }
 
@@ -129,7 +152,9 @@ struct GlassPage: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .anchorPreference(key: RestChipKey.self, value: .bounds) { p.isRest ? $0 : nil }
         .accessibilityAddTraits(p.id == current?.id ? .isSelected : [])
+        .accessibilityValue(p.isRest ? (listOpen && p.id == current?.id ? "list open" : "list closed") : "")
     }
 
     // MARK: Yazılar
@@ -165,6 +190,77 @@ struct GlassPage: View {
         let diff = d == 0 ? "No difference." : "\(Format.tokens(abs(d))) \(d < 0 ? "less" : "more")."
         let big = r.projects.count > 1 && d != 0 && p.id == r.biggestChange?.id ? " Biggest part of the difference." : ""
         return "\(side("Today", p.today)) \(side("Yesterday by this time", p.yesterday)) \(diff)\(big)"
+    }
+}
+
+/// "Other projects" düğmesinin yeri; liste ona göre konur.
+private struct RestChipKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// "Diğer" katmanındaki projelerin listesi: düğmenin üstünde balon.
+private struct RestList: View {
+    let projects: [GlassReport.Project]
+    let arrow: CGFloat
+    let close: () -> Void
+
+    static let width: CGFloat = 400
+    private static func rows(_ n: Int) -> CGFloat { min(CGFloat(n) * 30, 225) }
+    static func height(_ n: Int) -> CGFloat { 14 + 22 + 30 + rows(n) + 10 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(Format.count(projects.count, "other project")).fontWeight(.semibold).frame(height: 22)
+                .accessibilityAddTraits(.isHeader)
+            row("Project", "Yesterday", "Today").font(.system(size: 13)).foregroundStyle(Style.soft)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(projects) { p in
+                        row(p.name, Format.tokens(p.yesterday.tokens), Format.tokens(p.today.tokens))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(p.name): \(Format.tokens(p.yesterday.tokens)) tokens by this time yesterday, \(Format.tokens(p.today.tokens)) today")
+                    }
+                }
+            }
+            .frame(height: Self.rows(projects.count))
+        }
+        .font(.system(size: 14))
+        .padding(EdgeInsets(top: 14, leading: 18, bottom: 10, trailing: 18))
+        .frame(width: Self.width, height: Self.height(projects.count), alignment: .top)
+        .background {
+            ZStack(alignment: .topLeading) {
+                // Balonun içindeki tıklama altındaki bardağa geçmesin.
+                Button {} label: { Color.clear.contentShape(.rect) }
+                    .buttonStyle(.plain).focusable(false).accessibilityHidden(true)
+                RoundedRectangle(cornerRadius: 14).fill(Style.card)
+                    .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
+                    .allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: 14).strokeBorder(Self.edge).allowsHitTesting(false)
+                tip.allowsHitTesting(false)
+            }
+        }
+        .background { Button("Close list", action: close).keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
+    }
+
+    private static let edge = Color(hex: 0x3D566D)
+
+    private var tip: some View {
+        let y = Self.height(projects.count)
+        return ZStack {
+            Path { $0.addLines([CGPoint(x: arrow - 9, y: y - 1.5), CGPoint(x: arrow, y: y + 8), CGPoint(x: arrow + 9, y: y - 1.5)]) }.fill(Style.card)
+            Path { $0.addLines([CGPoint(x: arrow - 8.5, y: y - 0.5), CGPoint(x: arrow, y: y + 8), CGPoint(x: arrow + 8.5, y: y - 0.5)]) }.stroke(Self.edge)
+        }
+    }
+
+    private func row(_ name: String, _ old: String, _ new: String) -> some View {
+        HStack(spacing: 0) {
+            Text(name).lineLimit(1).truncationMode(.middle).help(name)
+            Spacer(minLength: 12)
+            Text(old).foregroundStyle(Style.soft).frame(width: 90, alignment: .trailing)
+            Text(new).frame(width: 90, alignment: .trailing)
+        }
+        .frame(height: 30)
     }
 }
 

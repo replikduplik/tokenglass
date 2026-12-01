@@ -6,7 +6,8 @@ import SwiftUI
 /// boyu değişince menü çubuğundan kopuyor ve konumuna karışılamıyor.
 @MainActor
 final class StatusController: NSObject, NSApplicationDelegate {
-    private let model = PanelModel()
+    let model = PanelModel()
+    private(set) var updater: Updater?
     private var item: NSStatusItem!
     private(set) var panel: MenuPanel!
     let bigState = BigWindowState()
@@ -21,12 +22,16 @@ final class StatusController: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: .leftMouseDown)
-        panel = MenuPanel(content: PanelRoot(model: model, openWindow: { [weak self] in self?.openWindow($0) }) { [weak self] in
+        panel = MenuPanel(content: PanelRoot(model: model, openWindow: { [weak self] in self?.openWindow($0) },
+                                               openSettings: { [weak self] in self?.showSettings() },
+                                               chooseFolder: { [weak self] in self?.chooseFolder() },
+                                               installUpdate: { [weak self] in self?.checkForUpdates() }) { [weak self] in
             self?.setHeight($0)
         })
         panel.onCancel = { [weak self] in self?.close() }
         trackTitle()
         model.start()
+        updater = Updater { [weak self] in self?.model.update = $0 }
 
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
@@ -36,17 +41,27 @@ final class StatusController: NSObject, NSApplicationDelegate {
 
     private func trackTitle() {
         withObservationTracking {
-            item.button?.title = model.menuTitle
+            let title = model.menuTitle
+            item.button?.title = title
+            item.button?.image = model.update == nil ? nil : Self.dot
+            item.button?.imagePosition = model.update == nil ? .noImage : .imageLeading
+            item.button?.setAccessibilityLabel(model.update == nil ? title : "\(title), update available")
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackTitle() }
         }
+    }
+
+    private static let dot = NSImage(size: NSSize(width: 9, height: 7), flipped: false) { _ in
+        NSColor.systemBlue.setFill()
+        NSBezierPath(ovalIn: NSRect(x: 0, y: 0, width: 7, height: 7)).fill()
+        return true
     }
 
     // MARK: Aç / kapat
 
     @objc func toggle() { panel.isVisible ? close() : open() }
 
-    private func open() {
+    func open() {
         place(height: panel.frame.height)
         panel.makeKeyAndOrderFront(nil)
         item.button?.highlight(true)
@@ -73,7 +88,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         if !panel.isVisible { open() }
     }
 
-    private func close() {
+    func close() {
         if let outside { NSEvent.removeMonitor(outside) }
         outside = nil
         panel.orderOut(nil)
@@ -109,10 +124,14 @@ final class StatusController: NSObject, NSApplicationDelegate {
 private struct PanelRoot: View {
     let model: PanelModel
     let openWindow: (PanelTab) -> Void
+    let openSettings: () -> Void
+    let chooseFolder: () -> Void
+    let installUpdate: () -> Void
     let resize: (CGFloat) -> Void
 
     var body: some View {
-        Panel(data: model.data, error: model.error, openWindow: openWindow)
+        Panel(data: model.data, error: model.error, update: model.update, openWindow: openWindow, openSettings: openSettings,
+              chooseFolder: chooseFolder, installUpdate: installUpdate)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

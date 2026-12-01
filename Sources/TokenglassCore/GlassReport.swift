@@ -29,6 +29,8 @@ public struct GlassReport: Equatable, Sendable {
     public var today = Side()
     /// Dün büyükten küçüğe, sonra yalnızca bugün olanlar. En çok 5 proje, kalanı tek "Diğer" katmanı.
     public var projects: [Project] = []
+    /// "Diğer" katmanındaki projeler, iki günden büyük olanına göre büyükten küçüğe.
+    public var rest: [Project] = []
 
     public init(messages: [Message], now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
         let start = calendar.startOfDay(for: now)
@@ -58,9 +60,10 @@ public struct GlassReport: Equatable, Sendable {
         projects = ranked.prefix(keep).sorted {
             ($1.yesterday.tokens, $1.today.tokens, $0.name) < ($0.yesterday.tokens, $0.today.tokens, $1.name)
         }
-        let rest = Set(ranked.dropFirst(keep).map(\.name))
-        if !rest.isEmpty {
-            func gather(_ d: [String: [Message]]) -> [Message] { d.filter { rest.contains($0.key) }.values.flatMap { $0 } }
+        rest = Array(ranked.dropFirst(keep))
+        let names = Set(rest.map(\.name))
+        if !names.isEmpty {
+            func gather(_ d: [String: [Message]]) -> [Message] { d.filter { names.contains($0.key) }.values.flatMap { $0 } }
             projects.append(Project(name: Self.restName, yesterday: side(gather(old)), today: side(gather(new)), isRest: true))
         }
     }

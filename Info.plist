@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>Tokenglass</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleIdentifier</key><string>com.cagdassahin.Tokenglass</string>
+<key>CFBundleName</key><string>Tokenglass</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSUIElement</key><true/>
+<key>SUFeedURL</key><string>https://github.com/replikduplik/tokenglass/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>fTjcr4QTdkZWt/jqQONSLSUDb5EdYobFHlctwXZ3GDc=</string>
+<key>SUEnableAutomaticChecks</key><true/>
+</dict></plist>

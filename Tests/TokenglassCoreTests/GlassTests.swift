@@ -35,6 +35,12 @@ import Testing
         #expect(r.projects.count == min(n, 6) && r.projects.last!.isRest == (n > 6))
         #expect(r.projects.reduce(0) { $0 + $1.yesterday.tokens } == r.yesterday.tokens)
         #expect(r.projects.reduce(0) { $0 + $1.today.tokens } == r.today.tokens)
+        // Listedeki projeler, "Diğer" katmanının tamamıdır; büyükten küçüğe.
+        #expect(r.rest.map(\.name) == (n > 6 ? (1...(n - 5)).reversed().map { "p\($0)" } : []))
+        if n > 6 {
+            #expect(r.rest.reduce(0) { $0 + $1.yesterday.tokens } == r.projects.last!.yesterday.tokens)
+            #expect(r.rest.reduce(0) { $0 + $1.today.tokens } == r.projects.last!.today.tokens)
+        }
     }
 
     @Test(arguments: [(0, 0, GlassReport.Mood.empty), (0, 1, .yesterdayEmpty), (100, 0, .nearlyEmpty), (100, 14, .nearlyEmpty),

@@ -6,6 +6,7 @@ struct TodayPanel: View {
 
     private let soft = Style.soft
     private let shownProjects = 3
+    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -35,6 +36,7 @@ struct TodayPanel: View {
                 VStack(alignment: .leading, spacing: 12) {
                     let top = r.projects.prefix(shownProjects)
                     ForEach(top) { project($0, largest: top[0].summary.tokens.total) }
+                    if r.projects.count > shownProjects { more(Array(r.projects.dropFirst(shownProjects))) }
                 }
             }
             Text(footer(r)).font(.system(size: 13)).foregroundStyle(soft).fixedSize(horizontal: false, vertical: true)
@@ -57,6 +59,42 @@ struct TodayPanel: View {
         .help(hint)
     }
 
+    /// Kalan projeler: kapalıyken tek satır, açılınca yerinde kaydırılan liste.
+    private func more(_ list: [TodayReport.Project]) -> some View {
+        VStack(spacing: 0) {
+            Button { expanded.toggle() } label: {
+                HStack {
+                    Text(expanded ? "Show fewer" : "+" + Format.count(list.count, "project"))
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(Color(hex: 0xA9D0FB))
+                .frame(height: 32)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? "expanded" : "collapsed")
+            if expanded {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(list) { p in
+                            HStack {
+                                Text(p.name).lineLimit(1).truncationMode(.middle).help(p.name)
+                                Spacer(minLength: 12)
+                                Text("\(Format.tokens(p.summary.tokens.total)) · \(Format.dollars(p.summary.cost))").fixedSize()
+                            }
+                            .frame(height: 28)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                // Yarım görünen son satır devamı olduğunu belli eder.
+                .frame(height: min(28 * Double(list.count), 154))
+            }
+        }
+        .padding(.vertical, -6)
+    }
+
     private func project(_ p: TodayReport.Project, largest: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
@@ -77,8 +115,6 @@ struct TodayPanel: View {
 
     private func footer(_ r: TodayReport) -> String {
         var s = Format.count(r.chatCount, "session")
-        let more = r.projects.count - shownProjects
-        if more > 0 { s += " · +" + Format.count(more, "project") }
         s += " · $ = est. API cost\nInput includes cache write"
         if r.today.unpricedMessages > 0 { s += "\n" + Format.unpriced(r.today.unpricedMessages) }
         return s

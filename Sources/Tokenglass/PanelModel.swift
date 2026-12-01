@@ -22,6 +22,8 @@ struct PanelData: Sendable {
 final class PanelModel {
     private(set) var data: PanelData?
     private(set) var error: String?
+    /// Bulunan yeni sürüm.
+    var update: String?
     private let reader = Reader()
     private var loop: Task<Void, Never>?
     private var refreshing = false
@@ -49,6 +51,14 @@ final class PanelModel {
         }
     }
 
+    /// Seçilen klasör varsayılanın yerine geçmez, onunla birlikte okunur.
+    func use(extraRoot: URL) async {
+        UserDefaults.standard.set(extraRoot.path(percentEncoded: false), forKey: Reader.extraRootKey)
+        // Süren tarama yeni klasörü görmemiş olabilir.
+        while refreshing { try? await Task.sleep(for: .milliseconds(50)) }
+        await refresh()
+    }
+
     var menuTitle: String {
         guard let r = data?.today else { return "…" }
         if data?.firstRun != nil { return "Tokenglass" }
@@ -62,6 +72,7 @@ final class PanelModel {
 }
 
 actor Reader {
+    static let extraRootKey = "extraLogRoot"
     private var scanner: (Store, LogScanner)?
     /// Kapanmış haftalar; anahtar değişmedikçe yeniden hesaplanmaz.
     private var closed: (key: String, weeks: [HistoryReport.Week])?
@@ -76,15 +87,18 @@ actor Reader {
             scanner = (store, LogScanner(store: store))
         }
         let (store, logs) = scanner!
-        let result = try logs.scan()
+        var failed = try logs.scan().failed.count
+        let extra = UserDefaults.standard.string(forKey: Self.extraRootKey).map { URL(filePath: $0) }
+        if let extra { failed += try LogScanner(root: extra, store: store).scan().failed.count }
         let now = date ?? Date()
         // Geçen haftanın başı her zaman dünden öncedir; oturum zinciri için biraz daha geriden başlanır.
         let messages = try store.messages(from: store.sessionAnchor(before: WeekReport.start(for: now)))
         let sessions = SessionReport(messages: messages, limits: try store.limitEvents(), now: now)
         var firstRun: FirstRun?
         if try store.isEmpty() {
-            let path = (logs.root.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
-            firstRun = FileManager.default.fileExists(atPath: logs.root.path(percentEncoded: false)) ? .noUsage(path) : .noFolder(path)
+            let root = (extra ?? logs.root).path(percentEncoded: false)
+            let path = (root as NSString).abbreviatingWithTildeInPath
+            firstRun = FileManager.default.fileExists(atPath: root) ? .noUsage(path) : .noFolder(path)
         }
         let data = PanelData(firstRun: firstRun,
                              today: TodayReport(messages: messages, first: try store.firstMessage(), now: now),
@@ -99,7 +113,7 @@ actor Reader {
                              whyPage: WhyPageReport(messages: messages, titles: try store.titles(),
                                                     tools: try store.toolCalls(from: WeekReport.start(for: now), to: now),
                                                     mcpLoads: try store.mcpLoads(), now: now))
-        return (data, result.failed.count)
+        return (data, failed)
     }
 
     private func history(_ store: Store, _ messages: [Message], _ now: Date) throws -> HistoryReport {
