@@ -14,6 +14,8 @@ public struct WeekReport: Equatable, Sendable {
     public var this = Summary()
     public var last = Summary()
     public var days: [Day]
+    /// Bu haftanın makine payları; tek makineyse boş.
+    public var machines: [MachinePart] = []
 
     /// `messages` en az `start(for:)` anından itibaren olmalı; fazlası ayıklanır.
     public init(messages: [Message], now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
@@ -21,6 +23,7 @@ public struct WeekReport: Equatable, Sendable {
         let start = Self.start(for: now, calendar: calendar)
         let bounds = (0...14).map { calendar.date(byAdding: .day, value: $0, to: start)! }
         days = (0..<7).map { Day(id: $0, isFuture: bounds[7 + $0] > now) }
+        machines = messages.filter { $0.time >= bounds[7] && $0.time <= now }.machineParts(prices)
         for m in messages where m.time >= start && m.time <= now {
             guard let i = bounds.lastIndex(where: { $0 <= m.time }), i < 14 else { continue }
             if i < 7 {

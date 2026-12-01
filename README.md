@@ -74,6 +74,9 @@ Claude Code makes some calls it does not log step by step, but includes them in 
 **Does it count claude.ai?**
 No. Only Claude Code on this Mac is counted, not conversations on claude.ai or sessions in Claude Cowork.
 
+**Does it count Claude Code on my other computers?**
+Only sessions you run over SSH from the Claude desktop app. The app keeps a copy of their logs on this Mac, so Today and Week show how much ran on each computer, named like the SSH connection in the app. Sessions started on the other computer itself are not counted.
+
 **How accurate are the five-hour windows?**
 They are estimates based on your activity.
 
@@ -84,13 +87,14 @@ Found a problem? [Open an issue](https://github.com/replikduplik/tokenglass/issu
 
 ## Privacy
 
-Tokenglass reads the logs Claude Code writes to `~/.claude/projects` and never changes them. If no usage is found there, you can choose another folder.
+Tokenglass reads the logs Claude Code writes to `~/.claude/projects` and never changes them. To name the computer an SSH session ran on, it also reads the Claude desktop app's session list in `~/Library/Application Support/Claude`, but only the connection name and address. If no usage is found there, you can choose another folder.
 
 It stores, only on your Mac, in `~/Library/Application Support/Tokenglass`:
 
 - token counts, times and model names
 - project and log file paths
 - session titles
+- for sessions the Claude desktop app runs over SSH, the name of that connection
 - tool and MCP server names, the size of tool results and whether they failed
 - rate limit times
 

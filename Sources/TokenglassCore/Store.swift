@@ -12,6 +12,8 @@ public struct Message: Equatable, Sendable {
     public var tokens: TokenCounts
     /// Adım değil: loga yazılmayan çağrıların payı (`Unlogged`). Yalnız token ve tutara girer.
     public var isExtra = false
+    /// Sohbetin çalıştığı makine; boş = bu Mac.
+    public var machine = ""
 }
 
 public struct ToolCall: Equatable, Sendable {
@@ -91,6 +93,10 @@ public final class Store: Sendable {
                 CREATE TABLE pending (chat TEXT PRIMARY KEY);
                 UPDATE file SET offset = 0;
                 """)
+        }
+        // Masaüstü uygulamasının SSH oturumları. Ayrı tablo: önceki sürüm aynı depoyu açabilsin.
+        m.registerMigration("chatMachine") { db in
+            try db.execute(sql: "CREATE TABLE chatMachine (chat TEXT PRIMARY KEY, machine TEXT NOT NULL)")
         }
         try m.migrate(db)
     }
@@ -256,18 +262,35 @@ public final class Store: Sendable {
     public func messages(from: Date = .distantPast, to: Date = .distantFuture, chatID: String? = nil, extras: Bool = true) throws -> [Message] {
         try db.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT key, time, chat, subagent, project, model, speed, input, output, write5m, write1h, cacheRead, 0 AS extra
-                FROM message WHERE time >= :from AND time < :to AND (:chat IS NULL OR chat = :chat)
+                SELECT key, time, chat, subagent, project, model, speed, input, output, write5m, write1h, cacheRead, 0 AS extra,
+                       coalesce(cm.machine, '') AS machine
+                FROM message LEFT JOIN chatMachine cm USING (chat)
+                WHERE time >= :from AND time < :to AND (:chat IS NULL OR chat = :chat)
                 UNION ALL
                 SELECT m.key, m.time, m.chat, m.subagent, m.project, e.model, 'standard',
-                       e.input, e.output, e.write5m, e.write1h, e.cacheRead, 1
-                FROM extra e JOIN message m ON m.key = e.key
+                       e.input, e.output, e.write5m, e.write1h, e.cacheRead, 1, coalesce(cm.machine, '')
+                FROM extra e JOIN message m ON m.key = e.key LEFT JOIN chatMachine cm ON cm.chat = m.chat
                 WHERE :extras AND m.time >= :from AND m.time < :to AND (:chat IS NULL OR m.chat = :chat)
                 ORDER BY time, key, extra
                 """, arguments: ["from": from.timeIntervalSince1970, "to": to.timeIntervalSince1970, "chat": chatID, "extras": extras]).map {
                 Message(time: Date(timeIntervalSince1970: $0["time"]), chatID: $0["chat"],
                         isSubagent: $0["subagent"], project: $0["project"], model: $0["model"], speed: $0["speed"],
-                        tokens: Self.tokens($0), isExtra: $0["extra"])
+                        tokens: Self.tokens($0), isExtra: $0["extra"], machine: $0["machine"])
+            }
+        }
+    }
+
+    /// Makinesi bilinen sohbetler.
+    func labelledChats() throws -> Set<String> {
+        try db.read { try Set(String.fetchAll($0, sql: "SELECT chat FROM chatMachine")) }
+    }
+
+    /// Sohbetlerin makinesini yazar; bir kez yazılan değişmez (uygulama oturumu silse de).
+    func label(chats: [String: String]) throws {
+        guard !chats.isEmpty else { return }
+        try db.write { db in
+            for (chat, machine) in chats {
+                try db.execute(sql: "INSERT OR IGNORE INTO chatMachine VALUES (?,?)", arguments: [chat, machine])
             }
         }
     }

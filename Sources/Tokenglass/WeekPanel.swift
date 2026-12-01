@@ -29,6 +29,7 @@ struct WeekPanel: View {
                 legend("This week", r.this, Style.accent)
                 legend("Last week", r.last, Style.muted)
             }
+            if !r.machines.isEmpty { MachineRows(parts: r.machines) }
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(r.days) { day($0) }
             }
