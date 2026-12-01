@@ -34,6 +34,19 @@ extension Sequence where Element == Message {
         grouped(prices) { $0.project ?? "" }
     }
 
+    /// Etikete göre (`Message.machine`).
+    public func byMachine(_ prices: PriceTable = .builtin) -> [String: Summary] {
+        grouped(prices) { $0.machine }
+    }
+
+    /// Makine payları, büyükten küçüğe. Tek makine varsa boş: kırılım gösterilmez.
+    public func machineParts(_ prices: PriceTable = .builtin) -> [MachinePart] {
+        let all = byMachine(prices)
+        guard all.count > 1 else { return [] }
+        return all.map { MachinePart(tag: $0.key, summary: $0.value) }
+            .sorted { ($1.summary.tokens.total, $0.name) < ($0.summary.tokens.total, $1.name) }
+    }
+
     public func byChat(_ prices: PriceTable = .builtin) -> [String: Summary] {
         grouped(prices) { $0.chatID }
     }
@@ -41,4 +54,12 @@ extension Sequence where Element == Message {
     private func grouped<K: Hashable>(_ prices: PriceTable, _ key: (Message) -> K) -> [K: Summary] {
         reduce(into: [:]) { $0[key($1), default: Summary()].add($1, prices) }
     }
+}
+
+/// Bir makinenin payı.
+public struct MachinePart: Equatable, Sendable, Identifiable {
+    public var tag: String
+    public var summary: Summary
+    public var name: String { tag.isEmpty ? "This Mac" : tag }
+    public var id: String { tag }
 }

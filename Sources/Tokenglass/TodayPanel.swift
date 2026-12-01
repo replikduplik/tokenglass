@@ -33,6 +33,7 @@ struct TodayPanel: View {
                 kind("Output", r.today.tokens.wrote, r.costs.wrote, r.yesterday.tokens.wrote, r.outputTip)
                 kind("Cache read", r.today.tokens.remembered, r.costs.remembered, r.yesterday.tokens.remembered, r.cacheTip)
             }
+            if !r.machines.isEmpty { MachineRows(parts: r.machines) }
             if !r.projects.isEmpty { ProjectList(projects: r.projects, tip: r.tip(for:)) }
             Text(footer(r)).font(.system(size: 13)).foregroundStyle(soft).fixedSize(horizontal: false, vertical: true)
         }

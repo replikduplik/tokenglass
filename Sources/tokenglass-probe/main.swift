@@ -25,3 +25,4 @@ let f = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
 for (day, s) in all.byDay().sorted(by: { $0.key < $1.key }) { line(day.formatted(f), s) }
 line("TOPLAM", all.summary())
 for w in UsageWindow.build(all, limits: try store.limitEvents()) where w.confirmed { print("limitli oturum", w.start, w.end) }
+for (tag, s) in all.byMachine().sorted(by: { $0.key < $1.key }) { line("makine \(tag.isEmpty ? "This Mac" : tag)", s) }

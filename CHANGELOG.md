@@ -2,6 +2,11 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## Unreleased
+
+- **Other computers**: sessions you run over SSH from the Claude desktop app were already counted. Today and Week now show how much ran on each computer, named like the SSH connection
+- Project names are right for Linux home folders (`/home/…`)
+
 ## [0.4] — 2026-12-01
 
 - New tab: **Month**. A calendar of the month, brighter on busier days, with your projects and which models the cost went to. Use the arrows to see earlier months

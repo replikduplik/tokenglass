@@ -8,6 +8,8 @@ public struct LogFile: Equatable, Sendable {
     /// Sohbet kimliği dosya yolundan gelir; satırlardaki sessionId güvenilmez.
     public var chatID: String
     public var isSubagent: Bool
+    /// Masaüstü uygulamasının SSH oturumu kopyasıysa (`ssh-<id>/`) oturum kimliği.
+    public var sshSession: String?
 }
 
 public struct ScanResult: Equatable, Sendable {
@@ -26,10 +28,12 @@ public struct LogScanner: Sendable {
     public let root: URL
     let store: Store
     let chunk: Int
+    let sessions: SSHSessions?
 
-    public init(root: URL = LogScanner.defaultRoot, store: Store, chunkSize: Int = 1 << 20) {
+    public init(root: URL = LogScanner.defaultRoot, store: Store, sessions: SSHSessions? = .standard, chunkSize: Int = 1 << 20) {
         self.root = root
         self.store = store
+        self.sessions = sessions
         chunk = chunkSize
     }
 
@@ -42,7 +46,9 @@ public struct LogScanner: Sendable {
     @discardableResult
     public func scan() throws -> ScanResult {
         var result = ScanResult()
-        for file in files() {
+        let list = files()
+        try labelMachines(list)
+        for file in list {
             result.files += 1
             do {
                 let saved = try store.position(of: file.path)
@@ -80,10 +86,24 @@ public struct LogScanner: Sendable {
             else { continue }
             let chat = parts[1].hasSuffix(".jsonl") ? String(parts[1].dropLast(6)) : parts[1]
             list.append(LogFile(path: path, inode: inode, birth: birth, size: size,
-                                chatID: chat, isSubagent: parts.contains("subagents")))
+                                chatID: chat, isSubagent: parts.contains("subagents"),
+                                sshSession: parts[0].hasPrefix("ssh-") ? String(parts[0].dropFirst(4)) : nil))
         }
         // Eskiden yeniye: ilk taramada mesaj doğrudan gerçek sahibine yazılır.
         return list.sorted { ($0.birth, $0.path) < ($1.birth, $1.path) }
+    }
+
+    /// SSH oturumu kopyalarının sohbetlerine makine adı yazılır. Etiket sohbete bağlı olduğu için
+    /// daha önce okunmuş geçmiş de yeniden okunmadan etiketlenir.
+    private func labelMachines(_ list: [LogFile]) throws {
+        guard let sessions else { return }
+        let known = try store.labelledChats()
+        let need = list.filter { $0.sshSession != nil && !known.contains($0.chatID) }
+        guard !need.isEmpty else { return }
+        let names = sessions.machines(for: Set(need.compactMap(\.sshSession)))
+        var chats: [String: String] = [:]
+        for f in need { if let n = names[f.sshSession!] { chats[f.chatID] = n } }
+        try store.label(chats: chats)
     }
 
     private func read(_ file: LogFile, from start: UInt64, cwd: String?, last: String?) throws -> (bytes: UInt64, new: Int) {

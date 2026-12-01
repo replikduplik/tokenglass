@@ -17,6 +17,8 @@ public struct TodayReport: Equatable, Sendable {
     /// Token'a göre büyükten küçüğe, hepsi.
     public var projects: [Project] = []
     public var chatCount = 0
+    /// Bugünün makine payları; tek makineyse boş.
+    public var machines: [MachinePart] = []
     /// Önceki 7 günün bu saate kadarki token ortancası (boş günler dahil); kayıt yetmiyorsa nil.
     public var usual: Int?
     private var hour: Int
@@ -46,6 +48,7 @@ public struct TodayReport: Equatable, Sendable {
             }
         }
         chatCount = chats.count
+        machines = messages.filter { $0.time >= start && $0.time <= now }.machineParts(prices)
         let days = (1...Self.usualDays).map { back -> (from: Date, to: Date) in
             let t = calendar.date(byAdding: .day, value: -back, to: now)!
             return (calendar.startOfDay(for: t), t)
@@ -123,8 +126,9 @@ public enum ProjectName {
         // Worktree'ler ana projeye sayılır.
         if let i = parts.firstIndex(of: ".claude"), i > 0 { parts = Array(parts[..<i]) }
         // Harici diskte diskin adı, kullanıcı adının yerindedir.
-        guard let top = parts.first, top == "Users" || top == "Volumes", parts.count >= 2 else { return parts.last ?? path }
-        if parts.count == 2 { return top == "Users" ? "Home folder" : parts[1] }
+        // Linux ev klasörü /home altında.
+        guard let top = parts.first, top == "Users" || top == "Volumes" || top == "home", parts.count >= 2 else { return parts.last ?? path }
+        if parts.count == 2 { return top == "Volumes" ? parts[1] : "Home folder" }
         // iCloud Drive: klasörler ev klasöründeymiş gibi okunur.
         let cloud = ["Library", "Mobile Documents", "com~apple~CloudDocs"]
         if parts.count > 5, Array(parts[2..<5]) == cloud { parts.removeSubrange(2..<5) }
