@@ -1,11 +1,12 @@
 import AppKit
 import ServiceManagement
 import TokenglassCore
+import UniformTypeIdentifiers
 
 /// Panelin altındaki dişlinin menüsü ve klasör seçimi.
 @MainActor
 enum SettingsMenu {
-    static func make(updater: Updater?, display: MenuDisplay) -> NSMenu {
+    static func make(updater: Updater?, display: MenuDisplay, hasHistory: Bool) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let login = NSMenuItem(title: "Open at Login", action: #selector(StatusController.toggleLogin), keyEquivalent: "")
@@ -34,6 +35,11 @@ enum SettingsMenu {
         }
         menu.addItem(bar)
         menu.addItem(.separator())
+        let export = NSMenuItem(title: "Export History…", action: #selector(StatusController.exportHistory), keyEquivalent: "")
+        export.isEnabled = hasHistory
+        menu.addItem(export)
+        menu.addItem(NSMenuItem(title: "Import History…", action: #selector(StatusController.importHistory), keyEquivalent: ""))
+        menu.addItem(.separator())
         if let updater {
             let check = NSMenuItem(title: "Check for Updates…", action: #selector(StatusController.checkForUpdates), keyEquivalent: "")
             check.isEnabled = updater.canCheck
@@ -54,6 +60,45 @@ enum SettingsMenu {
         alert.runModal()
     }
 
+    private static var historyType: UTType { UTType(filenameExtension: HistoryFile.ext) ?? .data }
+
+    static func chooseExport() -> URL? {
+        NSApp.activate()
+        let save = NSSavePanel()
+        save.allowedContentTypes = [historyType]
+        save.nameFieldStringValue = HistoryFile.name(for: Date())
+        save.message = HistoryFile.notice
+        save.prompt = "Export"
+        return save.runModal() == .OK ? save.url : nil
+    }
+
+    static func chooseImport() -> URL? {
+        NSApp.activate()
+        let open = NSOpenPanel()
+        open.allowedContentTypes = [historyType]
+        open.message = "Choose a history file exported from Tokenglass."
+        return open.runModal() == .OK ? open.url : nil
+    }
+
+    static func confirmImport(_ range: ClosedRange<Date>) -> Bool {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "Import this history?"
+        alert.informativeText = HistoryFile.question(for: range)
+        alert.addButton(withTitle: "Import")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    static func importFailed(_ error: any Error) {
+        let reason = switch error as? HistoryFile.Failure {
+        case .notHistory: "It isn't a Tokenglass history file."
+        case .newer: "It was made by a newer version of Tokenglass. Update and try again."
+        case nil: error.localizedDescription
+        }
+        alert("Couldn't import this file", "\(reason) Your history hasn't changed.")
+    }
+
     /// Vazgeçilirse ya da klasörde log yoksa nil.
     static func chooseRoot() -> URL? {
         NSApp.activate()
@@ -71,7 +116,7 @@ enum SettingsMenu {
 
 extension StatusController {
     func showSettings() {
-        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay)
+        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, hasHistory: model.hasHistory)
         for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.action != nil { item.target = self }
         guard let view = panel.contentView else { return }
         menu.popUp(positioning: nil, at: NSPoint(x: 13, y: 8), in: view)
@@ -106,6 +151,33 @@ extension StatusController {
         } catch {
             close()
             SettingsMenu.alert("Couldn't change Open at Login", error.localizedDescription)
+        }
+    }
+
+    @objc func exportHistory() {
+        close()
+        guard let url = SettingsMenu.chooseExport() else { return }
+        Task {
+            do { try await model.exportHistory(to: url) } catch {
+                SettingsMenu.alert("Couldn't export your history", error.localizedDescription)
+            }
+        }
+    }
+
+    @objc func importHistory() {
+        close()
+        guard let url = SettingsMenu.chooseImport() else { return }
+        Task {
+            do {
+                var result = HistoryImport.nothing
+                if let range = try await model.historyRange(of: url) {
+                    guard SettingsMenu.confirmImport(range) else { return }
+                    result = try await model.importHistory(from: url)
+                }
+                SettingsMenu.alert(result.title, result.detail())
+            } catch {
+                SettingsMenu.importFailed(error)
+            }
         }
     }
 

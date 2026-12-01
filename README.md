@@ -48,6 +48,12 @@ Tokenglass comes with two looks: the default and **Neon Coast**. To switch, clic
 
 <img src="assets/neon-coast.png" width="200" alt="The Neon Coast theme: the menu bar label and the Today panel over a neon sunset, shown with sample data">
 
+## Backing up and moving to a new Mac
+
+To save your history to a file, click the gear and choose **Export History…**. To add it on another Mac, choose **Import History…** there. Importing keeps what is already there, and nothing is counted twice. It cannot be undone. Settings are not included.
+
+Usage imported from another Mac counts as usage on this Mac. Imports do not keep two Macs in sync.
+
 ## Updating and uninstalling
 
 Tokenglass tells you when a new version is available, however you installed it. To check now, click the gear and choose **Check for Updates…**. Changes are listed in the [changelog](CHANGELOG.md).
@@ -98,7 +104,9 @@ It stores, only on your Mac, in `~/Library/Application Support/Tokenglass`:
 - tool and MCP server names, the size of tool results and whether they failed
 - rate limit times
 
-It does not store your conversations. No usage data leaves your Mac. The only network connection is to GitHub, to check for and download updates.
+It does not store your conversations. An exported history file has the same data, without the log file paths. It goes only where you save it.
+
+No usage data leaves your Mac. The only network connection is to GitHub, to check for and download updates.
 
 Tokenglass keeps its own history, so your numbers stay after Claude Code deletes old logs. To erase that history, quit Tokenglass and delete the folder above.
 

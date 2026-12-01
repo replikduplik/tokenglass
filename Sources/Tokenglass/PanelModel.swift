@@ -71,9 +71,26 @@ final class PanelModel {
     /// Seçilen klasör varsayılanın yerine geçmez, onunla birlikte okunur.
     func use(extraRoot: URL) async {
         UserDefaults.standard.set(extraRoot.path(percentEncoded: false), forKey: Reader.extraRootKey)
-        // Süren tarama yeni klasörü görmemiş olabilir.
+        await refreshAgain()
+    }
+
+    /// Süren tarama yeni klasörü ya da içe aktarılanı görmemiş olabilir.
+    private func refreshAgain() async {
         while refreshing { try? await Task.sleep(for: .milliseconds(50)) }
         await refresh()
+    }
+
+    /// Dışa aktarılacak bir şey var mı.
+    var hasHistory: Bool { data != nil && data?.firstRun == nil }
+
+    func exportHistory(to url: URL) async throws { try await reader.exportHistory(to: url) }
+
+    func historyRange(of url: URL) async throws -> ClosedRange<Date>? { try await reader.historyRange(of: url) }
+
+    func importHistory(from url: URL) async throws -> HistoryImport {
+        let result = try await reader.importHistory(from: url)
+        await refreshAgain()
+        return result
     }
 
     var menuTitle: String {
@@ -109,13 +126,27 @@ actor Reader {
 
     private var closedMonths: (key: String, months: [MonthReport.Month])?
 
-    func read(at date: Date?) throws -> (PanelData, failed: Int) {
+    private func open() throws -> (Store, LogScanner) {
         if scanner == nil {
             try FileManager.default.createDirectory(at: Self.storeURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             let store = try Store(path: Self.storeURL.path(percentEncoded: false))
             scanner = (store, LogScanner(store: store))
         }
-        let (store, logs) = scanner!
+        return scanner!
+    }
+
+    func exportHistory(to url: URL) throws { try open().0.exportHistory(to: url) }
+
+    func historyRange(of url: URL) throws -> ClosedRange<Date>? { try HistoryFile.range(of: url) }
+
+    func importHistory(from url: URL) throws -> HistoryImport {
+        // Parmak izi makine etiketini ve başlıkları görmez.
+        defer { closed = nil; closedMonths = nil }
+        return try open().0.importHistory(from: url)
+    }
+
+    func read(at date: Date?) throws -> (PanelData, failed: Int) {
+        let (store, logs) = try open()
         var failed = try logs.scan().failed.count
         let extra = UserDefaults.standard.string(forKey: Self.extraRootKey).map { URL(filePath: $0) }
         if let extra { failed += try LogScanner(root: extra, store: store).scan().failed.count }

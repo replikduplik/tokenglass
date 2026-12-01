@@ -2,6 +2,10 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [0.6] — 2026-12-01
+
+- **Export and import your history**: back up your usage history to a file, or move it to a new Mac. Importing adds to the history already there, and nothing is counted twice. Both are in the gear menu
+
 ## [0.5] — 2026-12-01
 
 - **Other computers**: Today and Week show how much ran on each computer you use over SSH from the Claude desktop app. These sessions were already counted. Thanks to tberk

@@ -33,7 +33,7 @@ public struct LimitEvent: Equatable, Sendable {
 /// Kalıcı depo. Claude Code eski logları sildiği için log dosyası kaybolsa da mesajlar kalır.
 /// Konuşma metni saklanmaz; yalnızca sayılar, proje yolu, sohbet başlığı, araç ve MCP adları.
 public final class Store: Sendable {
-    private let db: any DatabaseWriter
+    let db: any DatabaseWriter
 
     public convenience init(path: String) throws { try self.init(DatabasePool(path: path)) }
     public static func inMemory() throws -> Store { try Store(DatabaseQueue()) }
@@ -188,31 +188,33 @@ public final class Store: Sendable {
 
     /// Değişen sohbetlerin logsuz payını yeniden hesaplar.
     func updateUnlogged() throws {
-        let chats = try db.read { try String.fetchAll($0, sql: "SELECT chat FROM pending") }
-        guard !chats.isEmpty else { return }
-        try db.write { db in
-            for chat in chats {
-                var states: [Double: [String: TokenCounts]] = [:]
-                for r in try Row.fetchAll(db, sql: "SELECT * FROM costState WHERE chat = ?", arguments: [chat]) {
-                    states[r["at"], default: [:]][r["model"]] = Self.tokens(r)
-                }
-                if !states.isEmpty {
-                    let steps = try Row.fetchAll(db, sql: """
-                        SELECT m.*, t.key IS NOT NULL AS ends FROM message m LEFT JOIN turnEnd t ON t.key = m.key
-                        WHERE m.chat = ? OR m.key IN (SELECT key FROM copied WHERE chat = ?) ORDER BY m.time, m.key
-                        """, arguments: [chat, chat]).map { r in
-                        Unlogged.Step(key: r["key"], time: r["time"], model: r["model"], tokens: Self.tokens(r),
-                                      isSubagent: r["subagent"], endsTurn: r["ends"], isCopy: r["chat"] as String != chat)
-                    }
-                    try db.execute(sql: "DELETE FROM extra WHERE chat = ?", arguments: [chat])
-                    for e in Unlogged.extras(states: states.map { .init(at: $0.key, totals: $0.value) }, steps: steps) {
-                        let t = e.tokens
-                        try db.execute(sql: "INSERT INTO extra VALUES (?,?,?,?,?,?,?,?)", arguments: [
-                            chat, e.key, e.model, t.input, t.output, t.write5m, t.write1h, t.cacheRead])
-                    }
-                }
-                try db.execute(sql: "DELETE FROM pending WHERE chat = ?", arguments: [chat])
+        guard try db.read({ try Bool.fetchOne($0, sql: "SELECT EXISTS (SELECT 1 FROM pending)")! }) else { return }
+        try db.write { try Self.updateUnlogged($0) }
+    }
+
+    static func updateUnlogged(_ db: Database) throws {
+        let chats = try String.fetchAll(db, sql: "SELECT chat FROM pending")
+        for chat in chats {
+            var states: [Double: [String: TokenCounts]] = [:]
+            for r in try Row.fetchAll(db, sql: "SELECT * FROM costState WHERE chat = ?", arguments: [chat]) {
+                states[r["at"], default: [:]][r["model"]] = Self.tokens(r)
             }
+            if !states.isEmpty {
+                let steps = try Row.fetchAll(db, sql: """
+                    SELECT m.*, t.key IS NOT NULL AS ends FROM message m LEFT JOIN turnEnd t ON t.key = m.key
+                    WHERE m.chat = ? OR m.key IN (SELECT key FROM copied WHERE chat = ?) ORDER BY m.time, m.key
+                    """, arguments: [chat, chat]).map { r in
+                    Unlogged.Step(key: r["key"], time: r["time"], model: r["model"], tokens: Self.tokens(r),
+                                  isSubagent: r["subagent"], endsTurn: r["ends"], isCopy: r["chat"] as String != chat)
+                }
+                try db.execute(sql: "DELETE FROM extra WHERE chat = ?", arguments: [chat])
+                for e in Unlogged.extras(states: states.map { .init(at: $0.key, totals: $0.value) }, steps: steps) {
+                    let t = e.tokens
+                    try db.execute(sql: "INSERT INTO extra VALUES (?,?,?,?,?,?,?,?)", arguments: [
+                        chat, e.key, e.model, t.input, t.output, t.write5m, t.write1h, t.cacheRead])
+                }
+            }
+            try db.execute(sql: "DELETE FROM pending WHERE chat = ?", arguments: [chat])
         }
     }
 
