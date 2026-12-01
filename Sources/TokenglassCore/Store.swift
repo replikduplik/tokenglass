@@ -282,6 +282,14 @@ public final class Store: Sendable {
         }
     }
 
+    /// [from, to] aralığında kullanım olan çeyrek saatlerin başlangıçları; saat dilimleri çeyreğe oturduğundan yerel çeyrekle aynıdır.
+    public func usedQuarters(from: Date, to: Date) throws -> [Date] {
+        try db.read {
+            try Int.fetchAll($0, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) FROM message WHERE time >= ? AND time <= ?",
+                             arguments: [from.timeIntervalSince1970, to.timeIntervalSince1970])
+        }.map { Date(timeIntervalSince1970: Double($0) * 900) }
+    }
+
     /// Makinesi bilinen sohbetler.
     func labelledChats() throws -> Set<String> {
         try db.read { try Set(String.fetchAll($0, sql: "SELECT chat FROM chatMachine")) }

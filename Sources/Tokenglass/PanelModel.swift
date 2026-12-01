@@ -15,6 +15,7 @@ struct PanelData: Sendable {
     var race: HistoryReport
     var month: MonthReport
     var rhythm: RhythmReport
+    var rhythmPage: RhythmPageReport
     var whyPage: WhyPageReport
 }
 
@@ -171,6 +172,9 @@ actor Reader {
                              race: try history(store, messages, now),
                              month: try months(store, now),
                              rhythm: RhythmReport(sessions: sessions, messages: messages, now: now),
+                             rhythmPage: RhythmPageReport(times: try store.usedQuarters(from: RhythmPageReport.from(now: now), to: now),
+                                                          first: try store.firstMessage(),
+                                                          limited: sessions.days.flatMap { $0.this + $0.last }.filter(\.confirmed).map(\.start), now: now),
                              whyPage: WhyPageReport(messages: messages, titles: try store.titles(),
                                                     tools: try store.toolCalls(from: WeekReport.start(for: now), to: now),
                                                     mcpLoads: try store.mcpLoads(), now: now))

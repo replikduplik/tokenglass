@@ -5,8 +5,6 @@ public struct RhythmReport: Equatable, Sendable {
     public struct Week: Equatable, Sendable {
         /// [gün][saat]: o saatin kaç çeyreğinde kullanım var (0–4). Gün 0 = pazartesi, saat mesajın yerel saati.
         public var quarters = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
-        /// Saate göre token; yalnızca ayrıntı yazısında.
-        public var tokens = [Int](repeating: 0, count: 24)
 
         /// Saat başına kullanım olan gün.
         public var days: [Int] { (0..<24).map { h in quarters.count { $0[h] > 0 } } }
@@ -59,10 +57,8 @@ public struct RhythmReport: Equatable, Sendable {
             let c = calendar.dateComponents([.hour, .minute], from: m.time), h = c.hour!
             let new = seen.insert(d * 96 + h * 4 + c.minute! / 15).inserted
             if d < 7 {
-                last.tokens[h] += m.tokens.total
                 if new { last.quarters[d][h] += 1 }
             } else {
-                this.tokens[h] += m.tokens.total
                 if new { this.quarters[d - 7][h] += 1 }
             }
         }
@@ -91,19 +87,5 @@ public struct RhythmReport: Equatable, Sendable {
         case (let a, let b): s += " Rate limited \(Format.count(a, "time")) this week, \(b) last week."
         }
         return s
-    }
-
-    public func hourText(_ h: Int) -> String {
-        let n = this.days[h], l = last.days[h], so = today < 6 ? " so far" : ""
-        let this = n == 0 ? "no usage this week" : "\(n) of \(Format.count(today + 1, "day"))\(so), \(Format.tokens(self.this.tokens[h])) token\(self.this.tokens[h] == 1 ? "" : "s")"
-        let before = l == 0 ? "None last week." : "Last week \(Format.count(l, "day")), \(Format.tokens(last.tokens[h]))."
-        return String(format: "%02d:00–%02d:00: ", h, (h + 1) % 24) + this + ". " + before
-    }
-
-    /// En çok günde kullanılan ilk saat; bu hafta boşsa nil.
-    public var topHour: Int? {
-        let d = this.days
-        guard let top = d.max(), top > 0 else { return nil }
-        return d.firstIndex(of: top)
     }
 }

@@ -39,7 +39,7 @@ struct BigWindowView: View {
                     switch state.page {
                     case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated)
                     case .month: MonthPage(r: data.month, state: state.month)
-                    case .rhythm: RhythmPage(r: data.rhythm)
+                    case .rhythm: RhythmPage(r: data.rhythmPage)
                     case .why: SessionsPage(r: data.whyPage)
                     case .today: GlassPage(r: data.glass, animated: animated)
                     }

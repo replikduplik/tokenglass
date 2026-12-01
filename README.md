@@ -32,7 +32,7 @@ Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automati
 - **Today**: tokens and estimated cost so far, compared with your usual day, by project.
 - **Week**: this week against last week, day by day.
 - **Month**: a calendar of the month, your projects and which models the cost went to.
-- **Rhythm**: the hours you use Claude Code, and whether you hit a rate limit.
+- **Rhythm**: the hours you use Claude Code, whether you hit a rate limit, and a profile for your habits, like Double Shift or Night Owl.
 - **Why**: what the cost went to: cache reads, new context or Claude's output.
 - **Your history stays**: Claude Code deletes old logs, by default after 30 days. Tokenglass keeps its own record on your Mac, so you can look back at months whose logs are gone.
 

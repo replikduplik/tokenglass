@@ -1,76 +1,148 @@
 import SwiftUI
 import TokenglassCore
 
-/// Saat başına kullanım olan gün sayısı.
+/// Saatlerin son dört haftası, profil ve son yedi gün.
 struct RhythmPage: View {
-    let r: RhythmReport
-    @State private var hovered: Int?
+    let r: RhythmPageReport
 
-    private var blue: Color { Style.line }
-    private var gray: Color { Style.raceBefore.color }
-    private let bottom = 336.0, unit = 46.0
-
-    private var hour: Int { hovered ?? r.topHour ?? Calendar.current.component(.hour, from: Date()) }
-    private func x(_ h: Int) -> Double { 56 + Double(h) * 34 }
-    private func y(_ n: Int) -> Double { bottom - Double(n) * unit }
+    private let left = 64.0, step = 30.5, rowHeight = 27.0, unit = 15.0
+    private let shades = [0, 0.34, 0.56, 0.78, 1]
+    private let hours = Array(0..<24)
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Text(r.headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).frame(width: 880, alignment: .leading)
-            Text(r.subtitle).font(.system(size: 16)).foregroundStyle(Style.soft).offset(y: 53)
-            if r.this.slots + r.last.slots > 0 {
-                HStack {
-                    Text("When you use Claude").fontWeight(.bold)
-                    Spacer()
-                    Text(r.hourText(hour)).foregroundStyle(Style.soft)
-                }
-                .font(.system(size: 16)).frame(width: 880).offset(y: 104)
-                HStack(spacing: 6) {
-                    Text("Column = days with usage in that hour. Bright = \(RhythmReport.minDays) or more days.")
-                    Spacer()
-                    RoundedRectangle(cornerRadius: 3).fill(blue).frame(width: 12, height: 12)
-                    Text("This week")
-                    Capsule().fill(gray).frame(width: 16, height: 3).padding(.leading, 6)
-                    Text("All of last week")
-                }
-                .font(.system(size: 13)).foregroundStyle(Style.soft).frame(width: 880).infoMark(RhythmReport.columnTip).offset(y: 130)
-                chart.offset(y: 158)
-            } else {
-                Text("No usage in these two weeks").font(.system(size: 16)).offset(y: 104)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Text(r.headline).foregroundStyle(Style.hero).font(.system(size: 38, weight: .bold))
+                if let why = r.why { InfoMark(tip: why, size: 17, wide: true) }
             }
-            WindowLine(r: r).font(.system(size: 16)).offset(y: 536)
+            Text(r.line).font(.system(size: 17)).foregroundStyle(Style.soft).padding(.top, 6)
+            if r.hasUsage {
+                map.padding(.top, 44)
+                legend.padding(.leading, left).padding(.top, 8)
+                Rectangle().fill(Style.grid).frame(height: 1).padding(.vertical, 16)
+                HStack(spacing: 6) {
+                    Text(r.weekHeadline).font(.system(size: 17, weight: .semibold))
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 3).fill(Style.accent).frame(width: 12, height: 12)
+                    Text("Last 7 days").foregroundStyle(Style.soft)
+                    if r.before != nil {
+                        Capsule().fill(Style.raceBefore.color).frame(width: 16, height: 3).padding(.leading, 8)
+                        Text("The 7 before").foregroundStyle(Style.soft)
+                    }
+                }
+                .font(.system(size: 13))
+                columns.padding(.top, 14)
+                facts.padding(.top, 12)
+            }
         }
         .frame(width: 880, height: 564, alignment: .topLeading)
     }
 
-    private var chart: some View {
-        let this = r.this.days, last = r.last.days
-        return ZStack(alignment: .topLeading) {
-            ForEach([0, 1, 3, 5, 7], id: \.self) { n in
-                Path { $0.move(to: CGPoint(x: 46, y: y(n))); $0.addLine(to: CGPoint(x: 880, y: y(n))) }
-                    .stroke(Style.grid, lineWidth: 1)
-                Text(n == 7 ? "7 days" : "\(n)").font(.system(size: 13)).foregroundStyle(Style.soft)
-                    .fixedSize().frame(width: 40, height: 16, alignment: .trailing).offset(y: y(n) - 8)
+    private var map: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<7, id: \.self) { d in
+                HStack(spacing: 0) {
+                    Text(dayNames[d]).font(.system(size: 15)).frame(width: left, alignment: .leading)
+                    ForEach(hours, id: \.self) { h in
+                        let n = r.map[d][h]
+                        RoundedRectangle(cornerRadius: 4).fill(n == 0 ? Style.cell : Style.accent.opacity(shades[min(n, 4)]))
+                            .frame(width: step - 2, height: rowHeight - 3).frame(width: step, height: rowHeight)
+                            .tip(r.tip(day: d, hour: h))
+                    }
+                    Text(r.average(d)).font(.system(size: 14)).frame(width: 84, alignment: .trailing)
+                }
+                .foregroundStyle(Style.soft)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(dayNames[d])
+                .accessibilityValue(spoken(d))
             }
-            RoundedRectangle(cornerRadius: 8).fill(Style.card).frame(width: 34, height: 7 * unit + 6).offset(x: x(hour) - 3, y: y(7) - 6)
-            ForEach(0..<24, id: \.self) { h in
-                if this[h] > 0 {
-                    RoundedRectangle(cornerRadius: 4).fill(blue.opacity(this[h] >= RhythmReport.minDays ? 1 : 0.5))
-                        .frame(width: 24, height: Double(this[h]) * unit).offset(x: x(h) + 2, y: y(this[h]))
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(stride(from: 0, through: 24, by: 3)), id: \.self) { h in
+                    Text(String(format: "%02d", h)).fixedSize().frame(width: 30).offset(x: left + Double(h) * step - 15)
                 }
-                if last[h] > 0 { Capsule().fill(gray).frame(width: 30, height: 3).offset(x: x(h) - 1, y: y(last[h]) - 1.5) }
-                if h % 3 == 0 {
-                    Text(String(format: "%02d", h)).font(.system(size: 13)).foregroundStyle(Style.soft)
-                        .frame(width: 34, height: 16).offset(x: x(h) - 3, y: bottom + 8)
+            }
+            .font(.system(size: 13)).foregroundStyle(Style.soft)
+            .padding(.top, 2)
+            .accessibilityHidden(true)
+        }
+        .overlay(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                ForEach(r.marks, id: \.self) { m in
+                    let width = Double(m.count) * step
+                    VStack(spacing: 3) {
+                        Text("Usual").font(.system(size: 13)).foregroundStyle(Style.soft).fixedSize()
+                        Capsule().fill(Style.text).frame(width: width - 4, height: 3)
+                    }
+                    .frame(width: width)
+                    .tip(RhythmPageReport.usualTip)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Usual hours, \(m.lowerBound) to \(m.upperBound)")
+                    .offset(x: left + Double(m.lowerBound) * step, y: -27)
                 }
-                Color.clear.contentShape(.rect).frame(width: 34, height: 350).offset(x: x(h) - 3)
-                    .onHover { if $0 { hovered = h } }
+                Text("Average").font(.system(size: 13)).foregroundStyle(Style.soft).frame(width: 880, alignment: .trailing).offset(y: -24)
             }
         }
-        .frame(width: 880, height: 362, alignment: .topLeading)
+    }
+
+    private var legend: some View {
+        HStack(spacing: 5) {
+            Text(r.span == 28 ? "Last 4 weeks. Days you used that hour:" : "Days you used that hour:")
+            ForEach(1..<5, id: \.self) { n in
+                RoundedRectangle(cornerRadius: 3).fill(Style.accent.opacity(shades[n])).frame(width: 14, height: 14).padding(.leading, 6)
+                Text("\(n)")
+            }
+        }
+        .font(.system(size: 13)).foregroundStyle(Style.soft)
+    }
+
+    private var columns: some View {
+        let height = 7 * unit
+        return ZStack(alignment: .topLeading) {
+            ForEach([0, 7], id: \.self) { n in
+                Rectangle().fill(Style.grid).frame(width: 24 * step, height: 1).offset(x: left, y: height - Double(n) * unit)
+                Text(n == 7 ? "7 days" : "0").font(.system(size: 13)).foregroundStyle(Style.soft).fixedSize()
+                    .offset(y: height - Double(n) * unit - 8)
+            }
+            ForEach(hours, id: \.self) { h in
+                let x = left + Double(h) * step, n = Double(r.days[h]) * unit
+                UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4).fill(Style.accent)
+                    .frame(width: step - 6, height: n).offset(x: x + 3, y: height - n)
+                if let b = r.before?[h], b > 0 {
+                    let y = height - Double(b) * unit
+                    Capsule().fill(Style.window).frame(width: step, height: 6).offset(x: x, y: y - 3)
+                    Capsule().fill(Style.raceBefore.color).frame(width: step - 1, height: 3).offset(x: x + 0.5, y: y - 1.5)
+                }
+                Color.clear.frame(width: step, height: height).tip(r.tip(hour: h)).offset(x: x)
+            }
+        }
+        .frame(width: 880, height: height, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Days with usage by hour, this week and last week")
-        .accessibilityValue(r.hourText(hour))
-        .accessibilityAdjustableAction { hovered = min(23, max(0, hour + ($0 == .increment ? 1 : -1))) }
+        .accessibilityLabel("Days with usage by hour, last 7 days")
+        .accessibilityValue(hours.filter { r.days[$0] > 0 }.map { "\($0): \(r.days[$0])" }.joined(separator: ", "))
+    }
+
+    @ViewBuilder private var facts: some View {
+        HStack(spacing: 28) {
+            if let longest = r.longest, let tip = r.longestTip {
+                fact("Longest stretch", longest, tip)
+                fact("Late at night", r.late, RhythmPageReport.lateTip)
+            }
+            if let limit = r.limitText { Text(limit).fontWeight(.semibold).foregroundStyle(Style.warning) }
+        }
+        .font(.system(size: 15))
+    }
+
+    private func fact(_ name: String, _ value: String, _ tip: Tip) -> some View {
+        HStack(spacing: 8) {
+            Text(name).foregroundStyle(Style.soft)
+            Text(value).bold()
+        }
+        .tip(tip)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func spoken(_ d: Int) -> String {
+        let used = hours.filter { r.map[d][$0] > 0 }
+        return used.isEmpty ? "no usage" : "used in hours " + used.map(String.init).joined(separator: ", ") + ", average \(r.average(d))"
     }
 }

@@ -23,8 +23,7 @@ import Testing
     /// Tek yoğun gün alışkanlık sayılmaz: token büyük olsa da gün sayısı 1.
     @Test func gunSayisi() {
         let r = report([at(5, 18, tokens: 9_000_000)] + (0..<5).map { at($0, 9) })
-        #expect(r.this.days[18] == 1 && r.this.days[9] == 5 && r.topHour == 9 && r.this.slots == 6)
-        #expect(r.hourText(18) == "18:00–19:00: 1 of 7 days, 9.0M tokens. None last week.")
+        #expect(r.this.days[18] == 1 && r.this.days[9] == 5 && r.this.slots == 6)
     }
 
     @Test func ceyrekler() {
@@ -63,7 +62,6 @@ import Testing
         #expect(report(last + days([14]), day: 2).headline == "Mostly 14–15")
         #expect(report([at(0, 9, week: -1)], day: 0).headline == "Last week: no set hours")
         #expect(report([at(0, 9)], day: 0).headline == "Too early to tell")
-        #expect(report([at(0, 9)], day: 0).hourText(9) == "09:00–10:00: 1 of 1 day so far, 1 token. None last week.")
     }
 
     @Test func pencereSatiri() {
@@ -81,6 +79,6 @@ import Testing
                     tokens: TokenCounts(input: 1))
         }
         let r = RhythmReport(sessions: SessionReport(messages: m, limits: [], now: now, calendar: c), messages: m, now: now, calendar: c)
-        #expect(r.last.tokens[2] == 2 && r.last.quarters[6][2] == 1 && r.this.quarters[0][0] == 1)
+        #expect(r.last.quarters[6][2] == 1 && r.this.quarters[0][0] == 1)
     }
 }

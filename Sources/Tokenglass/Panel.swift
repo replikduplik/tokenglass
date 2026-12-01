@@ -59,7 +59,9 @@ struct Panel: View {
             Divider()
             // Yalnızca büyük sayfası hazır olan sekmede.
             if let label = tab.openLabel, data != nil, data?.firstRun == nil {
-                wide(label) { openWindow(tab, month) }
+                let profile = tab == .rhythm ? data?.rhythmPage.profile : nil
+                wide(profile.map { "Your profile: \($0.rawValue)" } ?? label) { openWindow(tab, month) }
+                    .accessibilityLabel(profile.map { "Your profile: \($0.rawValue), \(label.lowercased())" } ?? label)
                 Divider()
             } else if data?.firstRun != nil {
                 wide("Choose Folder…", action: chooseFolder)

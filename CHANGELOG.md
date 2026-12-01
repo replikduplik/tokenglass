@@ -2,6 +2,12 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [0.7] — Unreleased
+
+- **Your profile**: the Rhythm window now gives your hours a name, like Double Shift or Night Owl. There are 24, and the ⓘ next to it tells you why you got yours. It takes 14 days of history
+- The Rhythm window shows the last 4 weeks, hour by hour, with your usual hours and the average for each day
+- Below it, the last 7 days against the 7 before, your longest stretch, and how much was late at night
+
 ## [0.6] — 2026-12-01
 
 - **Export and import your history**: back up your usage history to a file, or move it to a new Mac. Importing adds to the history already there, and nothing is counted twice. Both are in the gear menu

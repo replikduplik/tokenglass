@@ -77,13 +77,40 @@ extension RecapReport {
 
 extension RhythmReport {
     public static let boxTip = Tip("Reading the map", "Each hour has four quarters. The more quarters with usage, the brighter the box. How many tokens you used doesn't matter.")
-    public static let columnTip = Tip("Reading the columns", "Taller = you used Claude in that hour on more days. The line marks all of last week. How many tokens you used doesn't matter.")
 
     public func tip(day d: Int, hour h: Int) -> Tip {
         let q = this.quarters[d][h], now = d * 24 + h >= elapsedSlots
         return Tip(String(format: "%@ %02d:00–%02d:00", dayNames[d], h, (h + 1) % 24),
                    now ? "Not here yet." : q > 0 ? "Usage in \(q) of 4 quarter-hours." : "No usage.")
     }
+}
+
+extension RhythmPageReport {
+    public static let usualTip = Tip("Usual hours", "Hours you used Claude on at least 30% of the days you used it. Short gaps are bridged.")
+    public static let lateTip = Tip("Late at night", "Usage from 22:00 to 05:00 in the last 7 days.")
+
+    private static func span(_ h: Int) -> String { String(format: "%02d:00–%02d:00", h, (h + 1) % 24) }
+
+    public func tip(day d: Int, hour h: Int) -> Tip {
+        let n = map[d][h], of = occurrences[d], day = Self.fullNames[d]
+        let when = span == 28 ? "in the last 4 weeks" : "so far"
+        // Gece yarısından sonrası insana göre önceki günün gecesidir.
+        let night = h < 5 ? " (\(dayNames[(d + 6) % 7]) night)" : ""
+        let text = if of == 0 { "No \(day)s recorded yet." }
+            else if n == 0 { "Not once \(when)." }
+            else if n == of, of > 1 { "You were here every \(day) \(when)." }
+            else { "You were here on \(Format.count(n, day)) \(when)." }
+        return Tip("\(dayNames[d]) \(Self.span(h))\(night)", text)
+    }
+
+    public func tip(hour h: Int) -> Tip {
+        let n = days[h]
+        let now = n == 0 ? "Not once" : n == 7 ? "You were here every day" : "You were here on \(Format.count(n, "day"))"
+        let last = before.map { " The week before: \($0[h] == 0 ? "none" : Format.count($0[h], "day"))." } ?? ""
+        return Tip(Self.span(h), "\(now) this past week.\(last)")
+    }
+
+    static let fullNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 }
 
 extension WhyReport {
