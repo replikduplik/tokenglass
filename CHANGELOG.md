@@ -2,7 +2,7 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
-## [0.7] — Unreleased
+## [0.7] — 2026-12-02
 
 - **Your profile**: the Rhythm window now gives your hours a name, like Double Shift or Night Owl. There are 24, and the ⓘ next to it tells you why you got yours. It takes 14 days of history
 - The Rhythm window shows the last 4 weeks, hour by hour, with your usual hours and the average for each day
