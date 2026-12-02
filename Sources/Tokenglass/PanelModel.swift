@@ -17,6 +17,7 @@ struct PanelData: Sendable {
     var rhythm: RhythmReport
     var rhythmPage: RhythmPageReport
     var whyPage: WhyPageReport
+    var addons: AddonsReport
 }
 
 /// Taramayı arka planda yapar, son raporu ana iş parçacığında tutar.
@@ -164,6 +165,7 @@ actor Reader {
             let path = (root as NSString).abbreviatingWithTildeInPath
             firstRun = FileManager.default.fileExists(atPath: root) ? .noUsage(path) : .noFolder(path)
         }
+        let tools = try store.toolCalls(from: WeekReport.start(for: now), to: now)
         var data = PanelData(firstRun: firstRun,
                              today: TodayReport(messages: messages, first: first, now: now),
                              week: WeekReport(messages: messages, now: now),
@@ -178,9 +180,11 @@ actor Reader {
                              rhythmPage: RhythmPageReport(times: try store.usedQuarters(from: RhythmPageReport.from(now: now), to: now),
                                                           first: first,
                                                           limited: sessions.days.flatMap { $0.this + $0.last }.filter(\.confirmed).map(\.start), now: now),
-                             whyPage: WhyPageReport(messages: messages, titles: titles,
-                                                    tools: try store.toolCalls(from: WeekReport.start(for: now), to: now),
-                                                    mcpLoads: try store.mcpLoads(), now: now))
+                             whyPage: WhyPageReport(messages: messages, titles: titles, tools: tools,
+                                                    mcpLoads: try store.mcpLoads(), now: now),
+                             addons: AddonsReport(messages: messages, loads: try store.addonLoads(from: WeekReport.start(for: now)),
+                                                  uses: try store.addonUses(), tools: tools,
+                                                  config: .read(projects: Set(messages.compactMap(\.project))), now: now))
         let heats = SessionHeat.sessions(messages, now: now, titles: titles, excluding: SSHSessions.standard.superseded())
         data.today.heat = SessionHeat.byProject(heats, now: now)
         data.today.resume = ResumeReport(heats, now: now, newStart: data.why.openingLoad)

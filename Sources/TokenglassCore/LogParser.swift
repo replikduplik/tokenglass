@@ -40,6 +40,10 @@ public enum LogEvent: Equatable, Sendable {
     /// Yalnız boy: sonuç metni saklanmaz. Görseller karakterle ölçülmez, ayrı sayılır.
     case toolResult(id: String, chars: Int, images: Int, error: Bool)
     case mcpLoaded(server: String)
+    /// Her adımda giden sabit ek: `mcp:<sunucu>`, `plugin:<ad>` (önekli skill'ler), `skill:<ad>`.
+    /// `source` aynı eklentinin ayrı parçalarını ayırır (şema, adlar, talimat, skill listesi).
+    case addonLoaded(name: String, source: String, tokens: Int, items: Int)
+    case addonUsed(name: String)
     /// Sohbetin o ana kadarki toplamı, modele göre. Satırda zaman yok; tarayıcı önceki satırlardan verir.
     case costState(at: Date?, totals: [String: TokenCounts])
 }
@@ -56,11 +60,15 @@ public enum LogParser {
     private static let toolResult = Data("\"tool_result\"".utf8)
     private static let toolDelta = Data("\"deferred_tools_delta\"".utf8)
     private static let costState = Data("\"cost-state\"".utf8)
+    private static let snapshot = Data("\"prompt_snapshot\"".utf8)
+    private static let instructions = Data("\"mcp_instructions_delta\"".utf8)
+    private static let skills = Data("\"skill_listing\"".utf8)
     private static let cwd = Data("\"cwd\"".utf8)
 
     public static func parse(line: Data, needsCwd: Bool) -> [LogEvent] {
         func has(_ d: Data) -> Bool { line.range(of: d) != nil }
-        guard has(usage) || has(aiTitle) || has(customTitle) || has(quota) || has(toolResult) || has(toolDelta) || has(costState) || (needsCwd && has(cwd)),
+        guard has(usage) || has(aiTitle) || has(customTitle) || has(quota) || has(toolResult) || has(toolDelta) || has(costState)
+                || has(snapshot) || has(instructions) || has(skills) || (needsCwd && has(cwd)),
               let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any]
         else { return [] }
 
@@ -84,6 +92,9 @@ public enum LogParser {
             for b in blocks(o) where b["type"] as? String == "tool_use" {
                 if let id = b["id"] as? String, let name = b["name"] as? String {
                     events.append(.toolUse(id: id, time: time, name: name))
+                    if name == "Skill", let skill = (b["input"] as? [String: Any])?["skill"] as? String, !skill.isEmpty {
+                        events.append(.addonUsed(name: Addon.skillKey(skill)))
+                    }
                 }
             }
         case "user":
@@ -97,9 +108,8 @@ public enum LogParser {
                                           error: b["is_error"] as? Bool ?? false))
             }
         case "attachment":
-            guard let a = o["attachment"] as? [String: Any], a["type"] as? String == "deferred_tools_delta" else { break }
-            let servers = Set((a["addedNames"] as? [String] ?? []).compactMap(ToolName.server))
-            events += servers.sorted().map { .mcpLoaded(server: $0) }
+            guard let a = o["attachment"] as? [String: Any] else { break }
+            events += attachment(a)
         case "cost-state":
             var totals: [String: TokenCounts] = [:]
             for (model, v) in o["modelUsage"] as? [String: Any] ?? [:] {
@@ -115,6 +125,40 @@ public enum LogParser {
         default: break
         }
         return events
+    }
+
+    private static func attachment(_ a: [String: Any]) -> [LogEvent] {
+        func tokens(_ s: String) -> Int { s.unicodeScalars.count / 4 }
+        var events: [LogEvent] = []
+        var sizes: [String: (tokens: Int, items: Int)] = [:]
+        func add(_ key: String, _ t: Int) { sizes[key, default: (0, 0)].tokens += t; sizes[key, default: (0, 0)].items += 1 }
+        let source: String
+        switch a["type"] as? String {
+        case "deferred_tools_delta":
+            let names = a["addedNames"] as? [String] ?? []
+            events += Set(names.compactMap(ToolName.server)).sorted().map { .mcpLoaded(server: $0) }
+            source = "names"
+            for n in names { if let s = ToolName.server(n) { add("mcp:" + s, tokens(n) + 1) } }
+        case "mcp_instructions_delta":
+            source = "instructions"
+            for (n, block) in zip(a["addedNames"] as? [String] ?? [], a["addedBlocks"] as? [String] ?? []) { add("mcp:" + n, tokens(block)) }
+        case "prompt_snapshot":
+            // Baştan yüklü araç tanımları; Claude Code'un kendi araçları eklenti değil.
+            source = "schema"
+            for t in a["tools"] as? [[String: Any]] ?? [] {
+                guard let s = (t["name"] as? String).flatMap(ToolName.server),
+                      let d = try? JSONSerialization.data(withJSONObject: t) else { continue }
+                add("mcp:" + s, d.count / 4)
+            }
+        case "skill_listing":
+            source = "skills"
+            for line in (a["content"] as? String ?? "").split(separator: "\n") where line.hasPrefix("- ") {
+                guard let r = line.range(of: ": ") else { continue }
+                add(Addon.skillKey(String(line[line.index(line.startIndex, offsetBy: 2)..<r.lowerBound])), tokens(String(line)) + 1)
+            }
+        default: return events
+        }
+        return events + sizes.sorted { $0.key < $1.key }.map { .addonLoaded(name: $0.key, source: source, tokens: $0.value.tokens, items: $0.value.items) }
     }
 
     private static let stamp = Data("\"timestamp\":\"".utf8)

@@ -8,6 +8,7 @@ All releases: https://github.com/replikduplik/tokenglass/releases
 - Past 300k of context, a live session turns orange: every step rereads all of it, and /compact trims it
 - **Resume**: a line on Today opens a new view in the sessions window, with live, cold and earlier sessions side by side
 - The Why panel counts this week's cold restarts and what they cost
+- **Add-ons**: a third view in the sessions window lists the MCP servers, plugins and skills your sessions load, what carrying them cost this week, and which were never called. They're grouped by where they come from: the Claude app, every project, or a single project
 
 ## [0.7] — 2026-12-02
 

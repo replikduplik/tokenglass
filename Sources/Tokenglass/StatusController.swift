@@ -26,7 +26,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: .leftMouseDown)
         panel = MenuPanel(content: PanelRoot(model: model, surface: surface, openWindow: { [weak self] in self?.openWindow($0, month: $1) },
-                                               openResume: { [weak self] in self?.openWindow(.why, resume: true) },
+                                               openResume: { [weak self] in self?.openWindow(.why, sessions: .resume) },
                                                openSettings: { [weak self] in self?.showSettings() },
                                                chooseFolder: { [weak self] in self?.chooseFolder() },
                                                installUpdate: { [weak self] in self?.checkForUpdates() }) { [weak self] in
@@ -91,10 +91,10 @@ final class StatusController: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// `resume`: Sessions sayfası Resume görünümüyle açılır; sayfanın kendi düğmesi en pahalılarla.
-    func openWindow(_ page: PanelTab, month: Date? = nil, resume: Bool = false) {
+    /// `sessions`: Sessions sayfası bu görünümle açılır; sayfanın kendi düğmesi en pahalılarla.
+    func openWindow(_ page: PanelTab, month: Date? = nil, sessions: SessionsView = .expensive) {
         bigState.page = page
-        bigState.resume = resume
+        bigState.sessionsView = sessions
         bigState.wheel.reset()
         bigState.month.show(month)
         close()

@@ -3,7 +3,7 @@ import TokenglassCore
 
 @main
 enum Main {
-    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--ay kaç ay geri] [--gun ayın günü] [--guncelleme sürüm] [--yenilik sürüm] [--tema neonCoast] [--devam]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
+    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--ay kaç ay geri] [--gun ayın günü] [--guncelleme sürüm] [--yenilik sürüm] [--tema neonCoast] [--devam | --eklenti]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
     /// `main` senkron kalmalı: async olursa ana kuyruk NSApplication.run() boyunca kilitli kalır.
     @MainActor static func main() {
         let args = CommandLine.arguments
@@ -29,7 +29,7 @@ enum Main {
         let big = CommandLine.arguments.contains("--pencere")
         let state = BigWindowState()
         state.page = tab
-        state.resume = CommandLine.arguments.contains("--devam")
+        state.sessionsView = CommandLine.arguments.contains("--devam") ? .resume : CommandLine.arguments.contains("--eklenti") ? .addons : .expensive
         let args = CommandLine.arguments
         if let race = model.data?.race {
             state.wheel.sync(race.weeks.map(\.start))

@@ -114,6 +114,9 @@ struct ResumeView: View {
         }
     }
 
+    /// Pencere boyu dört kart taşır; fazlası kaydırılır, yarım görünen kart devamı belli eder. Kart 74 pt (ölçüldü).
+    static let columnHeight: CGFloat = 4 * 74 + 4 * 8 + 37
+
     static func subtitle(_ r: ResumeReport) -> String {
         r.cold.isEmpty ? "Which sessions are still warm, and what the others cost to resume."
             : "Resuming all \(r.cold.count) cold ones would rewrite about \(Format.dollars(r.coldCost)) of context."
@@ -147,7 +150,7 @@ struct ResumeView: View {
                 ScrollView {
                     VStack(spacing: 8) { ForEach(list) { card($0, line: line($0)) } }
                 }
-                .frame(maxHeight: 4 * 74 + 4 * 8 + 37) // kart 74 pt (ölçüldü)
+                .frame(maxHeight: Self.columnHeight)
             } else {
                 ForEach(list.prefix(4)) { card($0, line: line($0)) }
                 if list.count > 4 {

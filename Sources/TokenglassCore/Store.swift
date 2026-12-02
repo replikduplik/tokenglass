@@ -98,6 +98,16 @@ public final class Store: Sendable {
         m.registerMigration("chatMachine") { db in
             try db.execute(sql: "CREATE TABLE chatMachine (chat TEXT PRIMARY KEY, machine TEXT NOT NULL)")
         }
+        // Eklentilerin sabit eki ve skill çağrıları. Loglar baştan okunur; kayıtlar tekilleştiği için güvenli.
+        m.registerMigration("addons") { db in
+            try db.execute(sql: """
+                CREATE TABLE addonLoad (
+                    chat TEXT NOT NULL, name TEXT NOT NULL, source TEXT NOT NULL,
+                    tokens INTEGER NOT NULL, items INTEGER NOT NULL, PRIMARY KEY (chat, name, source));
+                CREATE TABLE addonUse (chat TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (chat, name));
+                UPDATE file SET offset = 0;
+                """)
+        }
         try m.migrate(db)
     }
 
@@ -163,6 +173,15 @@ public final class Store: Sendable {
                     if !file.isSubagent {
                         try db.execute(sql: "INSERT OR IGNORE INTO mcpLoaded VALUES (?,?)", arguments: [file.chatID, server])
                     }
+                case .addonLoaded(let name, let source, let tokens, let items):
+                    // Sıkıştırma ve yeniden başlatma eki tekrar yollar; en büyüğü kalır.
+                    guard !file.isSubagent else { break }
+                    try db.execute(sql: """
+                        INSERT INTO addonLoad VALUES (?,?,?,?,?)
+                        ON CONFLICT DO UPDATE SET tokens = max(tokens, excluded.tokens), items = max(items, excluded.items)
+                        """, arguments: [file.chatID, name, source, tokens, items])
+                case .addonUsed(let name):
+                    try db.execute(sql: "INSERT OR IGNORE INTO addonUse VALUES (?,?)", arguments: [file.chatID, name])
                 case .costState(let at, let totals):
                     guard let at, !file.isSubagent else { break }
                     for (model, t) in totals {
@@ -257,6 +276,27 @@ public final class Store: Sendable {
         try db.read { db in
             try Row.fetchAll(db, sql: "SELECT chat, server FROM mcpLoaded")
                 .reduce(into: [:]) { $0[$1["chat"] as String, default: []].insert($1["server"]) }
+        }
+    }
+
+    /// `from`dan beri ana adımı olan sohbetlerin eklentileri, parçaları toplanmış.
+    public func addonLoads(from: Date) throws -> [AddonLoad] {
+        try db.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT chat, name, sum(tokens) AS tokens, max(items) AS items FROM addonLoad
+                WHERE chat IN (SELECT chat FROM message WHERE time >= ? AND subagent = 0)
+                GROUP BY chat, name ORDER BY chat, name
+                """, arguments: [from.timeIntervalSince1970]).map {
+                AddonLoad(chat: $0["chat"], name: $0["name"], tokens: $0["tokens"], items: $0["items"])
+            }
+        }
+    }
+
+    /// Sohbet → çağrılan skill eklentileri (`plugin:`, `skill:`). MCP çağrıları araç tablosunda.
+    public func addonUses() throws -> [String: Set<String>] {
+        try db.read { db in
+            try Row.fetchAll(db, sql: "SELECT chat, name FROM addonUse")
+                .reduce(into: [:]) { $0[$1["chat"] as String, default: []].insert($1["name"]) }
         }
     }
 
