@@ -26,6 +26,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: .leftMouseDown)
         panel = MenuPanel(content: PanelRoot(model: model, surface: surface, openWindow: { [weak self] in self?.openWindow($0, month: $1) },
+                                               openResume: { [weak self] in self?.openWindow(.why, resume: true) },
                                                openSettings: { [weak self] in self?.showSettings() },
                                                chooseFolder: { [weak self] in self?.chooseFolder() },
                                                installUpdate: { [weak self] in self?.checkForUpdates() }) { [weak self] in
@@ -90,8 +91,10 @@ final class StatusController: NSObject, NSApplicationDelegate {
         }
     }
 
-    func openWindow(_ page: PanelTab, month: Date? = nil) {
+    /// `resume`: Sessions sayfası Resume görünümüyle açılır; sayfanın kendi düğmesi en pahalılarla.
+    func openWindow(_ page: PanelTab, month: Date? = nil, resume: Bool = false) {
         bigState.page = page
+        bigState.resume = resume
         bigState.wheel.reset()
         bigState.month.show(month)
         close()
@@ -144,6 +147,7 @@ private struct PanelRoot: View {
     let model: PanelModel
     let surface: Surface
     let openWindow: (PanelTab, Date?) -> Void
+    let openResume: () -> Void
     let openSettings: () -> Void
     let chooseFolder: () -> Void
     let installUpdate: () -> Void
@@ -153,7 +157,7 @@ private struct PanelRoot: View {
         let now = surface.current(model)
         // İçerik sığdığı sürece kaydırılmaz; kısa ekranda dişli ve Quit erişilebilir kalır.
         ScrollView {
-            Panel(data: now.data, error: now.error, update: model.update, news: model.news, openWindow: openWindow, openSettings: openSettings,
+            Panel(data: now.data, error: now.error, update: model.update, news: model.news, openWindow: openWindow, openResume: openResume, openSettings: openSettings,
                   chooseFolder: chooseFolder, installUpdate: installUpdate, closeNews: model.closeNews)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }

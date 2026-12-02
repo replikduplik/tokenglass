@@ -164,7 +164,7 @@ actor Reader {
             let path = (root as NSString).abbreviatingWithTildeInPath
             firstRun = FileManager.default.fileExists(atPath: root) ? .noUsage(path) : .noFolder(path)
         }
-        let data = PanelData(firstRun: firstRun,
+        var data = PanelData(firstRun: firstRun,
                              today: TodayReport(messages: messages, first: first, now: now),
                              week: WeekReport(messages: messages, now: now),
                              recap: RecapReport(messages: wide,
@@ -181,6 +181,9 @@ actor Reader {
                              whyPage: WhyPageReport(messages: messages, titles: titles,
                                                     tools: try store.toolCalls(from: WeekReport.start(for: now), to: now),
                                                     mcpLoads: try store.mcpLoads(), now: now))
+        let heats = SessionHeat.sessions(messages, now: now, titles: titles, excluding: SSHSessions.standard.superseded())
+        data.today.heat = SessionHeat.byProject(heats, now: now)
+        data.today.resume = ResumeReport(heats, now: now, newStart: data.why.openingLoad)
         return (data, failed)
     }
 

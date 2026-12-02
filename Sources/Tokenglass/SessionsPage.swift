@@ -3,7 +3,10 @@ import TokenglassCore
 
 struct SessionsPage: View {
     let r: WhyPageReport
+    var resume: ResumeReport?
     @Binding var selected: String?
+    @Binding var showResume: Bool
+    var interactive = true
 
     private var toolColors: [Color] { Style.tools }
     private var kinds: [(String, Color)] { Array(zip(["Cache read", "Input", "Output"], Style.kinds)) }
@@ -12,13 +15,15 @@ struct SessionsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader(title: r.headline, subtitle: current == nil ? "Sessions show up here with the first step that has a known price." : subtitle)
-            if let s = current {
+            header
+            if showResume, let resume {
+                ResumeView(r: resume, interactive: interactive).padding(.top, 16)
+            } else if let s = current {
                 HStack(alignment: .top, spacing: 28) {
                     VStack(spacing: 8) { ForEach(r.sessions) { row($0, on: $0.id == s.id) } }.frame(width: 290)
                     detail(s)
                 }
-                .padding(.top, 24)
+                .padding(.top, 16)
                 if !r.unusedMCPs.isEmpty {
                     Text("Loaded this week but never called: \(r.unusedMCPs.joined(separator: ", "))")
                         .font(.system(size: 13)).foregroundStyle(Style.soft).lineLimit(1).truncationMode(.tail)
@@ -27,6 +32,30 @@ struct SessionsPage: View {
                 }
             }
         }
+    }
+
+    /// Çipler alt satırda: manşet tam genişlikte kalsın, küçülmesin.
+    private var header: some View {
+        let resuming = showResume && resume != nil
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                PageTitle(text: resuming ? "Where you left off" : r.headline)
+                if resuming, let resume { InfoMark(tip: ResumeView.info(resume), size: 17, wide: true) }
+            }
+            HStack(spacing: 20) {
+                PageSubtitle(text: resuming ? resume.map(ResumeView.subtitle) ?? ""
+                             : current == nil ? "Sessions show up here with the first step that has a known price." : subtitle)
+                Spacer(minLength: 0)
+                if resume != nil {
+                    HStack(spacing: 8) {
+                        ChoiceChip(name: "Most expensive", color: Style.accent, on: !resuming) { showResume = false }
+                        ChoiceChip(name: "Resume", color: Style.accent, on: resuming) { showResume = true }
+                    }
+                    .fixedSize()
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var subtitle: String {

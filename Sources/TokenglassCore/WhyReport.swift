@@ -21,6 +21,9 @@ public struct WhyReport: Equatable, Sendable {
     public var chats: [Chat] = []
     /// Bu hafta başlayan sohbetlerin ilk adımındaki istemin ortancası.
     public var openingLoad: Int?
+    /// Bu hafta, cache süresi dolmuş oturuma dönüşler ve yeniden yazmanın ek bedeli.
+    public var coldRestarts = 0
+    public var coldRestartCost = 0.0
     public var unpricedMessages = 0
 
     /// `chatStarts`: sohbetin depodaki ilk ana mesajının anı. Eski sohbetin bu haftaki ilk adımı açılış sayılmaz.
@@ -54,6 +57,7 @@ public struct WhyReport: Equatable, Sendable {
         chats = byChat.values.sorted { ($1.cost, $0.id) < ($0.cost, $1.id) }
         let loads = openings.values.map(\.load).sorted()
         if !loads.isEmpty { openingLoad = (loads[(loads.count - 1) / 2] + loads[loads.count / 2]) / 2 }
+        (coldRestarts, coldRestartCost) = SessionHeat.coldRestarts(messages, from: start, to: now, prices: prices)
     }
 
     public var top3: [Chat] { Array(chats.prefix(3)) }

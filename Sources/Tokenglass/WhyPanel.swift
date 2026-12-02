@@ -24,7 +24,7 @@ struct WhyPanel: View {
                         "Claude rereads the conversation so far with every step. The longer the session, the bigger this share.")
                     row("Input", "Context not read from cache", "\(p[1])%", read, "New files, command output and instructions, plus older context written to the cache again after it expired, usually after a long break.")
                     row("Output", "What Claude wrote", "\(p[2])%", wrote, "Code, replies and thinking that Claude produced.")
-                    if r.longShare != nil || r.top3Share != nil || r.openingLoad != nil {
+                    if r.longShare != nil || r.coldRestarts > 0 || r.top3Share != nil || r.openingLoad != nil {
                         Text("Same spend, other angles").font(.system(size: 12)).foregroundStyle(Style.soft)
                             .accessibilityAddTraits(.isHeader)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -35,6 +35,10 @@ struct WhyPanel: View {
                     }
                     if let s = r.top3Share {
                         row(r.chats.count > 3 ? "Top 3 sessions" : "Sessions", nil, percent(s), .clear, nil)
+                    }
+                    if r.coldRestarts > 0 {
+                        row("Cold restarts", nil, "\(r.coldRestarts) · \(Format.dollars(r.coldRestartCost))", .clear,
+                            "Times you came back to a session after its cache expired, usually after an hour away. Claude wrote the whole context again. Stepping away? /compact first, or /clear if you're done.")
                     }
                     if let load = r.openingLoad {
                         row("Startup context", nil, "\(Format.tokens(load)) tokens", .clear,

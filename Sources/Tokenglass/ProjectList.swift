@@ -5,6 +5,9 @@ import TokenglassCore
 struct ProjectList: View {
     let projects: [TodayReport.Project]
     let tip: (TodayReport.Project) -> Tip
+    /// Yalnız Today verir; Month'ta boş.
+    var heat: [String: [SessionHeat]] = [:]
+    var now = Date()
 
     private let shown = 3
     @State private var expanded = false
@@ -23,6 +26,10 @@ struct ProjectList: View {
             Button { expanded.toggle() } label: {
                 HStack {
                     Text(expanded ? "Show fewer" : "+" + Format.count(list.count, "project"))
+                    // Gizli projede büyük ve sıcak oturum: uyarı listenin içinde kalmasın.
+                    if !expanded, list.contains(where: { heat[$0.name]?.first.map { $0.isWarm(at: now) && $0.isBig } ?? false }) {
+                        WarningMark()
+                    }
                     Spacer()
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium))
                 }
@@ -38,12 +45,13 @@ struct ProjectList: View {
                         ForEach(list) { p in
                             HStack {
                                 Text(p.name).lineLimit(1).truncationMode(.middle)
+                                if let h = heat[p.name]?.first { HeatLine.mark(h, now) }
                                 Spacer(minLength: 12)
                                 Text("\(Format.tokens(p.summary.tokens.total)) · \(Format.dollars(p.summary.cost))").fixedSize()
                             }
                             .frame(height: 28)
                             .accessibilityElement(children: .combine)
-                            .tip(tip(p))
+                            .tip(HeatLine.tip(tip(p), heat[p.name], now))
                         }
                     }
                 }
@@ -68,8 +76,9 @@ struct ProjectList: View {
             }
             .frame(height: 6)
             .accessibilityHidden(true)
+            if let h = heat[p.name] { HeatLine(heats: h, now: now) }
         }
         .accessibilityElement(children: .combine)
-        .tip(tip(p))
+        .tip(HeatLine.tip(tip(p), heat[p.name], now))
     }
 }

@@ -15,6 +15,7 @@ struct Panel: View {
     /// Month'ta seçili ay; geniş sayfa aynı ayla açılır.
     @State var month: Date?
     var openWindow: (PanelTab, Date?) -> Void = { _, _ in }
+    var openResume: () -> Void = {}
     var openSettings: () -> Void = {}
     var chooseFolder: () -> Void = {}
     var installUpdate: () -> Void = {}
@@ -39,7 +40,7 @@ struct Panel: View {
                 } else if let data {
                     Group {
                         switch tab {
-                        case .today: TodayPanel(r: data.today)
+                        case .today: TodayPanel(r: data.today, openResume: openResume)
                         case .week: WeekPanel(r: data.week, recap: data.recap, answer: data.race.weekAnswer)
                         case .month: MonthPanel(r: data.month, selected: $month)
                         case .rhythm: RhythmPanel(r: data.rhythm)

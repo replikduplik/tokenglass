@@ -24,6 +24,12 @@ import Testing
         try LogScanner(root: s.root, store: s.store, sessions: sessions).scan()
     }
 
+    /// Bir kayıtta eski olan, başka kayıtta güncelse geride kalmış sayılmaz.
+    @Test func gerideKalanOturumlar() throws {
+        try json("claude-code-sessions/acct/inst/local_e.json", #"{"cliSessionId":"c6","priorCliSessionIds":["c4","c5","c1"]}"#)
+        #expect(SSHSessions(dir: app).superseded() == ["c4", "c5"])
+    }
+
     @Test func oturumKayitlariMakineAdinaCevrilir() {
         #expect(SSHSessions(dir: app).read() == ["c1": "PC", "c2": "box.lan"])
         #expect(SSHSessions(dir: app.appending(path: "yok")).read().isEmpty)

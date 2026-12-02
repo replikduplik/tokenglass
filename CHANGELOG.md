@@ -2,6 +2,13 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## Unreleased
+
+- **Live and cold sessions**: each project on Today shows its session from the last 24 hours. Live ones show how long the cache stays warm; cold ones show what resuming would cost, since Claude writes the whole context again
+- Past 300k of context, a live session turns orange: every step rereads all of it, and /compact trims it
+- **Resume**: a line on Today opens a new view in the sessions window, with live, cold and earlier sessions side by side
+- The Why panel counts this week's cold restarts and what they cost
+
 ## [0.7] — 2026-12-02
 
 - **Your profile**: the Rhythm window now gives your hours a name, like Double Shift or Night Owl. There are 24, and the ⓘ next to it tells you why you got yours. It takes 14 days of history

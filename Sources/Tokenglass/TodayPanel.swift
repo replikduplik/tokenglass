@@ -3,6 +3,7 @@ import TokenglassCore
 
 struct TodayPanel: View {
     let r: TodayReport
+    var openResume: () -> Void = {}
 
     private var soft: Color { Style.soft }
 
@@ -24,7 +25,8 @@ struct TodayPanel: View {
                 kind("Cache read", r.today.tokens.remembered, r.costs.remembered, r.yesterday.tokens.remembered, r.cacheTip)
             }
             if !r.machines.isEmpty { MachineRows(parts: r.machines) }
-            if !r.projects.isEmpty { ProjectList(projects: r.projects, tip: r.tip(for:)) }
+            if let resume = r.resume, !resume.isEmpty { ResumeLine(r: resume, open: openResume) }
+            if !r.projects.isEmpty { ProjectList(projects: r.projects, tip: r.tip(for:), heat: r.heat, now: r.now) }
             Text(footer(r)).font(.system(size: 13)).foregroundStyle(soft).fixedSize(horizontal: false, vertical: true)
         }
         .animation(.smooth, value: r)

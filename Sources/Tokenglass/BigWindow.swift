@@ -12,6 +12,8 @@ final class BigWindowState {
     var project: String?
     var day: (week: Date, day: Int)?
     var session: String?
+    /// Sessions sayfasında Resume görünümü.
+    var resume = false
 }
 
 extension PanelTab {
@@ -43,7 +45,7 @@ struct BigWindowView: View {
                     case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated, selected: $state.day)
                     case .month: MonthPage(r: data.month, state: state.month, interactive: animated)
                     case .rhythm: RhythmPage(r: data.rhythmPage)
-                    case .why: SessionsPage(r: data.whyPage, selected: $state.session)
+                    case .why: SessionsPage(r: data.whyPage, resume: data.today.resume, selected: $state.session, showResume: $state.resume, interactive: animated)
                     case .today: GlassPage(r: data.glass, selected: $state.project, animated: animated)
                     }
                 } else {

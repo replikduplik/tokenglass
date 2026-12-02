@@ -16,6 +16,9 @@ public struct TodayReport: Equatable, Sendable {
     public var costs = CostParts()
     /// Token'a göre büyükten küçüğe, hepsi.
     public var projects: [Project] = []
+    /// Son 24 saatin oturumları, proje adına göre; `PanelModel` doldurur (başlıklar orada).
+    public var heat: [String: [SessionHeat]] = [:]
+    public var resume: ResumeReport?
     public var chatCount = 0
     /// Bugünün makine payları; tek makineyse boş.
     public var machines: [MachinePart] = []
@@ -115,14 +118,16 @@ public enum ProjectName {
         "repos", "repositories", "git", "github", "gitlab", "work", "workspace", "workspaces", "sites",
     ]
 
+    public static let temp = "Temp sessions"
+
     /// Çalışma klasöründen görünen ad.
     public static func display(_ path: String?) -> String {
         guard let path, !path.isEmpty else { return "Unknown folder" }
         if path.hasPrefix("/private/tmp") || path.hasPrefix("/tmp") || path.hasPrefix("/private/var/folders") {
-            return "Temp sessions"
+            return temp
         }
         var parts = path.split(separator: "/").map(String.init)
-        if parts.contains(where: { $0.hasPrefix("scratch-") }) { return "Temp sessions" }
+        if parts.contains(where: { $0.hasPrefix("scratch-") }) { return temp }
         // Worktree'ler ana projeye sayılır.
         if let i = parts.firstIndex(of: ".claude"), i > 0 { parts = Array(parts[..<i]) }
         // Harici diskte diskin adı, kullanıcı adının yerindedir.
