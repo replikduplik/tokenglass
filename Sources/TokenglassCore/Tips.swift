@@ -44,16 +44,6 @@ extension TodayReport {
         return p < 0.5 ? "<1%" : part < whole && p >= 99.5 ? ">99%" : "\(Int(p.rounded()))%"
     }
 
-    /// Menü çubuğunda hangi sayı seçili olursa olsun ikisi birden; ok varsa anlamı. Ok token'a göredir.
-    public var menuTip: String {
-        var s = "\(Format.tokens(today.tokens.total)) tokens ≈ \(Format.dollars(today.cost)) today"
-        if today.unpricedMessages > 0 { s += "\n" + Format.unpriced(today.unpricedMessages) }
-        return switch pace {
-        case .busy: "\(s)\n↑ \(answer) (tokens)"
-        case .calm: "\(s)\n↓ \(answer) (tokens)"
-        case .usual, nil: s
-        }
-    }
 }
 
 /// Gün adları, pazartesiden.

@@ -2,6 +2,10 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## Unreleased
+
+- The menu bar number no longer has a hover tip: on some Macs it popped up in the middle of the screen. The panel shows the same numbers
+
 ## [0.8] — 2026-12-03
 
 - **Live and cold sessions**: each project on Today shows its session from the last 24 hours. Live ones show how long the cache stays warm; cold ones show what resuming would cost, since Claude writes the whole context again

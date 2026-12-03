@@ -59,7 +59,6 @@ final class StatusController: NSObject, NSApplicationDelegate {
                 item.button?.image = NeonLabel.image(title, update: model.update != nil)
                 item.button?.imagePosition = .imageOnly
             }
-            item.button?.toolTip = model.menuTip
             item.button?.setAccessibilityLabel(model.update == nil ? title : "\(title), update available")
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackTitle() }

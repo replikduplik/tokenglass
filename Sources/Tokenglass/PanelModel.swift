@@ -110,11 +110,6 @@ final class PanelModel {
         return menuDisplay.text(tokens: r.today.tokens.total, cost: r.today.cost, partial: r.today.unpricedMessages > 0) + arrow
     }
 
-    /// Menü çubuğu yazısının ipucu.
-    var menuTip: String? {
-        data.flatMap { $0.firstRun == nil ? $0.today.menuTip : nil }
-    }
-
     /// Menü çubuğunda ne gösterileceği; değişince başlık hemen yenilenir.
     var menuDisplay = MenuDisplay.load(from: .standard) {
         didSet { menuDisplay.save(to: .standard) }
