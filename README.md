@@ -29,11 +29,12 @@ Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automati
 
 ## What it shows
 
-- **Today**: tokens and estimated cost so far, compared with your usual day, by project.
+- **Today**: tokens and estimated cost so far, compared with your usual day, by project. Live sessions show how long their cache stays warm, cold ones what resuming would cost.
 - **Week**: this week against last week, day by day.
 - **Month**: a calendar of the month, your projects and which models the cost went to.
 - **Rhythm**: the hours you use Claude Code, whether you hit a rate limit, and a profile for your habits, like Double Shift or Night Owl.
-- **Why**: what the cost went to: cache reads, new context or Claude's output.
+- **Why**: what the cost went to: cache reads, new context or Claude's output, and what the MCP servers, plugins and skills your sessions load cost just by being there.
+- **Limit warnings**: enter your five-hour % from Claude's Settings once. When your pace would fill the limit before it resets, the panel tells you when, and a notification tells you once per window.
 - **Your history stays**: Claude Code deletes old logs, by default after 30 days. Tokenglass keeps its own record on your Mac, so you can look back at months whose logs are gone.
 
 Each tab opens a larger page with the details. Hover a number to learn more about it. To choose what the menu bar shows, click the gear and choose **Menu Bar**.
@@ -84,7 +85,10 @@ No. Only Claude Code logs on this Mac are counted, not conversations on claude.a
 Only sessions you run over SSH from the Claude desktop app. The app keeps a copy of their logs on this Mac, so Today and Week show how much ran on each computer, named like the SSH connection in the app. Sessions started on the other computer itself are not counted.
 
 **How accurate are the five-hour windows?**
-They are estimates based on your activity.
+They start at your first message, rounded down to ten minutes, which matched Claude's own reset times so far. Use on claude.ai is not seen, so a window it started is missed.
+
+**How do limit warnings work?**
+Claude Code's logs don't include your limit %. You enter it once, and Tokenglass pairs it with what the current window has cost to learn what 1% means for you. If your plan changes, choose **Enter Limit % Again** from the gear. To turn warnings off, choose **Limit Warnings**.
 
 **Where is my usage?**
 If none is found in `~/.claude/projects`, for example because you set `CLAUDE_CONFIG_DIR`, Tokenglass lets you choose another folder.
@@ -93,7 +97,7 @@ Found a problem? [Open an issue](https://github.com/replikduplik/tokenglass/issu
 
 ## Privacy
 
-Tokenglass reads the logs Claude Code writes to `~/.claude/projects` and never changes them. To name the computer an SSH session ran on, it also reads the Claude desktop app's session records and SSH connections in `~/Library/Application Support/Claude`, and uses only the session ID and the connection's name and address. If no usage is found there, you can choose another folder.
+Tokenglass reads the logs Claude Code writes to `~/.claude/projects` and never changes them. To name the computer an SSH session ran on, it also reads the Claude desktop app's session records and SSH connections in `~/Library/Application Support/Claude`, and uses only the session ID and the connection's name and address. To list the add-ons your sessions load, it reads `~/.claude.json` and the plugin and skill folders in `~/.claude`, never your project folders. If no usage is found there, you can choose another folder.
 
 It stores, only on your Mac, in `~/Library/Application Support/Tokenglass`:
 
@@ -101,8 +105,10 @@ It stores, only on your Mac, in `~/Library/Application Support/Tokenglass`:
 - project and log file paths
 - session titles
 - for sessions the Claude desktop app runs over SSH, the name of that connection, or its address if the connection was deleted
-- tool and MCP server names, the size of tool results and whether they failed
+- tool, MCP server, plugin and skill names, the size of tool results and whether they failed
 - rate limit times
+
+The limit % you enter, and what 1% cost, stay in Tokenglass's settings.
 
 It does not store your conversations. An exported history file has the same data, without the log file paths. It goes only where you save it.
 

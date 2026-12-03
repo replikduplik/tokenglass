@@ -2,7 +2,7 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
-## Unreleased
+## [0.8] — 2026-12-03
 
 - **Live and cold sessions**: each project on Today shows its session from the last 24 hours. Live ones show how long the cache stays warm; cold ones show what resuming would cost, since Claude writes the whole context again
 - Past 300k of context, a live session turns orange: every step rereads all of it, and /compact trims it
