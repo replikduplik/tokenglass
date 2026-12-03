@@ -3,7 +3,7 @@ import TokenglassCore
 
 @main
 enum Main {
-    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--ay kaç ay geri] [--gun ayın günü] [--guncelleme sürüm] [--yenilik sürüm] [--tema neonCoast] [--devam | --eklenti]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
+    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--ay kaç ay geri] [--gun ayın günü] [--guncelleme sürüm] [--yenilik sürüm] [--tema neonCoast] [--devam | --eklenti] [--limit invite | low:3 | %1 doları]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
     /// `main` senkron kalmalı: async olursa ana kuyruk NSApplication.run() boyunca kilitli kalır.
     @MainActor static func main() {
         let args = CommandLine.arguments
@@ -45,7 +45,14 @@ enum Main {
         let news = args.firstIndex(of: "--yenilik").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }.flatMap {
             WhatsNew(version: $0, seen: nil, hadStore: true)
         }
-        let renderer = ImageRenderer(content: big ? AnyView(BigWindowView(data: model.data, error: model.error, animated: false, state: state)) : AnyView(Panel(data: model.data, error: model.error, update: update, news: news, tab: tab, month: month)
+        // --limit invite | low:3 | 0.375 (%1'in doları; uyarı gerçek veriden)
+        let limit: LimitCard? = args.firstIndex(of: "--limit").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }.flatMap { v in
+            if v == "invite" { return .invite }
+            if v.hasPrefix("low:") { return Int(v.dropFirst(4)).map(LimitCard.low) }
+            guard let f = model.data?.limit, let per = Double(v), let c = LimitCalibration(percent: 50, windowCost: per * 50, at: f.now) else { return nil }
+            return f.warning(c).map(LimitCard.warning)
+        }
+        let renderer = ImageRenderer(content: big ? AnyView(BigWindowView(data: model.data, error: model.error, animated: false, state: state)) : AnyView(Panel(data: model.data, error: model.error, update: update, news: news, limit: limit, tab: tab, month: month)
             .background(Color(red: 0.114, green: 0.2, blue: 0.278))))
         renderer.scale = 2
         guard let image = renderer.cgImage,

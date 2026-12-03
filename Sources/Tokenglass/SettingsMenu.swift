@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Panelin altındaki dişlinin menüsü ve klasör seçimi.
 @MainActor
 enum SettingsMenu {
-    static func make(updater: Updater?, display: MenuDisplay, hasHistory: Bool) -> NSMenu {
+    static func make(updater: Updater?, display: MenuDisplay, hasHistory: Bool, limits: LimitWarnings) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let login = NSMenuItem(title: "Open at Login", action: #selector(StatusController.toggleLogin), keyEquivalent: "")
@@ -34,6 +34,12 @@ enum SettingsMenu {
             bar.submenu?.addItem(choice)
         }
         menu.addItem(bar)
+        let warnings = NSMenuItem(title: "Limit Warnings", action: #selector(StatusController.toggleLimitWarnings), keyEquivalent: "")
+        warnings.state = limits.on ? .on : .off
+        menu.addItem(warnings)
+        if limits.on, limits.calibration != nil {
+            menu.addItem(NSMenuItem(title: "Enter Limit % Again", action: #selector(StatusController.forgetLimit), keyEquivalent: ""))
+        }
         menu.addItem(.separator())
         let export = NSMenuItem(title: "Export History…", action: #selector(StatusController.exportHistory), keyEquivalent: "")
         export.isEnabled = hasHistory
@@ -116,7 +122,7 @@ enum SettingsMenu {
 
 extension StatusController {
     func showSettings() {
-        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, hasHistory: model.hasHistory)
+        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, hasHistory: model.hasHistory, limits: model.limits)
         for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.action != nil { item.target = self }
         guard let view = panel.contentView else { return }
         menu.popUp(positioning: nil, at: NSPoint(x: 13, y: 8), in: view)
@@ -132,6 +138,11 @@ extension StatusController {
         guard let raw = item.representedObject as? String, let theme = AppTheme(rawValue: raw) else { return }
         ThemeState.shared.select(theme)
     }
+
+    @objc func toggleLimitWarnings() { model.limits.on.toggle() }
+
+    /// Kart yeniden çıkar; panel açık kalır ki yazılabilsin.
+    @objc func forgetLimit() { model.limits.forget() }
 
     @objc func selectMenuDisplay(_ item: NSMenuItem) {
         guard let raw = item.representedObject as? String, let display = MenuDisplay(rawValue: raw) else { return }

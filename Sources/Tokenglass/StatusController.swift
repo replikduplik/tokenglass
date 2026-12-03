@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SwiftUI
+import UserNotifications
 
 /// Menü çubuğu düğmesi ve paneli. MenuBarExtra yerine elle: onun penceresi içerik
 /// boyu değişince menü çubuğundan kopuyor ve konumuna karışılamıyor.
@@ -37,6 +38,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         model.loadNews()
         model.start()
         updater = Updater { [weak self] in self?.model.update = $0 }
+        if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
 
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
@@ -142,6 +144,17 @@ final class StatusController: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Limit bildirimine tıklanınca panel açılır.
+extension StatusController: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await MainActor.run { if !panel.isVisible { open() } }
+    }
+
+    /// Büyük pencere öndeyken de görünsün.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions { [.banner, .sound] }
+}
+
 /// Panel içeriği. Doğal boyunu bildirir; pencere o boya getirilene kadar üste yaslı kalır.
 private struct PanelRoot: View {
     let model: PanelModel
@@ -153,12 +166,22 @@ private struct PanelRoot: View {
     let installUpdate: () -> Void
     let resize: (CGFloat) -> Void
 
+    /// Görünen veri birkaç saniye eski olabilir: oran taze tutarla kurulur.
+    private func calibrate(_ percent: Int) {
+        Task {
+            await model.refresh()
+            model.limits.calibrate(percent, with: model.data?.limit)
+        }
+    }
+
     var body: some View {
         let now = surface.current(model)
         // İçerik sığdığı sürece kaydırılmaz; kısa ekranda dişli ve Quit erişilebilir kalır.
         ScrollView {
-            Panel(data: now.data, error: now.error, update: model.update, news: model.news, openWindow: openWindow, openResume: openResume, openSettings: openSettings,
-                  chooseFolder: chooseFolder, installUpdate: installUpdate, closeNews: model.closeNews)
+            Panel(data: now.data, error: now.error, update: model.update, news: model.news, limit: model.limits.card(for: now.data),
+                  openWindow: openWindow, openResume: openResume, openSettings: openSettings,
+                  chooseFolder: chooseFolder, installUpdate: installUpdate, closeNews: model.closeNews,
+                  calibrate: calibrate, dismissLimit: { model.limits.dismiss(model.data?.limit) })
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
         }

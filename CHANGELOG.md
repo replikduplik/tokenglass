@@ -9,6 +9,7 @@ All releases: https://github.com/replikduplik/tokenglass/releases
 - **Resume**: a line on Today opens a new view in the sessions window, with live, cold and earlier sessions side by side
 - The Why panel counts this week's cold restarts and what they cost
 - **Add-ons**: a third view in the sessions window lists the MCP servers, plugins and skills your sessions load, what carrying them cost this week, and which were never called. They're grouped by where they come from: the Claude app, every project, or a single project
+- **Limit warnings**: enter your 5-hour % from Claude's Settings once, and Tokenglass learns what 1% costs you. When your pace would fill the limit before it resets, the panel says when, and a notification tells you once per window. Turn it off from the gear menu
 
 ## [0.7] — 2026-12-02
 

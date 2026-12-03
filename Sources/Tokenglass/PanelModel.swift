@@ -18,6 +18,8 @@ struct PanelData: Sendable {
     var rhythmPage: RhythmPageReport
     var whyPage: WhyPageReport
     var addons: AddonsReport
+    /// Açık 5 saatlik pencere; yoksa nil.
+    var limit: LimitForecast?
 }
 
 /// Taramayı arka planda yapar, son raporu ana iş parçacığında tutar.
@@ -29,6 +31,7 @@ final class PanelModel {
     var update: String?
     /// Güncellemeden sonraki satır; kapatılınca nil.
     var news: WhatsNew?
+    let limits = LimitWarnings()
     private let reader = Reader()
     private var loop: Task<Void, Never>?
     private var refreshing = false
@@ -64,6 +67,7 @@ final class PanelModel {
         do {
             let (d, failed) = try await reader.read(at: now)
             data = d
+            limits.notify(d.limit)
             error = failed == 0 ? nil : "Couldn't read \(Format.count(failed, "log file")). Numbers may be incomplete."
         } catch {
             self.error = "Couldn't read data: \(error.localizedDescription)"
@@ -158,7 +162,8 @@ actor Reader {
         let wide = try store.messages(from: min(anchor, RecapReport.from(now: now)))
         let messages = Array(wide.drop { $0.time < anchor })
         let titles = try store.titles(), first = try store.firstMessage()
-        let sessions = SessionReport(messages: messages, limits: try store.limitEvents(), now: now)
+        let limits = try store.limitEvents()
+        let sessions = SessionReport(messages: messages, limits: limits, now: now)
         var firstRun: FirstRun?
         if try store.isEmpty() {
             let root = (extra ?? logs.root).path(percentEncoded: false)
@@ -188,6 +193,7 @@ actor Reader {
         let heats = SessionHeat.sessions(messages, now: now, titles: titles, excluding: SSHSessions.standard.superseded())
         data.today.heat = SessionHeat.byProject(heats, now: now)
         data.today.resume = ResumeReport(heats, now: now, newStart: data.why.openingLoad)
+        data.limit = LimitForecast(messages: messages, limits: limits, now: now)
         return (data, failed)
     }
 

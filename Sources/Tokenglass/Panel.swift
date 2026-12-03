@@ -11,6 +11,7 @@ struct Panel: View {
     var error: String?
     var update: String?
     var news: WhatsNew?
+    var limit: LimitCard?
     @State var tab: PanelTab = .today
     /// Month'ta seçili ay; geniş sayfa aynı ayla açılır.
     @State var month: Date?
@@ -20,6 +21,8 @@ struct Panel: View {
     var chooseFolder: () -> Void = {}
     var installUpdate: () -> Void = {}
     var closeNews: () -> Void = {}
+    var calibrate: (Int) -> Void = { _ in }
+    var dismissLimit: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var direction: CGFloat = 0
@@ -28,6 +31,7 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if data?.firstRun == nil { tabs }
+            if let limit { LimitCardView(card: limit, calibrate: calibrate, dismiss: dismissLimit).padding(.top, 12) }
             // İkisi birden çıkmaz: yeni sürüm varken eskisinin haberi bekler.
             if let update {
                 UpdateStrip(version: update, install: installUpdate).padding(.top, data?.firstRun == nil ? 12 : 0)
