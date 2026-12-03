@@ -2,7 +2,7 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
-## Unreleased
+## [0.8.1] — 2026-12-04
 
 - The menu bar number no longer has a hover tip: on some Macs it popped up in the middle of the screen. The panel shows the same numbers
 
