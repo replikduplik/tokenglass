@@ -5,28 +5,6 @@ import Testing
 @Suite struct TipTests {
     private let today = TodayTests()
 
-    @Test func menuIkiSayiyiDaGosterir() {
-        let busy = today.report(138, [100, 100, 100, 100, 100, 100, 100])
-        #expect(busy.menuTip == "138 tokens ≈ $0.00 today\n↑ Busy day: 38% above your usual by now (tokens)")
-        let calm = today.report(50, [100, 100, 100, 100, 100, 100, 100])
-        #expect(calm.menuTip == "50 tokens ≈ $0.00 today\n↓ Quiet day: 50% below your usual by now (tokens)")
-    }
-
-    @Test func menuFiyatsiziSoyler() {
-        var r = today.report(100, [100, 100, 100, 100, 100, 100, 100])
-        r.today.unpricedMessages = 2
-        #expect(r.menuTip == "100 tokens ≈ $0.00 today\n2 steps with unknown price, not included in $")
-    }
-
-    @Test func okYoksaYalnizSayilar() {
-        for r in [today.report(100, [100, 100, 100, 100, 100, 100, 100]),
-                  today.report(300, [100, 100, 100, 100, 100, 100, 100], hour: 14),
-                  today.report(300, [100], history: 1)] {
-            #expect(r.pace == nil || r.pace == .usual)
-            #expect(!r.menuTip.contains("\n"))
-        }
-    }
-
     @Test func olaganYoksaAciklamaYok() {
         #expect(today.report(300, [100], history: 1).usualTip == nil)
         #expect(today.report(300, [100, 100, 100, 100, 100, 100, 100]).usualTip?.text

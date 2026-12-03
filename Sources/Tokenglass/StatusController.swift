@@ -26,10 +26,6 @@ final class StatusController: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: .leftMouseDown)
-        // toolTip'i her veri yenilemesinde yeniden atamak, ipucunu imlecin o anki yerinde
-        // (ekranın ortasında) açtırıyordu. Bir kez kaydedilir, metin gösterilirken istenir.
-        // shortcut: dikdörtgen genişliği sabit; düğme 10000 pt'yi aşarsa (aşmaz) büyüt.
-        item.button?.addToolTip(NSRect(x: 0, y: 0, width: 10_000, height: 100), owner: self, userData: nil)
         panel = MenuPanel(content: PanelRoot(model: model, surface: surface, openWindow: { [weak self] in self?.openWindow($0, month: $1) },
                                                openResume: { [weak self] in self?.openWindow(.why, sessions: .resume) },
                                                openSettings: { [weak self] in self?.showSettings() },
@@ -228,14 +224,4 @@ final class MenuPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { onCancel() }
-}
-
-extension StatusController: NSViewToolTipOwner {
-    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
-        // Menü çubuğu kendini gizleyince (otomatik gizleme, tam ekran) düğme çıkış olayı
-        // almıyor; macOS imleci hâlâ üstünde sanıp ipucunu ekranın ortasında açıyor.
-        // Boş metin ipucunu göstermez.
-        guard view.window?.frame.contains(NSEvent.mouseLocation) == true else { return "" }
-        return model.menuTip ?? ""
-    }
 }
