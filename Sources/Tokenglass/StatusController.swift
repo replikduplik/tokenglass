@@ -232,6 +232,10 @@ final class MenuPanel: NSPanel {
 
 extension StatusController: NSViewToolTipOwner {
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
-        model.menuTip ?? ""
+        // Menü çubuğu kendini gizleyince (otomatik gizleme, tam ekran) düğme çıkış olayı
+        // almıyor; macOS imleci hâlâ üstünde sanıp ipucunu ekranın ortasında açıyor.
+        // Boş metin ipucunu göstermez.
+        guard view.window?.frame.contains(NSEvent.mouseLocation) == true else { return "" }
+        return model.menuTip ?? ""
     }
 }
