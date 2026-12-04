@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Panelin altındaki dişlinin menüsü ve klasör seçimi.
 @MainActor
 enum SettingsMenu {
-    static func make(updater: Updater?, display: MenuDisplay, notch: Bool, items: [NotchItem], hasHistory: Bool, limits: LimitWarnings) -> NSMenu {
+    static func make(updater: Updater?, display: MenuDisplay, notch: Bool, items: [NotchItem], alerts: Bool, hasHistory: Bool, limits: LimitWarnings) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let login = NSMenuItem(title: "Open at Login", action: #selector(StatusController.toggleLogin), keyEquivalent: "")
@@ -47,6 +47,10 @@ enum SettingsMenu {
             }
             bar.submenu?.addItem(pick)
         }
+        let alert = NSMenuItem(title: "Alerts Below the Notch", action: #selector(StatusController.toggleNotchAlerts), keyEquivalent: "")
+        alert.state = alerts ? .on : .off
+        alert.isEnabled = notch
+        bar.submenu?.addItem(alert)
         bar.submenu?.addItem(.separator())
         // Yalnız menü çubuğundaki yazı için; şerit kendi sayılarını gösterir.
         for option in MenuDisplay.allCases {
@@ -145,7 +149,7 @@ enum SettingsMenu {
 
 extension StatusController {
     func showSettings() {
-        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, notch: model.notch, items: model.notchItems, hasHistory: model.hasHistory, limits: model.limits)
+        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, notch: model.notch, items: model.notchItems, alerts: model.notchAlerts, hasHistory: model.hasHistory, limits: model.limits)
         func aim(_ menu: NSMenu) {
             for item in menu.items {
                 if item.action != nil { item.target = self }
@@ -182,6 +186,8 @@ extension StatusController {
         guard let below = item.representedObject as? Bool else { return }
         model.notch = below
     }
+
+    @objc func toggleNotchAlerts() { model.notchAlerts.toggle() }
 
     @objc func selectNotchItem(_ item: NSMenuItem) {
         guard let pair = item.representedObject as? [Any], let i = pair.first as? Int,

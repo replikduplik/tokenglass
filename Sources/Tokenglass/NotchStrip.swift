@@ -11,14 +11,16 @@ final class NotchStrip {
     enum Mode { case rest, open }
 
     private let state = StripState()
+    private let model: PanelModel
     private let panel: NSPanel
     private let click: () -> Void
     private var monitors: [Any] = []
     private var poll: Timer?
     private var hoverSince: Date?
-    /// İlk kullanımlarda şerit kendiliğinden açılıp nasıl açıldığını gösterir; bu ana kadar açık kalır.
-    private var introUntil = Date.distantPast
     private var introduced = false
+    /// Gösterilen uyarılar. shortcut: yalnız bellekte; yeniden açılışta süren bir durum bir kez daha söylenir, sorun olursa ayarlara yaz.
+    private var seen: Set<String> = []
+    private var watching = false
     private static let introKey = "notchIntro", introTimes = 3
     private var top: CGFloat = 0, target = NSRect.zero, strip = NSRect.zero, whole = NSRect.zero
 
@@ -32,6 +34,7 @@ final class NotchStrip {
 
     init(model: PanelModel, click: @escaping () -> Void) {
         self.click = click
+        self.model = model
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         panel.isOpaque = false
@@ -66,7 +69,40 @@ final class NotchStrip {
         panel.setFrame(whole, display: true)
         panel.orderFrontRegardless()
         if monitors.isEmpty { watch() }
+        if !watching { watchData() }
         introduce()
+    }
+
+    /// Her yenilemede (30 sn) uyarılara bakılır.
+    private func watchData() {
+        watching = true
+        withObservationTracking { _ = model.data } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.alert()
+                self?.watchData()
+            }
+        }
+    }
+
+    /// Yeni bir uyarı varsa alt satır fare gelmeden açılır; aynı anda tek uyarı, her biri bir kez.
+    private func alert() {
+        guard isVisible, model.notchAlerts, !state.hint, state.alert == nil, let d = model.data else { return }
+        let limits = model.limits
+        var all = NotchAlert.current(live: d.today.resume?.live ?? [], forecast: d.limit,
+                                     calibration: limits.on ? limits.calibration : nil, lastLimit: d.lastLimit, now: .now)
+        // Geliştirme: `--uyari-dene` dört örneği sırayla gösterir (gerçek durum beklemeden görünüşe bakmak için).
+        if CommandLine.arguments.contains("--uyari-dene") {
+            all = ["Limit full at 00:58", "150k cools in 2 min", "Limit reset", "Context 320k · /compact"].enumerated()
+                .map { NotchAlert(key: "dene:\($0.offset)", text: $0.element) } + all
+        }
+        guard let next = all.first(where: { !seen.contains($0.key) }) else { return }
+        seen.insert(next.key)
+        withAnimation(.easeOut(duration: 0.18)) { state.alert = next.text }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            withAnimation(.easeOut(duration: 0.18)) { self?.state.alert = nil }
+            self?.alert()
+        }
     }
 
     private func introduce() {
@@ -74,15 +110,14 @@ final class NotchStrip {
         guard !introduced, seen < Self.introTimes else { return }
         introduced = true
         UserDefaults.standard.set(seen + 1, forKey: Self.introKey)
+        // Alt satır fare gelmeden açılır; tıklama yine alttaki uygulamaya geçer, fare yaklaşınca solar.
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(0.8))
             guard let self, self.isVisible else { return }
-            self.introUntil = .now + 3.5
-            self.state.hint = true
-            self.set(.open)
+            withAnimation(.easeOut(duration: 0.18)) { self.state.hint = true }
             try? await Task.sleep(for: .seconds(3.5))
             withAnimation(.easeOut(duration: 0.18)) { self.state.hint = false }
-            self.track()
+            self.alert()
         }
     }
 
@@ -122,8 +157,7 @@ final class NotchStrip {
         let p = NSEvent.mouseLocation
         let next: Mode
         if state.mode == .open {
-            let over = inside(target, p) || inside(whole.insetBy(dx: -4, dy: -4), p)
-            next = over || Date.now < introUntil ? .open : .rest
+            next = inside(target, p) || inside(whole.insetBy(dx: -4, dy: -4), p) ? .open : .rest
         } else if inside(target, p) {
             // Üst kenara itmek bilinçli: hemen aç. Çentikte durmak: kısa bekleme, geçerken açılmasın.
             let since = hoverSince ?? .now
@@ -166,6 +200,7 @@ private final class StripState {
     var mode = NotchStrip.Mode.rest
     var fade = 1.0
     var hint = false
+    var alert: String?
 }
 
 private struct StripView: View {
@@ -177,15 +212,22 @@ private struct StripView: View {
         let top = texts.prefix(2).compactMap(\.self)
         let below = texts.count > 2 ? texts[2] : nil
         let open = state.mode == .open
+        let shown = open || state.hint || state.alert != nil
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
         // Gövde iki temada da siyah: çentik donanım, simsiyah. Tema yazıda ve kenarda.
         VStack(spacing: 0) {
             HStack(spacing: 10) { ForEach(top.indices, id: \.self) { Text(top[$0]) } }
                 .frame(height: NotchStrip.row)
-            if open {
+            if shown {
                 // İmleç simgesi: açıkken şeride tıklanabilir (paneli açar).
                 HStack(spacing: 5) {
-                    if let line = state.hint ? "Push up to open" : below { Text(line) }
+                    if state.hint {
+                        Text("Push up to open")
+                    } else if let alert = state.alert {
+                        Text(alert).foregroundStyle(Style.warning)
+                    } else if let below {
+                        Text(below)
+                    }
                     Image(systemName: "cursorarrow.click").foregroundStyle(Style.accent)
                 }
                 .font(.system(size: 10.5, weight: .medium).monospacedDigit())
@@ -208,7 +250,7 @@ private struct StripView: View {
         .animation(.linear(duration: 0.08), value: state.fade)
         .frame(maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(texts.compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel(([state.alert] + texts).compactMap(\.self).joined(separator: ", "))
     }
 }
 

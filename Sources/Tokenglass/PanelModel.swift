@@ -20,6 +20,8 @@ struct PanelData: Sendable {
     var addons: AddonsReport
     /// Açık 5 saatlik pencere; yoksa nil.
     var limit: LimitForecast?
+    /// Son limite takılma; şerit sıfırlanınca söyler.
+    var lastLimit: LimitEvent?
 }
 
 /// Taramayı arka planda yapar, son raporu ana iş parçacığında tutar.
@@ -120,6 +122,11 @@ final class PanelModel {
         didSet { UserDefaults.standard.set(notch, forKey: "notch") }
     }
 
+    /// Önemli anda şeridin alt satırı kendiliğinden açılır.
+    var notchAlerts = UserDefaults.standard.object(forKey: "notchAlerts") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(notchAlerts, forKey: "notchAlerts") }
+    }
+
     /// Şeridin yuvaları: sol, sağ, fare gelince alt.
     var notchItems = NotchItem.load() {
         didSet { NotchItem.save(notchItems) }
@@ -199,6 +206,7 @@ actor Reader {
         data.today.heat = SessionHeat.byProject(heats, now: now)
         data.today.resume = ResumeReport(heats, now: now, newStart: data.why.openingLoad)
         data.limit = LimitForecast(messages: messages, limits: limits, now: now)
+        data.lastLimit = limits.last
         return (data, failed)
     }
 
