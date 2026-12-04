@@ -13,7 +13,8 @@ enum NeonLabel {
             text.addAttribute(.foregroundColor, value: c, range: NSRange(location: i, length: 1))
         }
         let line = text.size(), left: CGFloat = update ? 17 : 8, icon: CGFloat = 12
-        let size = NSSize(width: ceil(left + icon + 5 + line.width + 8), height: 18)
+        // Yazısız (şerit açıkken) simge ortada kalsın.
+        let size = NSSize(width: ceil(left + icon + (title.isEmpty ? 8 : 5 + line.width + 8)), height: 18)
         let image = NSImage(size: size, flipped: false) { box in
             let pill = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 8.5, yRadius: 8.5)
             NSGradient(starting: color(0x1B0B33), ending: color(0x3A124A))?.draw(in: pill, angle: -90)

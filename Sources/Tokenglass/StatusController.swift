@@ -14,6 +14,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
     let bigState = BigWindowState()
     private let surface = Surface()
     private var outside: Any?
+    private(set) lazy var strip = NotchStrip(model: model) { [weak self] in self?.toggle() }
     private(set) lazy var window = BigWindow(model: model, state: bigState) { [weak self] in self?.backToPanel() }
 
     static let width: CGFloat = 360
@@ -44,25 +45,39 @@ final class StatusController: NSObject, NSApplicationDelegate {
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
             center.addObserver(self, selector: #selector(contextChanged(_:)), name: name, object: nil)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
     private func trackTitle() {
         withObservationTracking {
+            let notch = model.notch
             let title = model.menuTitle
             switch ThemeState.shared.theme {
+            case .standard where notch:
+                item.button?.title = ""
+                item.button?.image = Self.glass
+                item.button?.imagePosition = .imageOnly
             case .standard:
                 item.button?.title = title
                 item.button?.image = model.update == nil ? nil : Self.dot
                 item.button?.imagePosition = model.update == nil ? .noImage : .imageLeading
             case .neonCoast:
                 item.button?.title = ""
-                item.button?.image = NeonLabel.image(title, update: model.update != nil)
+                item.button?.image = NeonLabel.image(notch ? "" : title, update: model.update != nil)
                 item.button?.imagePosition = .imageOnly
             }
+            if notch, !strip.isVisible { strip.show(on: item.button?.window?.screen) }
+            if !notch, strip.isVisible { strip.hide() }
             item.button?.setAccessibilityLabel(model.update == nil ? title : "\(title), update available")
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackTitle() }
         }
+    }
+
+    private static let glass = NSImage(systemSymbolName: "wineglass", accessibilityDescription: "Tokenglass")
+
+    @objc private func screensChanged() {
+        if model.notch { strip.show(on: item.button?.window?.screen) }
     }
 
     private static let dot = NSImage(size: NSSize(width: 9, height: 7), flipped: false) { _ in

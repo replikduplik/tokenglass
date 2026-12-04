@@ -114,6 +114,16 @@ final class PanelModel {
     var menuDisplay = MenuDisplay.load(from: .standard) {
         didSet { menuDisplay.save(to: .standard) }
     }
+
+    /// Sayılar menü çubuğu yerine çentiğin altındaki şeritte; menü çubuğunda yalnız simge kalır.
+    var notch = UserDefaults.standard.bool(forKey: "notch") {
+        didSet { UserDefaults.standard.set(notch, forKey: "notch") }
+    }
+
+    /// Şeridin yuvaları: sol, sağ, fare gelince alt.
+    var notchItems = NotchItem.load() {
+        didSet { NotchItem.save(notchItems) }
+    }
 }
 
 actor Reader {

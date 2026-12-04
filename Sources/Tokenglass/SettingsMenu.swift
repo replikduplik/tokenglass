@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Panelin altındaki dişlinin menüsü ve klasör seçimi.
 @MainActor
 enum SettingsMenu {
-    static func make(updater: Updater?, display: MenuDisplay, hasHistory: Bool, limits: LimitWarnings) -> NSMenu {
+    static func make(updater: Updater?, display: MenuDisplay, notch: Bool, items: [NotchItem], hasHistory: Bool, limits: LimitWarnings) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let login = NSMenuItem(title: "Open at Login", action: #selector(StatusController.toggleLogin), keyEquivalent: "")
@@ -27,10 +27,33 @@ enum SettingsMenu {
         menu.addItem(theme)
         let bar = NSMenuItem(title: "Menu Bar", action: nil, keyEquivalent: "")
         bar.submenu = NSMenu()
+        bar.submenu?.autoenablesItems = false
+        for (title, below) in [("In the Menu Bar", false), ("Below the Notch", true)] {
+            let choice = NSMenuItem(title: title, action: #selector(StatusController.selectNotch(_:)), keyEquivalent: "")
+            choice.representedObject = below
+            choice.state = below == notch ? .on : .off
+            bar.submenu?.addItem(choice)
+        }
+        for (i, slot) in NotchItem.slots.enumerated() {
+            let pick = NSMenuItem(title: slot.0, action: nil, keyEquivalent: "")
+            pick.isEnabled = notch
+            pick.submenu = NSMenu()
+            for item in NotchItem.allCases {
+                let choice = NSMenuItem(title: item.title, action: #selector(StatusController.selectNotchItem(_:)), keyEquivalent: "")
+                choice.representedObject = [i, item.rawValue] as [Any]
+                choice.state = item == items[i] ? .on : .off
+                pick.submenu?.addItem(choice)
+                if item == .none { pick.submenu?.addItem(.separator()) }
+            }
+            bar.submenu?.addItem(pick)
+        }
+        bar.submenu?.addItem(.separator())
+        // Yalnız menü çubuğundaki yazı için; şerit kendi sayılarını gösterir.
         for option in MenuDisplay.allCases {
             let choice = NSMenuItem(title: option.title, action: #selector(StatusController.selectMenuDisplay(_:)), keyEquivalent: "")
             choice.representedObject = option.rawValue
             choice.state = option == display ? .on : .off
+            choice.isEnabled = !notch
             bar.submenu?.addItem(choice)
         }
         menu.addItem(bar)
@@ -122,8 +145,14 @@ enum SettingsMenu {
 
 extension StatusController {
     func showSettings() {
-        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, hasHistory: model.hasHistory, limits: model.limits)
-        for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.action != nil { item.target = self }
+        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, notch: model.notch, items: model.notchItems, hasHistory: model.hasHistory, limits: model.limits)
+        func aim(_ menu: NSMenu) {
+            for item in menu.items {
+                if item.action != nil { item.target = self }
+                item.submenu.map(aim)
+            }
+        }
+        aim(menu)
         guard let view = panel.contentView else { return }
         menu.popUp(positioning: nil, at: NSPoint(x: 13, y: 8), in: view)
     }
@@ -147,6 +176,17 @@ extension StatusController {
     @objc func selectMenuDisplay(_ item: NSMenuItem) {
         guard let raw = item.representedObject as? String, let display = MenuDisplay(rawValue: raw) else { return }
         model.menuDisplay = display
+    }
+
+    @objc func selectNotch(_ item: NSMenuItem) {
+        guard let below = item.representedObject as? Bool else { return }
+        model.notch = below
+    }
+
+    @objc func selectNotchItem(_ item: NSMenuItem) {
+        guard let pair = item.representedObject as? [Any], let i = pair.first as? Int,
+              let raw = pair.last as? String, let choice = NotchItem(rawValue: raw) else { return }
+        model.notchItems[i] = choice
     }
 
     @objc func toggleLogin() {
