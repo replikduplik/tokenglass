@@ -37,7 +37,7 @@ Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automati
 - **Limit warnings**: enter your five-hour % from Claude's Settings once. When your pace would fill the limit before it resets, the panel tells you when, and a notification tells you once per window.
 - **Your history stays**: Claude Code deletes old logs, by default after 30 days. Tokenglass keeps its own record on your Mac, so you can look back at months whose logs are gone.
 
-Each tab opens a larger page with the details. Hover a number to learn more about it. To choose what the menu bar shows, click the gear and choose **Menu Bar**.
+Each tab opens a larger page with the details. Hover a number to learn more about it. To choose what the menu bar shows, click the gear and choose **Menu Bar**. There you can also move your numbers to a strip below the camera notch and pick which ones it shows.
 
 | Today against yesterday, by project | What you worked on each day | What a session spent its tokens on |
 | --- | --- | --- |

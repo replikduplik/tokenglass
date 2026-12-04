@@ -2,6 +2,13 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [0.9] — 2026-12-04
+
+- **Below the Notch**: Tokenglass can show your numbers in a black strip under the camera notch instead of in the menu bar. Click the gear, choose **Menu Bar**, then **Below the Notch**. On a Mac without a notch, the strip sits at the top center
+- Pick two numbers for the strip and a third that shows when you open it: today's cost or tokens, this week's or month's cost, today's pace, live and cold sessions, when the 5-hour window resets, or your 5-hour limit %
+- Clicks pass through the strip to the app beneath, and it fades as the pointer comes near. Push the pointer up to the notch to open it, then click it to open the panel
+- In Neon Coast the strip glows pink to match the menu bar label
+
 ## [0.8.1] — 2026-12-04
 
 - The menu bar number no longer has a hover tip: on some Macs it popped up in the middle of the screen. The panel shows the same numbers
