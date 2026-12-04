@@ -2,6 +2,10 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [0.9.1] — 2026-12-04
+
+- **Alerts below the notch**: the strip opens by itself for a few seconds when something needs you now: your 5-hour limit would fill before it resets, a large live session is about to cool, a limit you hit has reset, or a live session passes 300k of context. Each alert shows once, and clicks still pass through. Turn them off under **Menu Bar**
+
 ## [0.9] — 2026-12-04
 
 - **Below the Notch**: Tokenglass can show your numbers in a black strip under the camera notch instead of in the menu bar. Click the gear, choose **Menu Bar**, then **Below the Notch**. On a Mac without a notch, the strip sits at the top center
