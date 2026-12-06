@@ -75,8 +75,8 @@ No. They estimate what the same usage would cost on the API. On a subscription t
 **Why is some usage not included in the dollar amounts?**
 Prices are built in. Usage with an unknown price, such as a newer model or fast mode, counts toward tokens but not dollars.
 
-**Why are the numbers higher than in other tools?**
-Claude Code makes some calls it does not log step by step, but includes them in its own session totals. Tokenglass adds the difference, spread over the turns of that session. The total is written when a session closes, so a session that is still open can read low until then.
+**Why are the numbers higher than in other tools, like ccusage?**
+Claude Code makes some calls it does not log step by step, but includes them in its own session totals. Most are a short call at the end of a turn that reads the whole conversation again; the rest are titles written by Haiku and `/compact` summaries. Tokenglass adds the difference, spread over the turns of that session. The logged steps match ccusage token for token; over two weeks of real use the unlogged calls added about 9% to the cost. The total is written when a session closes, so a session that is still open can read low until then.
 
 **Does it count claude.ai?**
 No. Only Claude Code logs on this Mac are counted, not conversations on claude.ai or sessions in Claude Cowork.
