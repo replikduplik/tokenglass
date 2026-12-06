@@ -8,6 +8,8 @@ All releases: https://github.com/replikduplik/tokenglass/releases
 - **Claude at work** on the Rhythm page: how long Claude spent answering you in the last 7 days, from each message you sent to its last reply. Parallel sessions count once. The first launch after updating rereads your logs once to fill it in
 - The Rhythm page's "Last 4 weeks" label no longer overlaps the "Usual" mark at midnight
 - **Most expensive turn** on the Why page: the single message that cost the most this week, with its session, time, steps and context. Hover it for the project and the full time. It replaces the "Loaded this week but never called" line; **Add-ons** still shows which add-ons were never called
+- **Your plan on the Month page**: next to the month's API cost, how it compares with your plan's list price, like "about 32× your $20 Pro plan". Tokenglass reads the plan from Claude Code's own settings; Team, Enterprise and API key users don't see it
+- **Every session of the day on the Month page**: the day's list is no longer cut at the top 3. It scrolls, and fades at the bottom when there's more
 
 ## [0.9.1] — 2026-12-04
 

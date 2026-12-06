@@ -77,10 +77,12 @@ struct MonthPage: View {
             }
             .padding(.top, 20)
         }
+        .frame(height: 524, alignment: .top) // sayfa 564, içerik 40 aşağıda: oturum listesi kalan yüksekliği bilsin
     }
 
     private func subtitle(_ m: MonthReport.Month) -> String {
-        var s = "≈ \(Format.dollars(m.total.cost)). \(m.answer). Pick a day to see what you worked on."
+        let plan = r.plan?.share(of: m.total.cost).map { ", " + $0 } ?? ""
+        var s = "≈ \(Format.dollars(m.total.cost))\(plan). \(m.answer). Pick a day to see what you worked on."
         if m.total.unpricedMessages > 0 { s += " \(Format.count(m.total.unpricedMessages, "step")) unpriced." }
         return s
     }
@@ -126,19 +128,25 @@ struct MonthPage: View {
                         Text("+" + Format.count(d.projects.count - shown, "project")).font(.system(size: 13)).foregroundStyle(Style.soft)
                     }
                 }
-                Text(d.chats.count > shown ? "Top \(shown) of \(d.chats.count) sessions" : Format.count(d.chats.count, "session"))
+                Text(Format.count(d.chats.count, "session"))
                     .font(.system(size: 15, weight: .bold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .infoMark(MonthReport.Chat.tip)
-                VStack(spacing: 0) {
-                    ForEach(d.chats.prefix(shown)) { c in
+                let list = VStack(spacing: 0) {
+                    ForEach(d.chats) { c in
                         Rectangle().fill(Style.grid).frame(height: 1)
                         chat(c)
                     }
                 }
+                // Alt kenar solar: liste kaydığı belli olsun.
+                let fade = LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                          startPoint: .top, endPoint: .bottom)
+                Group { if interactive { ScrollView { list } } else { Color.clear.overlay(alignment: .top) { list }.clipped() } }
+                    .mask { Rectangle().fill(d.chats.count > shown ? AnyShapeStyle(fade) : AnyShapeStyle(.black)) }
             }
         }
         .frame(width: side, alignment: .topLeading)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func line(_ d: MonthReport.Day) -> String {

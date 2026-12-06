@@ -2,6 +2,29 @@ import Foundation
 import Testing
 @testable import TokenglassCore
 
+@Suite struct PlanTests {
+    @Test func plandanKiyas() {
+        let pro = Plan(account: ["organizationType": "claude_pro", "organizationRateLimitTier": "default_claude_ai"])
+        #expect(pro == Plan(account: ["organizationType": "claude_pro"]) && pro?.price == 20)
+        #expect(Plan(account: ["organizationType": "claude_max", "organizationRateLimitTier": "default_claude_max_20x"])?.name == "Max 20x")
+        #expect(Plan(account: ["organizationType": "claude_max"])?.price == 100)
+        #expect(Plan(account: ["organizationType": "claude_team"]) == nil && Plan(account: nil) == nil)
+        #expect(pro?.share(of: 647.52) == "about 32× your $20 Pro plan")
+        #expect(pro?.share(of: 30) == "about 1.5× your $20 Pro plan")
+        #expect(pro?.share(of: 8) == "about 40% of your $20 Pro plan")
+        #expect(pro?.share(of: 0) == nil)
+    }
+
+    @Test func dosyadanOkunur() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "tokenglass-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        #expect(Plan.read(home: home) == nil)
+        try Data(#"{"oauthAccount":{"organizationType":"claude_pro"}}"#.utf8).write(to: home.appending(path: ".claude.json"))
+        #expect(Plan.read(home: home)?.name == "Pro")
+    }
+}
+
 @Suite struct MonthTests {
     func cal(_ tz: String = "Europe/Istanbul", first: Int = 1) -> Calendar {
         var c = Calendar(identifier: .gregorian)

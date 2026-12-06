@@ -101,6 +101,8 @@ public struct MonthReport: Equatable, Sendable {
 
     /// Eskiden yeniye; sonuncusu bu ay.
     public var months: [Month]
+    /// Aboneliğin liste fiyatıyla kıyas için; bilinmiyorsa nil.
+    public var plan: Plan?
     public var titles: [String: String]
 
     /// Tekerlekteki adlar: This month · November · Nov 2025.

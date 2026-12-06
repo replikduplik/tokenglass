@@ -211,6 +211,7 @@ actor Reader {
         data.today.resume = ResumeReport(heats, now: now, newStart: data.why.openingLoad)
         data.limit = LimitForecast(messages: messages, limits: limits, now: now)
         data.lastLimit = limits.last
+        data.month.plan = Plan.read()
         return (data, failed)
     }
 
