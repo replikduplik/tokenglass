@@ -2,6 +2,10 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [Unreleased]
+
+- **Today window shows its hours**: each glass says which hours it covers, like 00:00–16:00, and two buttons switch yesterday between **Until** the current time and the **Whole day**
+
 ## [0.9.1] — 2026-12-04
 
 - **Alerts below the notch**: the strip opens by itself for a few seconds when something needs you now: your 5-hour limit would fill before it resets, a large live session is about to cool, a limit you hit has reset, or a live session passes 300k of context. Each alert shows once, and clicks still pass through. Turn them off under **Menu Bar**

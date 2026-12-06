@@ -12,6 +12,8 @@ struct PanelData: Sendable {
     var recap: RecapReport
     var why: WhyReport
     var glass: GlassReport
+    /// Bardak sayfasının "Whole day" görünümü.
+    var glassWhole: GlassReport
     var race: HistoryReport
     var month: MonthReport
     var rhythm: RhythmReport
@@ -191,6 +193,7 @@ actor Reader {
                              why: WhyReport(messages: messages, titles: titles,
                                             chatStarts: try store.chatStarts(), now: now),
                              glass: GlassReport(messages: messages, now: now),
+                             glassWhole: GlassReport(messages: messages, now: now, wholeYesterday: true),
                              race: try history(store, messages, first ?? now, now),
                              month: try months(store, titles, first ?? now, now),
                              rhythm: RhythmReport(sessions: sessions, messages: messages, now: now),

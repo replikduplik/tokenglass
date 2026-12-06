@@ -17,6 +17,13 @@ import Testing
     }
     let y = "2026-11-09T10:00:00Z", t = "2026-11-10T10:00:00Z"
 
+    @Test func dunButunGunSayilir() {
+        let m = [at(y, "a", 10), at("2026-11-09T12:01:00Z", "a", 999), at("2026-11-09T20:59:59Z", "b", 5), at(t, "a", 3)]
+        let r = GlassReport(messages: m, now: LogParser.date("2026-11-10T12:00:00Z")!, wholeYesterday: true, calendar: cal)
+        #expect(r.yesterday.tokens == 1014 && r.today.tokens == 3 && r.projects.count == 2)
+        #expect(r.tip(for: r.projects[0], \.yesterday).text.hasSuffix("of all tokens yesterday."))
+    }
+
     @Test func dunVeBugunAyrilir() {
         let r = report([at(y, "a", 10), at("2026-11-09T12:01:00Z", "a", 999), at(t, "a", 3, chat: "x"),
                         at("2026-11-10T11:00:00Z", "a", 4, chat: "z")])

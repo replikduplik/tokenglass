@@ -14,6 +14,8 @@ final class BigWindowState {
     var session: String?
     /// Sessions sayfasının görünümü.
     var sessionsView: SessionsView = .expensive
+    /// Today sayfası dünü bütün gün gösterir.
+    var wholeDay = false
 }
 
 enum SessionsView { case expensive, resume, addons }
@@ -48,7 +50,7 @@ struct BigWindowView: View {
                     case .month: MonthPage(r: data.month, state: state.month, interactive: animated)
                     case .rhythm: RhythmPage(r: data.rhythmPage)
                     case .why: SessionsPage(r: data.whyPage, resume: data.today.resume, selected: $state.session, addons: data.addons, view: $state.sessionsView, interactive: animated)
-                    case .today: GlassPage(r: data.glass, selected: $state.project, animated: animated)
+                    case .today: GlassPage(r: state.wholeDay ? data.glassWhole : data.glass, wholeDay: $state.wholeDay, selected: $state.project, animated: animated)
                     }
                 } else {
                     Text(error ?? "Reading logs…").frame(maxWidth: .infinity, maxHeight: .infinity)

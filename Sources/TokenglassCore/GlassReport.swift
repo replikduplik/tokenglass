@@ -1,6 +1,6 @@
 import Foundation
 
-/// Bardak sayfası: dün (bu saate kadar) ve bugün, proje katmanlarıyla.
+/// Bardak sayfası: dün (bu saate kadar ya da bütün gün) ve bugün, proje katmanlarıyla.
 public struct GlassReport: Equatable, Sendable {
     public struct Side: Equatable, Sendable {
         public var summary = Summary()
@@ -31,10 +31,15 @@ public struct GlassReport: Equatable, Sendable {
     public var projects: [Project] = []
     /// "Diğer" katmanındaki projeler, iki günden büyük olanına göre büyükten küçüğe.
     public var rest: [Project] = []
+    public var now: Date
+    /// Dün bu saatte kesilmez, gün sonuna kadar sayılır.
+    public var wholeYesterday: Bool
 
-    public init(messages: [Message], now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
+    public init(messages: [Message], now: Date, wholeYesterday: Bool = false, calendar: Calendar = .current, prices: PriceTable = .builtin) {
+        self.now = now
+        self.wholeYesterday = wholeYesterday
         let start = calendar.startOfDay(for: now)
-        let yesterdayNow = calendar.date(byAdding: .day, value: -1, to: now)!
+        let yesterdayNow = wholeYesterday ? start.addingTimeInterval(-0.001) : calendar.date(byAdding: .day, value: -1, to: now)!
         let yesterdayStart = calendar.startOfDay(for: yesterdayNow)
         var old: [String: [Message]] = [:], new: [String: [Message]] = [:]
         for m in messages {

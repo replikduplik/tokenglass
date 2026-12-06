@@ -3,19 +3,22 @@ import TokenglassCore
 
 struct GlassPage: View {
     let r: GlassReport
+    @Binding var wholeDay: Bool
     @Binding var selected: String?
     @State private var listOpen = false
     @State private var risen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `animated: false` yalnızca görüntü çiziminde.
-    init(r: GlassReport, selected: Binding<String?>, animated: Bool = true) {
+    init(r: GlassReport, wholeDay: Binding<Bool>, selected: Binding<String?>, animated: Bool = true) {
         self.r = r
+        _wholeDay = wholeDay
         _selected = selected
         _risen = State(initialValue: !animated)
     }
 
-    private let size = CGSize(width: 880, height: 388)
+    // Başlıktaki düğmelere yer: bardak alanı sıkı.
+    private let size = CGSize(width: 880, height: 380)
 
     private var current: GlassReport.Project? {
         r.projects.first { $0.name == selected } ?? r.biggestChange
@@ -23,10 +26,22 @@ struct GlassPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader(title: headline, subtitle: subtitle).allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 8) {
+                PageTitle(text: headline)
+                HStack(spacing: 20) {
+                    PageSubtitle(text: subtitle)
+                    Spacer(minLength: 0)
+                    HStack(spacing: 8) {
+                        ChoiceChip(name: "Until \(now)", color: Style.accent, on: !wholeDay) { wholeDay = false }
+                        ChoiceChip(name: "Whole day", color: Style.accent, on: wholeDay) { wholeDay = true }
+                    }
+                    .fixedSize()
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
             ZStack(alignment: .topLeading) {
-                glass("Yesterday", r.yesterday, \.yesterday).offset(x: 20, y: 18)
-                glass("Today", r.today, \.today).offset(x: 470, y: 18)
+                glass("Yesterday", wholeDay ? "00:00–24:00" : "00:00–\(now)", r.yesterday, \.yesterday).offset(x: 20, y: 12)
+                glass("Today", "00:00–\(now)", r.today, \.today).offset(x: 470, y: 12)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             HStack(spacing: 8) {
@@ -34,7 +49,7 @@ struct GlassPage: View {
             }
             Text(current.map(detail) ?? "").font(.system(size: 16)).lineSpacing(3)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
-                .padding(.top, 10)
+                .padding(.top, 6)
                 .allowsHitTesting(false)
         }
         // Boş yere tıklayınca liste kapanır.
@@ -63,7 +78,7 @@ struct GlassPage: View {
 
     // MARK: Bardak
 
-    private func glass(_ name: String, _ side: GlassReport.Side, _ key: KeyPath<GlassReport.Project, GlassReport.Side>) -> some View {
+    private func glass(_ name: String, _ hours: String, _ side: GlassReport.Side, _ key: KeyPath<GlassReport.Project, GlassReport.Side>) -> some View {
         // Dolu bardak, iki günün büyüğünün biraz üstü: en yüksek sıvı da ağza değmez.
         let full = Double(max(r.yesterday.tokens, r.today.tokens, 1)) / 0.96
         var y = 296.0
@@ -91,7 +106,7 @@ struct GlassPage: View {
                 .glow(Style.neon)
             VStack(spacing: 4) {
                 Text("\(name) · \(Format.tokens(side.tokens))").font(.system(size: 24, weight: .bold))
-                Text("≈ \(Format.dollars(side.summary.cost))").font(.system(size: 15)).foregroundStyle(Style.soft)
+                Text("\(hours) · ≈ \(Format.dollars(side.summary.cost))").font(.system(size: 15)).foregroundStyle(Style.soft)
             }
             .fixedSize()
             .frame(width: 180)
@@ -116,7 +131,7 @@ struct GlassPage: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name): \(Format.tokens(side.tokens)) tokens, \(Format.dollars(side.summary.cost))")
+        .accessibilityLabel("\(name), \(hours): \(Format.tokens(side.tokens)) tokens, \(Format.dollars(side.summary.cost))")
     }
 
     private struct Layer: Identifiable {
@@ -147,8 +162,14 @@ struct GlassPage: View {
 
     // MARK: Yazılar
 
+    private var now: String { Format.clock(r.now) }
+
     private var headline: String {
-        switch r.mood {
+        if wholeDay {
+            guard r.yesterday.tokens > 0 else { return "No usage yesterday" }
+            return "Today so far: \(Int((Double(r.today.tokens) / Double(r.yesterday.tokens) * 100).rounded()))% of yesterday"
+        }
+        return switch r.mood {
         case .empty: "Today's glass is still empty"
         case .yesterdayEmpty: "The glass was empty by now yesterday"
         case .nearlyEmpty: "Full glass yesterday, barely a sip today"
@@ -159,9 +180,9 @@ struct GlassPage: View {
     }
 
     private var subtitle: String {
-        if r.mood == .empty { return "No usage by this time yesterday either." }
-        let y = r.yesterday.tokens == 0 ? "No usage by this time yesterday" : "\(Format.tokens(r.yesterday.tokens)) tokens by this time yesterday"
-        var s = "\(y), \(Format.tokens(r.today.tokens)) today. Pick a project to see its difference."
+        if r.mood == .empty { return wholeDay ? "No usage yesterday either." : "No usage by this time yesterday either." }
+        let y = wholeDay ? "Yesterday all day: \(Format.tokens(r.yesterday.tokens)) tokens" : "Yesterday until \(now): \(Format.tokens(r.yesterday.tokens)) tokens"
+        var s = "\(y), today until \(now): \(Format.tokens(r.today.tokens)). Pick a project to see its difference."
         let n = r.yesterday.summary.unpricedMessages + r.today.summary.unpricedMessages
         if n > 0 { s += " \(Format.count(n, "step")) unpriced." }
         return s
@@ -177,7 +198,7 @@ struct GlassPage: View {
         let d = p.difference
         let diff = d == 0 ? "No difference." : "\(Format.tokens(abs(d))) \(d < 0 ? "less" : "more")."
         let big = r.projects.count > 1 && d != 0 && p.id == r.biggestChange?.id ? " Biggest part of the difference." : ""
-        return "\(side("Today", p.today)) \(side("Yesterday by this time", p.yesterday)) \(diff)\(big)"
+        return "\(side("Today", p.today)) \(side(wholeDay ? "Yesterday all day" : "Yesterday until \(now)", p.yesterday)) \(diff)\(big)"
     }
 }
 

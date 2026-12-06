@@ -116,7 +116,7 @@ extension WhyReport {
 extension GlassReport {
     public func tip(for p: Project, _ key: KeyPath<Project, Side>) -> Tip {
         let s = p[keyPath: key], whole = key == \Project.today ? today : yesterday
-        let day = key == \Project.today ? "today" : "yesterday by this time"
+        let day = key == \Project.today ? "today" : wholeYesterday ? "yesterday" : "yesterday by this time"
         return Tip(p.name, "\(amount(s.summary)), \(TodayReport.share(Double(s.tokens), of: Double(whole.tokens))) of all tokens \(day).")
     }
 }
