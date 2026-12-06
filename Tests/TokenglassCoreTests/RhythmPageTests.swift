@@ -22,6 +22,18 @@ import Testing
     }
     func shown(_ hours: Range<Int>...) -> RhythmProfile? { report(daily(hours)).profile }
 
+    @Test func claudeAtWorkParalelBirKezSayilir() {
+        let t = fill(0, 9, 10)
+        let r = RhythmPageReport(times: t, first: t.min(), limited: [], turns: [
+            at(0, 9, 0)...at(0, 9, 30), at(0, 9, 20)...at(0, 9, 40), // üst üste: 40 dk
+            at(3, 10, 0)...at(3, 12, 5),                             // 2 sa 5 dk
+            at(7, 10, 0)...at(7, 11, 0),                             // yedi günün dışında
+        ], now: at(0, 23, 59), calendar: cal())
+        #expect(r.claudeWork == "2h 45m")
+        #expect(report(t).claudeWork == nil)
+        #expect(RhythmPageReport.minutes(120) == "2h" && RhythmPageReport.minutes(5) == "5m")
+    }
+
     @Test func tekDonem() {
         #expect(shown(5..<8) == .dawnPatrol)
         #expect(shown(8..<12) == .coffeeCoder)
@@ -152,7 +164,7 @@ import Testing
     }
 
     @Test func limit() {
-        #expect(report(daily([9..<12]), limits: [at(6, 0), at(7, 23), at(1, 9)]).limitText == "Rate limited 2 times in the last 7 days")
+        #expect(report(daily([9..<12]), limits: [at(6, 0), at(7, 23), at(1, 9)]).limitText == "Rate limited 2 times")
         #expect(report(daily([9..<12]), limits: [at(8, 9)]).limitText == nil)
     }
 

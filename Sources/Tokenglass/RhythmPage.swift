@@ -75,7 +75,6 @@ struct RhythmPage: View {
                     .accessibilityLabel("Usual hours, \(m.lowerBound) to \(m.upperBound)")
                     .offset(x: left + Double(m.lowerBound) * step, y: -27)
                 }
-                Text(r.span == 28 ? "Last 4 weeks" : "Last \(Format.count(r.span, "day"))").font(.system(size: 13)).foregroundStyle(Style.soft).fixedSize().offset(y: -24)
                 Text("Average").font(.system(size: 13)).foregroundStyle(Style.soft).frame(width: 880, alignment: .trailing).offset(y: -24)
             }
         }
@@ -83,7 +82,8 @@ struct RhythmPage: View {
 
     private var legend: some View {
         HStack(spacing: 5) {
-            Text("Days you used that hour:")
+            // Dönem burada: haritanın üstünde 00'daki "Usual" ile çakışıyordu.
+            Text(r.span == 28 ? "Days you used that hour, last 4 weeks:" : "Days you used that hour, last \(Format.count(r.span, "day")):")
             ForEach(1..<5, id: \.self) { n in
                 RoundedRectangle(cornerRadius: 3).fill(Style.accent.opacity(shades[n])).frame(width: 14, height: 14).padding(.leading, 6)
                 Text("\(n)")
@@ -124,6 +124,7 @@ struct RhythmPage: View {
                 fact("Longest stretch", longest, tip)
                 fact("Late at night", r.late, RhythmPageReport.lateTip)
             }
+            if let work = r.claudeWork { fact("Claude at work", work, RhythmPageReport.workTip) }
             if let limit = r.limitText { Text(limit).fontWeight(.semibold).foregroundStyle(Style.warning) }
         }
         .font(.system(size: 15))

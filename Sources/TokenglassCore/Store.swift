@@ -108,6 +108,13 @@ public final class Store: Sendable {
                 UPDATE file SET offset = 0;
                 """)
         }
+        // Turu başlatan mesajlar (Claude at work). Loglar baştan okunur; kayıtlar tekilleştiği için güvenli.
+        m.registerMigration("prompt") { db in
+            try db.execute(sql: """
+                CREATE TABLE prompt (chat TEXT NOT NULL, time REAL NOT NULL, PRIMARY KEY (chat, time));
+                UPDATE file SET offset = 0;
+                """)
+        }
         try m.migrate(db)
     }
 
@@ -188,6 +195,9 @@ public final class Store: Sendable {
                         try db.execute(sql: "INSERT OR REPLACE INTO costState VALUES (?,?,?,?,?,?,?,?)", arguments: [
                             file.chatID, at.timeIntervalSince1970, model, t.input, t.output, t.write5m, t.write1h, t.cacheRead])
                     }
+                case .prompt(let t):
+                    guard !file.isSubagent else { break }
+                    try db.execute(sql: "INSERT OR IGNORE INTO prompt VALUES (?,?)", arguments: [file.chatID, t.timeIntervalSince1970])
                 case .cwd: break
                 }
             }
@@ -328,6 +338,20 @@ public final class Store: Sendable {
             try Int.fetchAll($0, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) FROM message WHERE time >= ? AND time <= ?",
                              arguments: [from.timeIntervalSince1970, to.timeIntervalSince1970])
         }.map { Date(timeIntervalSince1970: Double($0) * 900) }
+    }
+
+    /// Claude'un turları: istemden, aynı sohbette bir sonraki isteme kadarki son ana konuşma adımına. Adımsız tur yok.
+    public func turns(from: Date, to: Date) throws -> [ClosedRange<Date>] {
+        try db.read {
+            try Row.fetchAll($0, sql: """
+                SELECT p.time AS start, (SELECT max(m.time) FROM message m WHERE m.chat = p.chat AND m.subagent = 0
+                    AND m.time >= p.time AND m.time < ifnull(p.next, 1e18)) AS end
+                FROM (SELECT chat, time, lead(time) OVER (PARTITION BY chat ORDER BY time) AS next FROM prompt) p
+                WHERE p.time >= ? AND p.time <= ?
+                """, arguments: [from.timeIntervalSince1970, to.timeIntervalSince1970])
+        }.compactMap { r in
+            (r["end"] as Double?).map { Date(timeIntervalSince1970: r["start"])...Date(timeIntervalSince1970: $0) }
+        }
     }
 
     /// Makinesi bilinen sohbetler.

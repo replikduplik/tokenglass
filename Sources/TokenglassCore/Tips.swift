@@ -79,6 +79,7 @@ extension RhythmReport {
 extension RhythmPageReport {
     public static let usualTip = Tip("Usual hours", "Hours you used Claude on at least 30% of the days you used it. Short gaps are bridged.")
     public static let lateTip = Tip("Late at night", "Usage from 22:00 to 05:00 in the last 7 days.")
+    public static let workTip = Tip("Claude at work", "How long Claude spent answering you in the last 7 days: from each message you sent to its last reply. Parallel sessions count once.")
 
     private static func span(_ h: Int) -> String { String(format: "%02d:00–%02d:00", h, (h + 1) % 24) }
 

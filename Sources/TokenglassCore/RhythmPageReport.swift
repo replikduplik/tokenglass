@@ -26,6 +26,8 @@ public struct RhythmPageReport: Equatable, Sendable {
     public private(set) var longestTip: Tip?
     public private(set) var late = "none"
     public private(set) var limitText: String?
+    /// Son yedi günde Claude'un çalıştığı süre; tur yoksa nil.
+    public private(set) var claudeWork: String?
 
     public var hasUsage: Bool { map.contains { $0.contains { $0 > 0 } } }
 
@@ -34,8 +36,14 @@ public struct RhythmPageReport: Equatable, Sendable {
         calendar.date(byAdding: .day, value: -33, to: calendar.startOfDay(for: now))!
     }
 
+    /// Son yedi günün başı (bugün dahil).
+    public static func weekStart(now: Date, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
+    }
+
     /// `times`: kullanım anları (sıra ve tekrar önemsiz). `limited`: limite takılan oturumların başlangıçları.
-    public init(times: [Date], first: Date?, limited: [Date], now: Date, calendar: Calendar = .current) {
+    /// `turns`: Claude'un turları (`Store.turns`).
+    public init(times: [Date], first: Date?, limited: [Date], turns: [ClosedRange<Date>] = [], now: Date, calendar: Calendar = .current) {
         // 1 Ocak 2001 pazartesidir: gün sıra no % 7 = haftanın günü.
         let monday = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1))!
         func number(_ d: Date) -> Int { calendar.dateComponents([.day], from: monday, to: calendar.startOfDay(for: d)).day! }
@@ -96,9 +104,12 @@ public struct RhythmPageReport: Equatable, Sendable {
             longestTip = Tip("Longest stretch", (a == b ? "\(date(a)), \(Self.clock(l.start % 96))–\(end)" : "\(date(a)) \(Self.clock(l.start % 96)) to \(date(b)) \(end)")
                              + ". A pause of up to 15 minutes doesn't end a stretch.")
         }
-        let weekStart = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
+        let weekStart = Self.weekStart(now: now, calendar: calendar)
         let hits = limited.count { $0 >= weekStart && $0 <= now }
-        if hits > 0 { limitText = "Rate limited \(Format.count(hits, "time")) in the last 7 days" }
+        if hits > 0 { limitText = "Rate limited \(Format.count(hits, "time"))" } // bölüm başlığı zaten "Last 7 days"
+        let work = Int(Self.covered(turns.filter { $0.lowerBound >= weekStart && $0.lowerBound <= now }
+            .map { $0.lowerBound...min($0.upperBound, now) }) / 60)
+        if work > 0 { claudeWork = Self.minutes(work) }
 
         guard map.contains(where: { $0.contains { $0 > 0 } }) else {
             headline = "No usage in the last 4 weeks"
@@ -126,9 +137,21 @@ public struct RhythmPageReport: Equatable, Sendable {
         periods.flatMap { $0.upperBound > 24 ? [$0.lowerBound..<24, 0..<($0.upperBound - 24)] : [$0] }.sorted { $0.lowerBound < $1.lowerBound }
     }
 
-    static func duration(_ quarters: Int) -> String {
-        let h = quarters / 4, m = quarters % 4 * 15
+    static func duration(_ quarters: Int) -> String { minutes(quarters * 15) }
+
+    static func minutes(_ n: Int) -> String {
+        let h = n / 60, m = n % 60
         return h == 0 ? "\(m)m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
+    }
+
+    /// Aralıkların kapladığı süre: paralel oturumlar bir kez sayılır.
+    static func covered(_ ranges: [ClosedRange<Date>]) -> TimeInterval {
+        var total = 0.0, end = Date.distantPast
+        for r in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            total += max(0, r.upperBound.timeIntervalSince(max(r.lowerBound, end)))
+            end = max(end, r.upperBound)
+        }
+        return total
     }
 
     public func average(_ day: Int) -> String { averages[day] == 0 ? "–" : Self.duration(averages[day]) }

@@ -118,6 +118,25 @@ func msg(_ id: String, out: Int = 10, req: String? = "r", cwd: String = "/p/a", 
         #expect(try s.store.messages().first?.project == "/p/z")
     }
 
+    @Test func turIstemdenSonAnaAdimaKadar() throws {
+        func user(_ t: String, _ content: String, _ extra: String = "") -> String {
+            #"{"type":"user",\#(extra)"timestamp":"2026-11-10T10:\#(t)Z","message":{"role":"user","content":\#(content)}}"# + "\n"
+        }
+        func at(_ t: String) -> String { "2026-11-10T10:\(t).000Z" }
+        try s.write("p/s1.jsonl", user("00:00", #""ilk""#) + msg("a", t: at("00:05"))
+            + user("00:10", #"[{"type":"tool_result","tool_use_id":"x","content":"ok"}]"#, #""toolUseResult":{},"#)
+            + msg("b", t: at("01:00"))
+            + user("01:30", #""[Request interrupted by user]""#) + user("02:00", #""meta""#, #""isMeta":true,"#)
+            + user("05:00", #"[{"type":"text","text":"ikinci"}]"#) + msg("c", t: at("05:30"))
+            + user("09:00", #""<local-command-stdout>x</local-command-stdout>""#))
+        // Alt ajanın istemi ve adımı turu uzatmaz.
+        try s.write("p/s1/subagents/agent-x.jsonl", user("06:00", #""alt""#) + msg("d", t: at("07:00")))
+        try s.scan()
+        let t = { Date(timeIntervalSince1970: 1_794_304_800 + $0) } // 2026-11-10 10:00:00Z
+        #expect(try s.store.turns(from: t(0), to: t(3600)) == [t(0)...t(60), t(300)...t(330)])
+        #expect(try s.store.turns(from: t(1), to: t(3600)) == [t(300)...t(330)])
+    }
+
     @Test func limitOlayiOkunur() throws {
         try s.write("p/s1.jsonl", #"{"type":"assistant","error":"rate_limit","quotaLimits":{"rateLimitType":"five_hour","resetsAt":1794395400},"timestamp":"2026-11-11T06:43:51.975Z"}"# + "\n")
         try s.scan()

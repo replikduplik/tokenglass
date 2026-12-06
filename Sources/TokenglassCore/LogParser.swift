@@ -46,6 +46,8 @@ public enum LogEvent: Equatable, Sendable {
     case addonUsed(name: String)
     /// Sohbetin o ana kadarki toplamı, modele göre. Satırda zaman yok; tarayıcı önceki satırlardan verir.
     case costState(at: Date?, totals: [String: TokenCounts])
+    /// Turu başlatan mesajın anı (Claude at work).
+    case prompt(Date)
 }
 
 /// JSONL satırlarını olaylara çevirir. Log formatı resmî API değil: tanımadığı,
@@ -64,11 +66,12 @@ public enum LogParser {
     private static let instructions = Data("\"mcp_instructions_delta\"".utf8)
     private static let skills = Data("\"skill_listing\"".utf8)
     private static let cwd = Data("\"cwd\"".utf8)
+    private static let user = Data("\"type\":\"user\"".utf8)
 
     public static func parse(line: Data, needsCwd: Bool) -> [LogEvent] {
         func has(_ d: Data) -> Bool { line.range(of: d) != nil }
         guard has(usage) || has(aiTitle) || has(customTitle) || has(quota) || has(toolResult) || has(toolDelta) || has(costState)
-                || has(snapshot) || has(instructions) || has(skills) || (needsCwd && has(cwd)),
+                || has(snapshot) || has(instructions) || has(skills) || has(user) || (needsCwd && has(cwd)),
               let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any]
         else { return [] }
 
@@ -107,6 +110,7 @@ public enum LogParser {
                                           images: parts.count { $0["type"] as? String == "image" },
                                           error: b["is_error"] as? Bool ?? false))
             }
+            if let t = promptTime(o) { events.append(.prompt(t)) }
         case "attachment":
             guard let a = o["attachment"] as? [String: Any] else { break }
             events += attachment(a)
@@ -159,6 +163,16 @@ public enum LogParser {
         default: return events
         }
         return events + sizes.sorted { $0.key < $1.key }.map { .addonLoaded(name: $0.key, source: source, tokens: $0.value.tokens, items: $0.value.items) }
+    }
+
+    /// Kullanıcının ya da sistemin turu başlatan metni; araç sonucu, meta, özet, kesinti notu ve yerel komut çıktısı değil.
+    private static func promptTime(_ o: [String: Any]) -> Date? {
+        guard o["toolUseResult"] == nil, o["isMeta"] as? Bool != true, o["isCompactSummary"] as? Bool != true,
+              let content = (o["message"] as? [String: Any])?["content"] else { return nil }
+        let text = content as? String ?? blocks(o).first { $0["type"] as? String == "text" }?["text"] as? String
+        guard let s = text?.drop(while: \.isWhitespace), !s.isEmpty,
+              !s.hasPrefix("[Request interrupted"), !s.hasPrefix("<local-command") else { return nil }
+        return (o["timestamp"] as? String).flatMap(date)
     }
 
     private static let stamp = Data("\"timestamp\":\"".utf8)
