@@ -202,7 +202,7 @@ actor Reader {
                                                           limited: sessions.days.flatMap { $0.this + $0.last }.filter(\.confirmed).map(\.start),
                                                           turns: try store.turns(from: RhythmPageReport.weekStart(now: now), to: now), now: now),
                              whyPage: WhyPageReport(messages: messages, titles: titles, tools: tools,
-                                                    mcpLoads: try store.mcpLoads(), now: now),
+                                                    prompts: try store.turnStarts(from: WeekReport.start(for: now), to: now), now: now),
                              addons: AddonsReport(messages: messages, loads: try store.addonLoads(from: WeekReport.start(for: now)),
                                                   uses: try store.addonUses(), tools: tools,
                                                   config: .read(projects: Set(messages.compactMap(\.project))), now: now))

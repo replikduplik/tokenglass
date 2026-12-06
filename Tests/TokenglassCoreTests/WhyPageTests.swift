@@ -97,8 +97,8 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
     func call(_ name: String, _ chars: Int, chat: String = "a", sub: Bool = false, images: Int = 0, days: Double = 0) -> ToolCall {
         ToolCall(time: t + days * 86400, chatID: chat, isSubagent: sub, name: name, chars: chars, images: images)
     }
-    func report(_ m: [Message], _ tools: [ToolCall] = [], mcp: [String: Set<String>] = [:]) -> WhyPageReport {
-        WhyPageReport(messages: m, titles: [:], tools: tools, mcpLoads: mcp, now: now, calendar: cal)
+    func report(_ m: [Message], _ tools: [ToolCall] = [], prompts: [TurnStart] = []) -> WhyPageReport {
+        WhyPageReport(messages: m, titles: [:], tools: tools, prompts: prompts, now: now, calendar: cal)
     }
 
     @Test func enPahaliBes() {
@@ -132,10 +132,16 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
                             .init(name: "Read", tokens: 136), .init(name: "Other", tokens: 54)] && s.images == 2)
     }
 
-    @Test func kullanilmayanMCP() {
-        let r = report([m("a", TokenCounts(input: 1))], [call("mcp__kullanilan__x", 1, sub: true), call("mcp__eski__x", 1, days: -8)],
-                       mcp: ["a": ["kullanilan", "eski", "bos", "ccd_host", "00000000-0000-4000-8000-000000000000"], "gecen": ["baska"]])
-        #expect(r.unusedMCPs == ["bos", "eski"])
+    @Test func enPahaliTur() {
+        let msgs = [m("a", TokenCounts(input: 400_000)), m("a", TokenCounts(input: 1_000_000), sub: true, plus: 60), // $5.60
+                    m("a", TokenCounts(input: 1_000_000), plus: 400), m("b", TokenCounts(input: 1_200_000))]
+        let r = report(msgs, prompts: [TurnStart(chatID: "a", time: t, next: t + 300), TurnStart(chatID: "a", time: t + 300, next: nil),
+                                       TurnStart(chatID: "b", time: t, next: nil)])
+        let turn = try! #require(r.topTurn)
+        #expect(turn.chatID == "a" && abs(turn.cost - 5.6) < 1e-9)
+        #expect(turn.detail == "Tue 13:00 · 2 steps in 1 min at 400k context")
+        #expect(turn.tip.text.hasSuffix("This one was in p, Tue 24 Nov, 13:00–13:01."))
+        #expect(report(msgs).topTurn == nil)
     }
 
     @Test func nedenCumleleri() {

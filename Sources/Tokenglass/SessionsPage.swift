@@ -27,12 +27,7 @@ struct SessionsPage: View {
                     detail(s)
                 }
                 .padding(.top, 16)
-                if !r.unusedMCPs.isEmpty {
-                    Text("Loaded this week but never called: \(r.unusedMCPs.joined(separator: ", "))")
-                        .font(.system(size: 13)).foregroundStyle(Style.soft).lineLimit(1).truncationMode(.tail)
-                        .help(r.unusedMCPs.joined(separator: ", "))
-                        .padding(.top, 16)
-                }
+                if let t = r.topTurn { turn(t).padding(.top, 16) }
             }
         }
     }
@@ -100,6 +95,23 @@ struct SessionsPage: View {
         .buttonStyle(.plain)
         .help(s.title ?? "")
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Tur listedeki bir sohbetteyse tıklayınca o seçilir.
+    private func turn(_ t: WhyPageReport.Turn) -> some View {
+        let listed = r.sessions.contains { $0.id == t.chatID }
+        return HStack(spacing: 6) {
+            Text("Most expensive turn").foregroundStyle(Style.soft)
+            Text(Format.dollars(t.cost)).bold()
+            Text("in").foregroundStyle(Style.soft)
+            Text(t.title ?? "an untitled session").bold().lineLimit(1).truncationMode(.middle)
+            Text("· " + t.detail).foregroundStyle(Style.soft).fixedSize()
+        }
+        .font(.system(size: 15))
+        .accessibilityElement(children: .combine)
+        .tip(t.tip)
+        .onTapGesture { if listed { selected = t.chatID } }
+        .accessibilityAddTraits(listed ? .isButton : [])
     }
 
     private func when(_ d: Date) -> String {

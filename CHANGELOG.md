@@ -7,6 +7,7 @@ All releases: https://github.com/replikduplik/tokenglass/releases
 - **Today window shows its hours**: each glass says which hours it covers, like 00:00–16:00, and two buttons switch yesterday between **Until** the current time and the **Whole day**
 - **Claude at work** on the Rhythm page: how long Claude spent answering you in the last 7 days, from each message you sent to its last reply. Parallel sessions count once. The first launch after updating rereads your logs once to fill it in
 - The Rhythm page's "Last 4 weeks" label no longer overlaps the "Usual" mark at midnight
+- **Most expensive turn** on the Why page: the single message that cost the most this week, with its session, time, steps and context. Hover it for the project and the full time. It replaces the "Loaded this week but never called" line; **Add-ons** still shows which add-ons were never called
 
 ## [0.9.1] — 2026-12-04
 

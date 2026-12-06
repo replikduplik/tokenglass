@@ -135,6 +135,8 @@ func msg(_ id: String, out: Int = 10, req: String? = "r", cwd: String = "/p/a", 
         let t = { Date(timeIntervalSince1970: 1_794_304_800 + $0) } // 2026-11-10 10:00:00Z
         #expect(try s.store.turns(from: t(0), to: t(3600)) == [t(0)...t(60), t(300)...t(330)])
         #expect(try s.store.turns(from: t(1), to: t(3600)) == [t(300)...t(330)])
+        #expect(try s.store.turnStarts(from: t(0), to: t(3600)) == [TurnStart(chatID: "s1", time: t(0), next: t(300)),
+                                                                    TurnStart(chatID: "s1", time: t(300), next: nil)])
     }
 
     @Test func limitOlayiOkunur() throws {

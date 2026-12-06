@@ -47,6 +47,16 @@ public struct WhyPageReport: Equatable, Sendable {
         }
     }
 
+    /// Bir istem ve Claude'un ona cevap verene kadarki bütün adımları, alt ajanlar dahil.
+    public struct Turn: Equatable, Sendable {
+        public var chatID: String
+        public var title: String?
+        public var cost: Double
+        /// "Wed 14:40 · 56 steps in 14 min at 280k context"
+        public var detail: String
+        public var tip: Tip
+    }
+
     /// Ölçüldü: tek araçlı adımlarda bir sonraki istemin büyümesi (1.796 adım, araca ve boya göre 2,0–2,3).
     public static let charsPerToken = 2.2
     static func tokens(_ chars: Int) -> Int { Int(Double(chars) / charsPerToken) }
@@ -57,17 +67,19 @@ public struct WhyPageReport: Equatable, Sendable {
     public var sessions: [Session] = []
     /// Tutarı olan bütün sohbetler.
     public var sessionCount = 0
-    /// Bu haftanın sohbetlerinde yüklü ama hiç çağrılmamış, kullanıcının eklediği MCP'ler.
-    public var unusedMCPs: [String] = []
+    /// Bu haftanın en pahalı turu; istem kaydı yoksa nil.
+    public var topTurn: Turn?
     public var unpricedMessages = 0
 
     public var topCost: Double { sessions.reduce(0) { $0 + $1.costs.total } }
 
-    public init(messages: [Message], titles: [String: String], tools: [ToolCall], mcpLoads: [String: Set<String>], now: Date,
+    public init(messages: [Message], titles: [String: String], tools: [ToolCall], prompts: [TurnStart] = [], now: Date,
                 calendar: Calendar = .current, prices: PriceTable = .builtin) {
         let start = calendar.date(byAdding: .day, value: 7, to: WeekReport.start(for: now, calendar: calendar))!
         var chats: [String: Session] = [:]
+        var steps: [String: [Message]] = [:]
         for m in messages where m.time >= start && m.time <= now {
+            if !m.isExtra { steps[m.chatID, default: []].append(m) }
             var s = chats[m.chatID] ?? Session(id: m.chatID, title: titles[m.chatID],
                                                project: ProjectName.display(m.project), start: m.time)
             if prices.cost(of: m) == nil, !m.isExtra { unpricedMessages += 1 }
@@ -95,9 +107,24 @@ public struct WhyPageReport: Equatable, Sendable {
             if rest > 0 { s.tools.append(Tool(name: "Other", tokens: rest)) }
             return s
         }
-        let loaded = mcpLoads.filter { chats[$0.key] != nil }.values.reduce(into: Set<String>()) { $0.formUnion($1) }
-        let called = Set(week.compactMap { ToolName.server($0.name) })
-        unusedMCPs = loaded.subtracting(called).filter { !ToolName.isBuiltIn($0) }.sorted()
+        var top: (p: TurnStart, steps: [Message], cost: Double)?
+        for p in prompts where p.time >= start && p.time <= now {
+            let ms = steps[p.chatID, default: []].filter { $0.time >= p.time && $0.time < p.next ?? .distantFuture }
+            let cost = ms.reduce(0) { $0 + (prices.cost(of: $1) ?? 0) }
+            if cost > top?.cost ?? 0 { top = (p, ms, cost) }
+        }
+        if let (p, ms, cost) = top {
+            let end = ms.map(\.time).max()!, minutes = Int((end.timeIntervalSince(p.time) / 60).rounded())
+            let length = minutes == 0 ? "under a minute" : minutes < 60 ? "\(minutes) min" : RhythmPageReport.minutes(minutes)
+            let peak = ms.filter { !$0.isSubagent }.map(\.tokens.prompt).max() ?? 0
+            let c = calendar.dateComponents([.weekday, .day, .month], from: p.time)
+            let day = dayNames[(c.weekday! + 5) % 7], clock = Format.clock(p.time, calendar: calendar)
+            topTurn = Turn(chatID: p.chatID, title: titles[p.chatID], cost: cost,
+                           detail: "\(day) \(clock) · \(Format.count(ms.count, "step")) in \(length) at \(Format.tokens(peak)) context",
+                           tip: Tip("Most expensive turn", "One message you sent and everything Claude did until its last reply, subagents included. "
+                                    + "This one was in \(ProjectName.display(ms[0].project)), \(day) \(c.day!) \(monthNames[c.month! - 1]), "
+                                    + "\(clock)–\(Format.clock(end, calendar: calendar))."))
+        }
     }
 
     public var headline: String {

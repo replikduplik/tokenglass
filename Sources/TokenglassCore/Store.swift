@@ -25,6 +25,13 @@ public struct ToolCall: Equatable, Sendable {
     public var images: Int
 }
 
+/// Turu başlatan istem; `next`: aynı sohbetteki bir sonraki.
+public struct TurnStart: Equatable, Sendable {
+    public var chatID: String
+    public var time: Date
+    public var next: Date?
+}
+
 public struct LimitEvent: Equatable, Sendable {
     public var at: Date
     public var resetsAt: Date
@@ -352,6 +359,16 @@ public final class Store: Sendable {
         }.compactMap { r in
             (r["end"] as Double?).map { Date(timeIntervalSince1970: r["start"])...Date(timeIntervalSince1970: $0) }
         }
+    }
+
+    public func turnStarts(from: Date, to: Date) throws -> [TurnStart] {
+        try db.read {
+            try Row.fetchAll($0, sql: """
+                SELECT * FROM (SELECT chat, time, lead(time) OVER (PARTITION BY chat ORDER BY time) AS next FROM prompt)
+                WHERE time >= ? AND time <= ? ORDER BY time
+                """, arguments: [from.timeIntervalSince1970, to.timeIntervalSince1970])
+        }.map { TurnStart(chatID: $0["chat"], time: Date(timeIntervalSince1970: $0["time"]),
+                          next: ($0["next"] as Double?).map { Date(timeIntervalSince1970: $0) }) }
     }
 
     /// Makinesi bilinen sohbetler.
