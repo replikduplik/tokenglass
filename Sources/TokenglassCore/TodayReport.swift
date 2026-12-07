@@ -7,6 +7,8 @@ public struct TodayReport: Equatable, Sendable {
     public struct Project: Equatable, Sendable, Identifiable {
         public var name: String
         public var summary: Summary
+        /// Sessions with usage today; Month leaves it at 0.
+        public var chats = 0
         public var id: String { name }
     }
 
@@ -40,11 +42,13 @@ public struct TodayReport: Equatable, Sendable {
         let yesterdayStart = calendar.startOfDay(for: yesterdayNow)
         var byProject: [String: Summary] = [:]
         var chats = Set<String>()
+        var projectChats: [String: Set<String>] = [:]
         for m in messages {
             if m.time >= start, m.time <= now {
                 today.add(m, prices)
                 chats.insert(m.chatID)
                 byProject[ProjectName.display(m.project), default: Summary()].add(m, prices)
+                projectChats[ProjectName.display(m.project), default: []].insert(m.chatID)
                 costs.add(m, prices)
             } else if m.time >= yesterdayStart, m.time <= yesterdayNow {
                 yesterday.add(m, prices)
@@ -64,7 +68,7 @@ public struct TodayReport: Equatable, Sendable {
             }
             usual = totals.sorted()[days.count / 2]
         }
-        projects = byProject.map { Project(name: $0.key, summary: $0.value) }
+        projects = byProject.map { Project(name: $0.key, summary: $0.value, chats: projectChats[$0.key]?.count ?? 0) }
             .sorted { ($1.summary.tokens.total, $0.name) < ($0.summary.tokens.total, $1.name) }
     }
 
@@ -93,6 +97,24 @@ extension TodayReport {
         guard let pace else { return "You usually have no usage by now" }
         let label = switch pace { case .calm: "Quiet day"; case .usual: "On pace"; case .busy: "Busy day" }
         return "\(label): \(Self.comparison(t, usual, "your usual by now"))"
+    }
+
+    /// The pill under the total and the words beside it: "↑ 43% above usual" + "for this time of day". Same at every hour.
+    public var headline: (pill: String, note: String?) {
+        let t = today.tokens.total
+        if t == 0 { return ("No usage yet today", nil) }
+        guard let usual else {
+            let y = yesterday.tokens.total
+            return y > 0 ? (Self.shift(t, y, "yesterday"), "by this time") : ("No usage", "by this time yesterday")
+        }
+        return usual > 0 ? (Self.shift(t, usual, "usual"), "for this time of day") : ("Usually none", "by this time of day")
+    }
+
+    static func shift(_ t: Int, _ base: Int, _ name: String) -> String {
+        let c = Format.change(t, from: base) ?? ""
+        if c == "same" { return "Same as \(name)" }
+        if c.hasSuffix("×") { return "\(c) \(name)" }
+        return "\(c) \(c.hasPrefix("↓") ? "below" : "above") \(name)"
     }
 
     /// Hükmün dayanağı; hüküm ya da kıyas varken gösterilir.
@@ -165,6 +187,16 @@ public enum Format {
 
     /// 1 session · 2 sessions
     public static func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+
+    /// Change against an earlier value: ↑ 39% · ↓ 43% · same · 2.3×. Nil when there is nothing to compare with.
+    public static func change(_ now: Int, from before: Int) -> String? {
+        guard before > 0 else { return nil }
+        let ratio = Double(now) / Double(before)
+        if ratio >= 1.995 { return (ratio < 10 ? String(format: "%.1f", ratio) : "\(Int(ratio.rounded()))") + "×" }
+        // Never "100%" down while there is usage.
+        let p = min(now > 0 ? 99 : 100, Int((abs(1 - ratio) * 100).rounded()))
+        return p == 0 ? "same" : "\(ratio < 1 ? "↓" : "↑") \(p)%"
+    }
 
     public static func unpriced(_ n: Int) -> String { count(n, "step") + " with unknown price, not included in $" }
 

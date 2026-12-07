@@ -93,6 +93,41 @@ import Testing
         #expect(report(1, [10, 10, 10, 10, 10, 10, 10], hour: 9).usual == 10)
     }
 
+    @Test func changeAgainstEarlierValue() {
+        #expect(Format.change(81_400_000, from: 58_600_000) == "↑ 39%")
+        #expect(Format.change(1_300_000, from: 2_300_000) == "↓ 43%")
+        #expect(Format.change(459_000, from: 461_000) == "same")
+        #expect(Format.change(230, from: 100) == "2.3×")
+        #expect(Format.change(1, from: 1000) == "↓ 99%")
+        #expect(Format.change(0, from: 1000) == "↓ 100%")
+        #expect(Format.change(5, from: 0) == nil)
+    }
+
+    @Test func headlineIsTheSameAtEveryHour() {
+        let w = [Int](repeating: 100, count: 7)
+        for hour in [10, 14, 15, 22] {
+            let h = report(143, w, hour: hour).headline
+            #expect(h.pill == "↑ 43% above usual" && h.note == "for this time of day")
+        }
+        #expect(report(57, w).headline.pill == "↓ 43% below usual")
+        #expect(report(100, w).headline.pill == "Same as usual")
+        #expect(report(230, w).headline.pill == "2.3× usual")
+        #expect(report(0, w).headline.pill == "No usage yet today" && report(0, w).headline.note == nil)
+        #expect(report(5, [0, 0, 0, 0, 0, 0, 0]).headline.pill == "Usually none")
+        let y = report(10, [100], history: 1).headline
+        #expect(y.pill == "↓ 90% below yesterday" && y.note == "by this time")
+        #expect(report(5, [0], history: 1).headline.pill == "No usage")
+    }
+
+    @Test func sessionsPerProject() {
+        let r = TodayReport(messages: [
+            at("2026-11-10T10:00:00Z", chat: "a", TokenCounts(input: 1)),
+            at("2026-11-10T10:01:00Z", chat: "b", TokenCounts(input: 1)),
+            at("2026-11-10T10:02:00Z", chat: "b", TokenCounts(input: 1)),
+        ], first: nil, now: now, calendar: cal)
+        #expect(r.projects.map(\.chats) == [2] && r.chatCount == 2)
+    }
+
     @Test func erkenSaatteHukumYok() {
         let w = [Int](repeating: 7_600_000, count: 7)
         #expect(report(9_000_000, w, hour: 14).answer == "9.0M so far, usually 7.6M by now" && report(9_000_000, w, hour: 14).pace == nil)

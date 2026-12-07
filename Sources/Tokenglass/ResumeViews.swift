@@ -83,13 +83,13 @@ struct ResumeLine: View {
                 if r.live.contains(where: \.isBig) { WarningMark() }
                 Text(verbatim: parts.joined(separator: " · "))
                 Spacer(minLength: 8)
-                Text("Resume").foregroundStyle(Style.soft)
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium)).foregroundStyle(Style.soft)
+                Text("Resume").fontWeight(.semibold).foregroundStyle(Style.text)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Style.text)
             }
             .font(.system(size: 13))
             .foregroundStyle(Style.link)
-            .padding(.horizontal, 10)
-            .frame(height: 32)
+            .padding(.horizontal, 12)
+            .frame(height: 40)
             .background(Style.tile, in: .rect(cornerRadius: 10))
             .contentShape(.rect)
         }
