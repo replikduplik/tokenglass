@@ -114,7 +114,7 @@ struct TodayPanel: View {
                         Text(row.name)
                         Spacer(minLength: 8)
                         Text(Format.tokens(row.tokens)).foregroundStyle(soft).frame(width: 52, alignment: .trailing)
-                        Text(Format.dollars(row.cost)).fontWeight(.semibold).frame(width: 56, alignment: .trailing)
+                        Text(Format.dollars(row.cost)).fontWeight(.semibold).fixedSize().frame(minWidth: 56, alignment: .trailing)
                         if before > 0 {
                             Text(Format.change(row.tokens, from: row.before) ?? "new")
                                 .font(.system(size: 12)).foregroundStyle(soft).frame(width: 56, alignment: .trailing)
@@ -128,7 +128,7 @@ struct TodayPanel: View {
                 }
             }
             if before > 0 {
-                Text("arrows compare tokens with yesterday")
+                Text("last column: tokens against yesterday")
                     .font(.system(size: 11)).foregroundStyle(soft)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }

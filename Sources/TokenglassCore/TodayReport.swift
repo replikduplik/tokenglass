@@ -81,25 +81,7 @@ public struct TodayReport: Equatable, Sendable {
 }
 
 extension TodayReport {
-    /// Bugün sekmesinin cevap cümlesi.
-    public var answer: String {
-        let t = today.tokens.total
-        if t == 0 { return "No usage yet today" }
-        guard let usual else {
-            // Geçmiş 7 günden az: hüküm yok, yalnız dünle kıyas.
-            let y = yesterday.tokens.total
-            guard y > 0 else { return "No usage by this time yesterday" }
-            return Self.capitalized(Self.comparison(t, y, "yesterday by now"))
-        }
-        if hour < Self.verdictHour {
-            return "\(Format.tokens(t)) so far, usually \(usual > 0 ? Format.tokens(usual) : "none") by now"
-        }
-        guard let pace else { return "You usually have no usage by now" }
-        let label = switch pace { case .calm: "Quiet day"; case .usual: "On pace"; case .busy: "Busy day" }
-        return "\(label): \(Self.comparison(t, usual, "your usual by now"))"
-    }
-
-    /// The pill under the total and the words beside it: "↑ 43% above usual" + "for this time of day". Same at every hour.
+    /// The pill under the total and the words beside it: "↑ 43% above usual" + "for this time of day". Before `verdictHour` only the usual, no verdict.
     public var headline: (pill: String, note: String?) {
         let t = today.tokens.total
         if t == 0 { return ("No usage yet today", nil) }
@@ -107,7 +89,8 @@ extension TodayReport {
             let y = yesterday.tokens.total
             return y > 0 ? (Self.shift(t, y, "yesterday"), "by this time") : ("No usage", "by this time yesterday")
         }
-        return usual > 0 ? (Self.shift(t, usual, "usual"), "for this time of day") : ("Usually none", "by this time of day")
+        if usual == 0 || hour < Self.verdictHour { return ("Usually \(usual > 0 ? Format.tokens(usual) : "none")", "by this time of day") }
+        return (Self.shift(t, usual, "usual"), "for this time of day")
     }
 
     static func shift(_ t: Int, _ base: Int, _ name: String) -> String {

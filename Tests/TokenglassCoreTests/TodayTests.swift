@@ -70,20 +70,10 @@ import Testing
         return TodayReport(messages: m, first: day(history, 9), now: day(0, hour), calendar: cal)
     }
 
-    @Test(arguments: [(0, "No usage yet today"), (1, "Quiet day: 99% below your usual by now"), (74, "Quiet day: 26% below your usual by now"),
-                      (75, "On pace: 25% below your usual by now"), (100, "On pace: same as your usual by now"),
-                      (125, "On pace: 25% above your usual by now"), (150, "Busy day: 50% above your usual by now"),
-                      (199, "Busy day: 99% above your usual by now"), (200, "Busy day: 2.0× your usual by now"),
-                      (1234, "Busy day: 12× your usual by now")])
-    func cevapCumlesi(today: Int, text: String) {
-        // Ortanca 100; dünün aşırılığı hükmü değiştirmez.
-        #expect(report(today, [9000, 100, 100, 100, 5, 5, 200]).answer == text)
-    }
-
     @Test func ortancaBosGunlerDahil() {
         #expect(report(1, [10, 20, 30, 0, 0, 40, 50]).usual == 20)
         let r = report(1, [0, 0, 0, 0, 10, 10, 10])
-        #expect(r.usual == 0 && r.pace == nil && r.answer == "You usually have no usage by now")
+        #expect(r.usual == 0 && r.pace == nil)
         #expect(report(1, [0, 0, 0, 0, 10, 10, 10, 90, 90]).usual == 0) // sekizinci gün sayılmaz
     }
 
@@ -103,12 +93,14 @@ import Testing
         #expect(Format.change(5, from: 0) == nil)
     }
 
-    @Test func headlineIsTheSameAtEveryHour() {
+    @Test func headline() {
         let w = [Int](repeating: 100, count: 7)
-        for hour in [10, 14, 15, 22] {
+        for hour in [15, 22] {
             let h = report(143, w, hour: hour).headline
             #expect(h.pill == "↑ 43% above usual" && h.note == "for this time of day")
         }
+        // Before 15:00 no verdict, only the usual.
+        #expect(report(143, w, hour: 14).headline.pill == "Usually 100" && report(143, w, hour: 14).headline.note == "by this time of day")
         #expect(report(57, w).headline.pill == "↓ 43% below usual")
         #expect(report(100, w).headline.pill == "Same as usual")
         #expect(report(230, w).headline.pill == "2.3× usual")
@@ -130,18 +122,17 @@ import Testing
 
     @Test func erkenSaatteHukumYok() {
         let w = [Int](repeating: 7_600_000, count: 7)
-        #expect(report(9_000_000, w, hour: 14).answer == "9.0M so far, usually 7.6M by now" && report(9_000_000, w, hour: 14).pace == nil)
-        #expect(report(99, [0, 0, 0, 0, 0, 0, 0], hour: 14).answer == "99 so far, usually none by now")
+        #expect(report(9_000_000, w, hour: 14).headline.pill == "Usually 7.6M" && report(9_000_000, w, hour: 14).pace == nil)
+        #expect(report(99, [0, 0, 0, 0, 0, 0, 0], hour: 14).headline.pill == "Usually none")
         #expect(report(90_000_000, w, hour: 15).pace == .busy && report(0, w, hour: 15).pace == nil)
     }
 
     /// Kayıt 7 tam günü kapsamıyorsa dünle kıyas, hükümsüz.
     @Test func azGecmis() {
         let r = report(10, [100, 100, 100, 100, 100, 100, 100], history: 7)
-        #expect(r.usual == nil && r.pace == nil && r.answer == "90% below yesterday by now")
+        #expect(r.usual == nil && r.pace == nil && r.headline.pill == "↓ 90% below yesterday")
         #expect(report(10, [100], history: 8).usual == 0)
-        #expect(report(100, [100], history: 1).answer == "Same as yesterday by now")
-        #expect(report(200, [100], history: 1).answer == "2.0× yesterday by now")
-        #expect(report(5, [0], history: 1).answer == "No usage by this time yesterday")
+        #expect(report(100, [100], history: 1).headline.pill == "Same as yesterday")
+        #expect(report(200, [100], history: 1).headline.pill == "2.0× yesterday")
     }
 }
