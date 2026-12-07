@@ -2,6 +2,13 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [1.1] — 2026-12-07
+
+- **A clearer Today panel** (thanks, Tuğberk): a pill under the total says how today compares with your usual day, and bars show today, usual and yesterday up to this time on one scale. Before 15:00 it only says what's usual by now, since mornings don't predict the day
+- **Where the cost went**: one bar splits today's cost into input, output and cache read, with a row each for tokens, cost and the change against yesterday
+- Each project on Today shows its session status and how many sessions it had today, with the cost beside it. **Resume** moves below the list
+- On the Month page, a month with a single project no longer draws a full-width bar
+
 ## [1.0] — 2026-12-07
 
 Tokenglass 1.0. Your history and settings carry over from 0.9.
