@@ -2,7 +2,9 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
-## [Unreleased]
+## [1.0] — 2026-12-07
+
+Tokenglass 1.0. Your history and settings carry over from 0.9.
 
 - **Today window shows its hours**: each glass says which hours it covers, like 00:00–16:00, and two buttons switch yesterday between **Until** the current time and the **Whole day**
 - **Claude at work** on the Rhythm page: how long Claude spent answering you in the last 7 days, from each message you sent to its last reply. Parallel sessions count once. The first launch after updating rereads your logs once to fill it in

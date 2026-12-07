@@ -31,9 +31,9 @@ Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automati
 
 - **Today**: tokens and estimated cost so far, compared with your usual day, by project. Live sessions show how long their cache stays warm, cold ones what resuming would cost.
 - **Week**: this week against last week, day by day.
-- **Month**: a calendar of the month, your projects and which models the cost went to.
-- **Rhythm**: the hours you use Claude Code, whether you hit a rate limit, and a profile for your habits, like Double Shift or Night Owl.
-- **Why**: what the cost went to: cache reads, new context or Claude's output, and what the MCP servers, plugins and skills your sessions load cost just by being there.
+- **Month**: a calendar of the month, your projects, which models the cost went to, and how the month compares with your plan's price.
+- **Rhythm**: the hours you use Claude Code, whether you hit a rate limit, how long Claude spent answering you, and a profile for your habits, like Double Shift or Night Owl.
+- **Why**: what the cost went to: cache reads, new context or Claude's output, and what the MCP servers, plugins and skills your sessions load cost just by being there. It also shows the week's most expensive message.
 - **Limit warnings**: enter your five-hour % from Claude's Settings once. When your pace would fill the limit before it resets, the panel tells you when, and a notification tells you once per window.
 - **Your history stays**: Claude Code deletes old logs, by default after 30 days. Tokenglass keeps its own record on your Mac, so you can look back at months whose logs are gone.
 
