@@ -40,7 +40,7 @@ public struct WeekReport: Equatable, Sendable {
     public static func start(for now: Date, calendar: Calendar = .current) -> Date {
         let today = calendar.startOfDay(for: now)
         let sinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
-        return calendar.adding(days: -sinceMonday - 7, to: today)
+        return calendar.startOfDay(adding: -sinceMonday - 7, to: today)
     }
 
     public var peak: Int { days.map { max($0.this.tokens.total, $0.last.tokens.total) }.max() ?? 0 }
@@ -54,6 +54,9 @@ extension TokenCounts {
 extension Calendar {
     /// Gün ya da ay eklemek pratikte boş dönmez; force unwrap yalnız burada.
     func adding(days: Int, to date: Date) -> Date { self.date(byAdding: .day, value: days, to: date)! }
+
+    /// Gün başından gün sayar. Gün 01:00'de başlıyorsa (saat gece yarısı ileri alınmış) saat taşınmaz.
+    func startOfDay(adding days: Int, to date: Date) -> Date { startOfDay(for: adding(days: days, to: date)) }
 
     func adding(months: Int, to date: Date) -> Date { self.date(byAdding: .month, value: months, to: date)! }
 

@@ -33,12 +33,12 @@ public struct RhythmPageReport: Equatable, Sendable {
 
     /// Gerekli en eski an: yedi günün her birinin kendi 28 günü vardır.
     public static func from(now: Date, calendar: Calendar = .current) -> Date {
-        calendar.adding(days: -33, to: calendar.startOfDay(for: now))
+        calendar.startOfDay(adding: -33, to: calendar.startOfDay(for: now))
     }
 
     /// Son yedi günün başı (bugün dahil).
     public static func weekStart(now: Date, calendar: Calendar = .current) -> Date {
-        calendar.adding(days: -6, to: calendar.startOfDay(for: now))
+        calendar.startOfDay(adding: -6, to: calendar.startOfDay(for: now))
     }
 
     /// `times`: kullanım anları (sıra ve tekrar önemsiz). `limited`: limite takılan oturumların başlangıçları.

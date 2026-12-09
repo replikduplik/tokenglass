@@ -34,6 +34,14 @@ import Testing
         #expect(RhythmPageReport.minutes(120) == "2h" && RhythmPageReport.minutes(5) == "5m")
     }
 
+    /// Havana'da 8 Mart 2026 pazar 01:00'de başlar; geriye sayılan günler yine gece yarısından başlamalı.
+    @Test func gunBasiSaatDegisiminde() {
+        let c = cal("America/Havana"), now = LogParser.date("2026-03-08T12:00:00Z")!
+        for d in [RhythmPageReport.weekStart(now: now, calendar: c), RhythmPageReport.from(now: now, calendar: c)] {
+            #expect(c.dateComponents([.hour, .minute], from: d) == DateComponents(hour: 0, minute: 0))
+        }
+    }
+
     @Test func tekDonem() {
         #expect(shown(5..<8) == .dawnPatrol)
         #expect(shown(8..<12) == .coffeeCoder)
