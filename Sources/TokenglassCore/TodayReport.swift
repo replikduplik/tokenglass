@@ -38,7 +38,7 @@ public struct TodayReport: Equatable, Sendable {
         hour = calendar.component(.hour, from: now)
         let start = calendar.startOfDay(for: now)
         // 24 saat çıkarmak yerine takvim: saat değişen günlerde de aynı duvar saati.
-        let yesterdayNow = calendar.date(byAdding: .day, value: -1, to: now)!
+        let yesterdayNow = calendar.adding(days: -1, to: now)
         let yesterdayStart = calendar.startOfDay(for: yesterdayNow)
         var byProject: [String: Summary] = [:]
         var chats = Set<String>()
@@ -57,7 +57,7 @@ public struct TodayReport: Equatable, Sendable {
         chatCount = chats.count
         machines = messages.filter { $0.time >= start && $0.time <= now }.machineParts(prices)
         let days = (1...Self.usualDays).map { back -> (from: Date, to: Date) in
-            let t = calendar.date(byAdding: .day, value: -back, to: now)!
+            let t = calendar.adding(days: -back, to: now)
             return (calendar.startOfDay(for: t), t)
         }
         // İlk kayıt günü yarımdır; yedi günün hepsi ondan sonra olmalı.

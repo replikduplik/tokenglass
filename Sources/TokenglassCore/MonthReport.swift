@@ -127,8 +127,8 @@ public struct MonthReport: Equatable, Sendable {
         var before = 0
         if let previous {
             // Önceki ayın aynı günü ve saati; o ay daha kısaysa tamamı.
-            let same = calendar.date(byAdding: .month, value: 1, to: calendar.date(byAdding: .month, value: -1, to: now)!) == now
-            let end = same ? calendar.date(byAdding: .month, value: -1, to: now)! : start
+            let same = calendar.adding(months: 1, to: calendar.adding(months: -1, to: now)) == now
+            let end = same ? calendar.adding(months: -1, to: now) : start
             before = messages.lazy.filter { $0.time >= previous.start && $0.time < start && $0.time <= end }.reduce(0) { $0 + $1.tokens.total }
         }
         m.answer = Self.answer(m, previous, before: before, calendar)
@@ -143,7 +143,7 @@ public struct MonthReport: Equatable, Sendable {
         var at = start(of: first, calendar: calendar)
         var rest = messages[...]
         while at < current {
-            let end = calendar.date(byAdding: .month, value: 1, to: at)!
+            let end = calendar.adding(months: 1, to: at)
             let own = rest.prefix { $0.time < end }
             rest = rest.dropFirst(own.count)
             var m = month(at, Array(own), first: first, now: now, calendar: calendar, prices: prices)
@@ -169,7 +169,7 @@ public struct MonthReport: Equatable, Sendable {
         let c = calendar.dateComponents([.year, .month], from: start)
         let firstDay = calendar.startOfDay(for: first), today = calendar.startOfDay(for: now)
         let count = calendar.range(of: .day, in: .month, for: start)!.count
-        let bounds = (0...count).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+        let bounds = calendar.dayBounds(from: start, count: count)
         var m = Month(start: start, name: "\(names[c.month! - 1]) \(c.year!)", isCurrent: false, isPartial: firstDay > start,
                       blanks: (calendar.component(.weekday, from: start) + 5) % 7,
                       days: (0..<count).map { i in

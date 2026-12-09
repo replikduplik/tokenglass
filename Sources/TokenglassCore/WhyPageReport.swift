@@ -75,7 +75,7 @@ public struct WhyPageReport: Equatable, Sendable {
 
     public init(messages: [Message], titles: [String: String], tools: [ToolCall], prompts: [TurnStart] = [], now: Date,
                 calendar: Calendar = .current, prices: PriceTable = .builtin) {
-        let start = calendar.date(byAdding: .day, value: 7, to: WeekReport.start(for: now, calendar: calendar))!
+        let start = calendar.adding(days: 7, to: WeekReport.start(for: now, calendar: calendar))
         var chats: [String: Session] = [:]
         var steps: [String: [Message]] = [:]
         for m in messages where m.time >= start && m.time <= now {

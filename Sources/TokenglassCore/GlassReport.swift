@@ -39,7 +39,7 @@ public struct GlassReport: Equatable, Sendable {
         self.now = now
         self.wholeYesterday = wholeYesterday
         let start = calendar.startOfDay(for: now)
-        let yesterdayNow = wholeYesterday ? start.addingTimeInterval(-0.001) : calendar.date(byAdding: .day, value: -1, to: now)!
+        let yesterdayNow = wholeYesterday ? start.addingTimeInterval(-0.001) : calendar.adding(days: -1, to: now)
         let yesterdayStart = calendar.startOfDay(for: yesterdayNow)
         var old: [String: [Message]] = [:], new: [String: [Message]] = [:]
         for m in messages {

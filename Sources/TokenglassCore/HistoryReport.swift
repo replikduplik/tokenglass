@@ -38,7 +38,7 @@ public struct HistoryReport: Equatable, Sendable {
         var start = monday(of: first, calendar: calendar)
         var before: ArraySlice<Message> = [], rest = messages[...]
         while start < current {
-            let end = calendar.date(byAdding: .day, value: 7, to: start)!
+            let end = calendar.adding(days: 7, to: start)
             let own = rest.prefix { $0.time < end }
             rest = rest.dropFirst(own.count)
             out.append(Week(start: start, name: range(start, calendar), isCurrent: false,
@@ -51,7 +51,7 @@ public struct HistoryReport: Equatable, Sendable {
     }
 
     public static func monday(of date: Date, calendar: Calendar = .current) -> Date {
-        calendar.date(byAdding: .day, value: 7, to: WeekReport.start(for: date, calendar: calendar))!
+        calendar.adding(days: 7, to: WeekReport.start(for: date, calendar: calendar))
     }
 
     /// Manşetteki fark bir sayı mı, yoksa kıyas anlamsız mı?
@@ -87,7 +87,7 @@ public struct HistoryReport: Equatable, Sendable {
     /// Nov 23–29 · Nov 30–Dec 6
     static func range(_ start: Date, _ calendar: Calendar) -> String {
         let a = calendar.dateComponents([.month, .day], from: start)
-        let b = calendar.dateComponents([.month, .day], from: calendar.date(byAdding: .day, value: 6, to: start)!)
+        let b = calendar.dateComponents([.month, .day], from: calendar.adding(days: 6, to: start))
         return "\(monthNames[a.month! - 1]) \(a.day!)–\(a.month == b.month ? "" : monthNames[b.month! - 1] + " ")\(b.day!)"
     }
 }

@@ -31,10 +31,10 @@ public struct RecapReport: Equatable, Sendable {
         self.calendar = calendar
         let start = WeekReport.start(for: now, calendar: calendar)
         self.start = start
-        end = calendar.date(byAdding: .day, value: 6, to: start)!
+        end = calendar.adding(days: 6, to: start)
         isMonday = calendar.component(.weekday, from: now) == 2
-        let beforeStart = calendar.date(byAdding: .day, value: -7, to: start)!
-        let bounds = (0...7).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+        let beforeStart = calendar.adding(days: -7, to: start)
+        let bounds = calendar.dayBounds(from: start, count: 7)
         var projects: [String: Double] = [:]
         for m in messages where m.time >= beforeStart && m.time < bounds[7] {
             if m.time < start { before.add(m, prices); continue }
@@ -51,7 +51,7 @@ public struct RecapReport: Equatable, Sendable {
         lastIsPartial = first > start
         beforeIsPartial = first > beforeStart
         let today = calendar.startOfDay(for: now)
-        func previous(_ d: Date) -> Date { calendar.date(byAdding: .day, value: -1, to: d)! }
+        func previous(_ d: Date) -> Date { calendar.adding(days: -1, to: d) }
         var d = active.contains(today) ? today : previous(today)
         while active.contains(d) {
             streak += 1
@@ -62,7 +62,7 @@ public struct RecapReport: Equatable, Sendable {
 
     /// Mesajların okunacağı an: önceki haftanın pazartesisi.
     public static func from(now: Date, calendar: Calendar = .current) -> Date {
-        calendar.date(byAdding: .day, value: -7, to: WeekReport.start(for: now, calendar: calendar))!
+        calendar.adding(days: -7, to: WeekReport.start(for: now, calendar: calendar))
     }
 
     public var activeDays: Int { days.count { $0 > 0 } }

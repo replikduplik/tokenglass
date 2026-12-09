@@ -31,7 +31,7 @@ public struct SessionReport: Equatable, Sendable {
     public init(messages: [Message], limits: [LimitEvent], now: Date,
                 calendar: Calendar = .current, prices: PriceTable = .builtin) {
         let start = WeekReport.start(for: now, calendar: calendar)
-        let bounds = (0...14).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+        let bounds = calendar.dayBounds(from: start, count: 14)
         days = (0..<7).map { Day(id: $0, isFuture: bounds[7 + $0] > now) }
         let seen = messages.filter { $0.time <= now }
         for w in UsageWindow.build(seen, limits: limits.filter { $0.at <= now }) {

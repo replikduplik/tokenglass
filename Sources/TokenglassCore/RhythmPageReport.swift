@@ -33,12 +33,12 @@ public struct RhythmPageReport: Equatable, Sendable {
 
     /// Gerekli en eski an: yedi günün her birinin kendi 28 günü vardır.
     public static func from(now: Date, calendar: Calendar = .current) -> Date {
-        calendar.date(byAdding: .day, value: -33, to: calendar.startOfDay(for: now))!
+        calendar.adding(days: -33, to: calendar.startOfDay(for: now))
     }
 
     /// Son yedi günün başı (bugün dahil).
     public static func weekStart(now: Date, calendar: Calendar = .current) -> Date {
-        calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
+        calendar.adding(days: -6, to: calendar.startOfDay(for: now))
     }
 
     /// `times`: kullanım anları (sıra ve tekrar önemsiz). `limited`: limite takılan oturumların başlangıçları.
@@ -97,7 +97,7 @@ public struct RhythmPageReport: Equatable, Sendable {
             let l = all.last { $0.count == best }!
             longest = Self.duration(l.count)
             func date(_ i: Int) -> String {
-                let c = calendar.dateComponents([.day, .month], from: calendar.date(byAdding: .day, value: i, to: monday)!)
+                let c = calendar.dateComponents([.day, .month], from: calendar.adding(days: i, to: monday))
                 return "\(dayNames[i % 7]) \(c.day!) \(monthNames[c.month! - 1])"
             }
             let a = l.start / 96, b = (l.end - 1) / 96, end = Self.clock(l.end - b * 96)

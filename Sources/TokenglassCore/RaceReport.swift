@@ -45,8 +45,8 @@ public struct RaceReport: Equatable, Sendable {
     /// `week`: yarışan haftanın pazartesisi; nil = `now` anındaki hafta. Bitmiş hafta bütünüyle, öncekinin tamamıyla yarışır.
     public init(messages: [Message], now: Date, week: Date? = nil, calendar: Calendar = .current, prices: PriceTable = .builtin) {
         self.now = now
-        let start = week.map { calendar.date(byAdding: .day, value: -7, to: $0)! } ?? WeekReport.start(for: now, calendar: calendar)
-        let bounds = (0...14).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+        let start = week.map { calendar.adding(days: -7, to: $0) } ?? WeekReport.start(for: now, calendar: calendar)
+        let bounds = calendar.dayBounds(from: start, count: 14)
         /// Takvim gününe göre konum: saat değişen günde bile her gün 1 birim.
         func place(_ t: Date) -> Double? {
             guard let i = bounds.lastIndex(where: { $0 <= t }), i < 14 else { return nil }

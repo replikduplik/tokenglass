@@ -46,7 +46,7 @@ public struct RhythmReport: Equatable, Sendable {
 
     public init(sessions: SessionReport, messages: [Message], now: Date, calendar: Calendar = .current) {
         let start = WeekReport.start(for: now, calendar: calendar)
-        let bounds = (0...14).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+        let bounds = calendar.dayBounds(from: start, count: 14)
         today = (calendar.component(.weekday, from: now) + 5) % 7
         elapsedSlots = today * 24 + calendar.component(.hour, from: now) + 1
         (windows, lastWindows) = (sessions.thisCount, sessions.lastCount)

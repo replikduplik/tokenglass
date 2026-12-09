@@ -38,7 +38,8 @@ final class PanelModel {
     let limits = LimitWarnings()
     private let reader = Reader()
     private var loop: Task<Void, Never>?
-    private var refreshing = false
+    /// Süren tarama; bitmesini beklemek isteyen ona `await` eder.
+    private var running: Task<Void, Never>?
 
     func start() {
         guard loop == nil else { return }
@@ -65,9 +66,14 @@ final class PanelModel {
     }
 
     func refresh(at now: Date? = nil) async {
-        guard !refreshing else { return }
-        refreshing = true
-        defer { refreshing = false }
+        guard running == nil else { return }
+        // running görev bitmeden boşalır: bekleyen biri bitmiş göreve yeniden takılmaz.
+        let task = Task { await load(at: now); running = nil }
+        running = task
+        await task.value
+    }
+
+    private func load(at now: Date?) async {
         do {
             let (d, failed) = try await reader.read(at: now)
             data = d
@@ -86,7 +92,7 @@ final class PanelModel {
 
     /// Süren tarama yeni klasörü ya da içe aktarılanı görmemiş olabilir.
     private func refreshAgain() async {
-        while refreshing { try? await Task.sleep(for: .milliseconds(50)) }
+        while let running { await running.value }
         await refresh()
     }
 

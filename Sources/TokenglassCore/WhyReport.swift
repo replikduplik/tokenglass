@@ -30,7 +30,7 @@ public struct WhyReport: Equatable, Sendable {
     public init(messages: [Message], titles: [String: String], chatStarts: [String: Date], now: Date,
                 calendar: Calendar = .current, prices: PriceTable = .builtin) {
         let lastStart = WeekReport.start(for: now, calendar: calendar)
-        let start = calendar.date(byAdding: .day, value: 7, to: lastStart)!
+        let start = calendar.adding(days: 7, to: lastStart)
         var total = 0.0, long = 0.0, lastTotal = 0.0, lastLong = 0.0
         var byChat: [String: Chat] = [:]
         var openings: [String: (time: Date, load: Int)] = [:]

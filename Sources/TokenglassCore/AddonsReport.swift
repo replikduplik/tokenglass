@@ -139,7 +139,7 @@ public struct AddonsReport: Sendable {
 
     public init(messages: [Message], loads: [AddonLoad], uses: [String: Set<String>], tools: [ToolCall], config: AddonConfig,
                 now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
-        let start = calendar.date(byAdding: .day, value: 7, to: WeekReport.start(for: now, calendar: calendar))!
+        let start = calendar.adding(days: 7, to: WeekReport.start(for: now, calendar: calendar))
         var project: [String: String] = [:], read: [String: Double] = [:]
         for m in messages where m.time >= start && m.time <= now && !m.isSubagent && !m.isExtra {
             if project[m.chatID] == nil, let p = m.project { project[m.chatID] = p }
