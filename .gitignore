@@ -20,3 +20,4 @@ data.json
 /scripts/update-cask.sh
 /scripts/release-lib.sh
 /scripts/publish.sh
+/CLAUDE.local.md
