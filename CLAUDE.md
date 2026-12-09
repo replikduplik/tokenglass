@@ -4,7 +4,7 @@ macOS menu bar app that reads Claude Code logs and shows token usage. Swift 6, S
 
 ## Done means green
 
-Run `scripts/verify.sh` before you call a change done. It builds every target with warnings as errors, runs the tests and checks the rules below. Do not work around a failure; fix its cause.
+Run `scripts/verify.sh` before you call a change done. It builds every target with warnings as errors, runs the tests and checks the rules below. Do not work around a failure; fix its cause. For UI changes, also run the app (`scripts/app.sh`) and look at the change; verify does not see the UI.
 
 ## Layout
 
