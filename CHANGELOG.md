@@ -2,6 +2,12 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [1.1.1] — 2026-12-10
+
+- **Limit warnings follow Claude's own reset time** (thanks, @tberk): the card now asks for your 5-hour reset time next to the %, both from Claude → Settings → Usage. Usage outside Claude Code, like claude.ai or another computer, can start Claude's window earlier than the logs show. The reset time lines Tokenglass up with it, so the warning and the % used count the right window. Type the digits (1220 becomes 12:20) and add AM or PM. If you entered your % before, choose **Enter Limit % and Reset Again** from the gear once
+- Closing the limit card before entering a % no longer hides it until the next window: **Enter Limit % and Reset** is always in the gear menu while limit warnings are on
+- In time zones where clocks jump at midnight, like Havana, Santiago and Beirut, the week now starts at Monday 00:00 instead of 01:00
+
 ## [1.1] — 2026-12-07
 
 - **A clearer Today panel** (thanks, Tuğberk): a pill under the total says how today compares with your usual day, and bars show today, usual and yesterday up to this time on one scale. Before 15:00 it only says what's usual by now, since mornings don't predict the day
