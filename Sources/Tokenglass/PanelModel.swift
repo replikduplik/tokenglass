@@ -91,7 +91,7 @@ final class PanelModel {
     }
 
     /// Süren tarama yeni klasörü ya da içe aktarılanı görmemiş olabilir.
-    private func refreshAgain() async {
+    func refreshAgain() async {
         while let running { await running.value }
         await refresh()
     }
@@ -215,7 +215,8 @@ actor Reader {
         let heats = SessionHeat.sessions(messages, now: now, titles: titles, excluding: SSHSessions.standard.superseded())
         data.today.heat = SessionHeat.byProject(heats, now: now)
         data.today.resume = ResumeReport(heats, now: now, newStart: data.why.openingLoad)
-        data.limit = LimitForecast(messages: messages, limits: limits, now: now)
+        // Kullanıcının girdiği sıfırlanma yalnız uyarıyı hizalar; oturumlar ve "limite takıldı" işaretleri loglardan kalır.
+        data.limit = LimitForecast(messages: messages, limits: limits + [LimitEvent.load(from: .standard)].compactMap { $0 }, now: now)
         data.lastLimit = limits.last
         data.month.plan = Plan.read()
         return (data, failed)

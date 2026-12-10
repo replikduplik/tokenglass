@@ -21,10 +21,17 @@ public struct UsageWindow: Equatable, Sendable {
                 if let l = limits.first(where: {
                     $0.at >= w.start && $0.at < w.end && $0.resetsAt > $0.at && $0.resetsAt <= $0.at + length
                 }) {
-                    w.end = l.resetsAt
-                    w.start = l.resetsAt - length
-                    w.confirmed = true
-                    if let p = out.last, w.start < p.end { w.start = p.end }
+                    let serverStart = l.resetsAt - length
+                    if serverStart > m.time + 60 {
+                        // Sunucunun penceresi bu mesajdan sonra açılmış: mesaj, loglarda görünmeyen kullanımın
+                        // (claude.ai, başka cihaz) açtığı önceki pencerenin sonuna düşer. O pencere sunucununki açılınca biter.
+                        w.end = serverStart
+                    } else {
+                        w.end = l.resetsAt
+                        w.start = serverStart
+                        w.confirmed = true
+                        if let p = out.last, w.start < p.end { w.start = p.end }
+                    }
                 }
                 out.append(w)
             }

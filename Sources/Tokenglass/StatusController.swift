@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SwiftUI
+import TokenglassCore
 import UserNotifications
 
 /// Menü çubuğu düğmesi ve paneli. MenuBarExtra yerine elle: onun penceresi içerik
@@ -180,10 +181,11 @@ private struct PanelRoot: View {
     let installUpdate: () -> Void
     let resize: (CGFloat) -> Void
 
-    /// Görünen veri birkaç saniye eski olabilir: oran taze tutarla kurulur.
-    private func calibrate(_ percent: Int) {
+    /// Görünen veri birkaç saniye eski olabilir: pencere girilen sıfırlanmaya hizalanıp oran taze tutarla kurulur.
+    private func calibrate(_ percent: Int, _ reset: LimitEvent) {
+        model.limits.setReset(reset)
         Task {
-            await model.refresh()
+            await model.refreshAgain()
             model.limits.calibrate(percent, with: model.data?.limit)
         }
     }

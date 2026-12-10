@@ -37,6 +37,9 @@ final class LimitWarnings {
         return c.provisional && !hidden ? .low(c.percent) : nil
     }
 
+    /// Sıfırlanma önce kaydedilir: panel yeniden okununca pencere ona hizalanır, yüzde o pencerenin tutarıyla eşlenir.
+    func setReset(_ e: LimitEvent) { e.save(to: defaults) }
+
     /// Yüzde, o anki pencerenin tutarıyla eşlenir; tutar yoksa (fiyatı bilinmeyen adımlar) kaydedilmez.
     func calibrate(_ percent: Int, with f: LimitForecast?) {
         guard let f, let c = LimitCalibration(percent: percent, windowCost: f.cost, at: f.now) else { return }
@@ -50,9 +53,10 @@ final class LimitWarnings {
         if let f { dismissed = f.start.timeIntervalSince1970 }
     }
 
-    /// "Plan changed? Enter it again."
+    /// "Plan changed, or the reset time differs? Enter both again."
     func forget() {
         defaults.removeObject(forKey: LimitCalibration.key)
+        defaults.removeObject(forKey: LimitEvent.userKey)
         calibration = nil
         dismissed = 0
     }

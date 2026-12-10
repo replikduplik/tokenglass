@@ -4,7 +4,7 @@ import TokenglassCore
 /// Sekmelerin altında, yalnız söyleyecek bir şey varken.
 struct LimitCardView: View {
     let card: LimitCard
-    var calibrate: (Int) -> Void = { _ in }
+    var calibrate: (Int, LimitEvent) -> Void = { _, _ in }
     var dismiss: () -> Void = {}
 
     var body: some View {
@@ -40,58 +40,74 @@ private struct LimitStrip: View {
     }
 }
 
-/// Oran yokken uyarının yerinde: yüzdeyi bir kez sorar.
+/// Oran yokken uyarının yerinde: yüzdeyi ve sıfırlanma saatini bir kez sorar.
 private struct CalibCard: View {
     let low: Int?
-    let calibrate: (Int) -> Void
+    let calibrate: (Int, LimitEvent) -> Void
     let dismiss: () -> Void
-    @State private var text = ""
+    @State private var percent = ""
+    @State private var reset = ""
+    @FocusState private var focus: Field?
+    private enum Field { case percent, reset }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                if let low {
-                    HStack(spacing: 5) {
-                        Text("Thanks, \(low)% noted.").font(.system(size: 13, weight: .semibold))
-                        InfoMark(tip: LimitForecast.Warning.info)
-                    }
-                    Text("Under 10% is rough: retry later.").font(.system(size: 12)).foregroundStyle(Style.soft)
-                } else {
-                    HStack(spacing: 5) {
-                        Text("Want limit warnings?").font(.system(size: 13, weight: .semibold))
-                        InfoMark(tip: LimitForecast.Warning.info)
-                    }
-                    Text("Your 5-hour % in Settings → Usage").font(.system(size: 12)).foregroundStyle(Style.soft)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Text(low.map { "Thanks, \($0)% noted." } ?? "Want limit warnings?").font(.system(size: 13, weight: .semibold))
+                InfoMark(tip: LimitForecast.Warning.info)
+                Spacer(minLength: 0)
+                Button(action: dismiss) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20).contentShape(.rect)
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(Style.soft)
+                .accessibilityLabel("Not now")
             }
-            .lineLimit(1)
-            Spacer(minLength: 0)
-            HStack(spacing: 3) {
-                TextField("", text: $text)
-                    .textFieldStyle(.plain)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 22)
-                    .onChange(of: text) { _, new in text = String(new.filter(\.isNumber).prefix(2)) }
-                    .onSubmit {
-                        guard let p = Int(text), (1...99).contains(p) else { return }
-                        text = ""
-                        calibrate(p)
-                    }
-                    .accessibilityLabel("Your 5-hour limit percent")
-                Text("%").foregroundStyle(Style.soft)
+            Text(low == nil ? "Copy both from Claude → Settings → Usage" : "Under 10% is rough: retry later.")
+                .font(.system(size: 12)).foregroundStyle(Style.soft).padding(.top, -5)
+            HStack(spacing: 8) {
+                HStack(spacing: 3) {
+                    TextField("", text: $percent)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 22)
+                        .focused($focus, equals: .percent)
+                        .onChange(of: percent) { _, new in percent = String(new.filter(\.isNumber).prefix(2)) }
+                        .accessibilityLabel("Your 5-hour limit percent")
+                    Text("%").foregroundStyle(Style.soft)
+                }
+                .modifier(FieldBox())
+                Text("Resets at").font(.system(size: 12)).foregroundStyle(Style.soft)
+                TextField("", text: $reset, prompt: Text("11:10 PM").foregroundStyle(Style.soft.opacity(0.45)))
+                    .frame(width: 66)
+                    .focused($focus, equals: .reset)
+                    .onChange(of: reset) { _, new in reset = LimitEvent.formatReset(new) }
+                    .accessibilityLabel("When your 5-hour limit resets")
+                    .modifier(FieldBox())
             }
+            .textFieldStyle(.plain)
             .font(.system(size: 13, weight: .semibold))
+            .onSubmit(submit)
+        }
+        .lineLimit(1)
+        .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 10)
+        .background(Style.card, in: .rect(cornerRadius: 12))
+    }
+
+    /// İkisi de geçerliyse kaydeder; değilse eksik olana geçer.
+    private func submit() {
+        guard let p = Int(percent), (1...99).contains(p) else { focus = .percent; return }
+        guard let e = LimitEvent(reset: reset, now: .now) else { focus = .reset; return }
+        percent = ""
+        reset = ""
+        calibrate(p, e)
+    }
+}
+
+private struct FieldBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content
             .padding(.horizontal, 8).frame(height: 26)
             .background(.black.opacity(0.25), in: .rect(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Style.accent.opacity(0.6)))
-            Button(action: dismiss) {
-                Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 26).contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Style.soft)
-            .accessibilityLabel("Not now")
-        }
-        .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 10)
-        .background(Style.card, in: .rect(cornerRadius: 12))
     }
 }

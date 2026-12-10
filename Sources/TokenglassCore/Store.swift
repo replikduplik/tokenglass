@@ -32,9 +32,14 @@ public struct TurnStart: Equatable, Sendable {
     public var next: Date?
 }
 
-public struct LimitEvent: Equatable, Sendable {
+public struct LimitEvent: Codable, Equatable, Sendable {
     public var at: Date
     public var resetsAt: Date
+
+    public init(at: Date, resetsAt: Date) {
+        self.at = at
+        self.resetsAt = resetsAt
+    }
 }
 
 /// Kalıcı depo. Claude Code eski logları sildiği için log dosyası kaybolsa da mesajlar kalır.

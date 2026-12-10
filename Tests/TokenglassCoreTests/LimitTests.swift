@@ -70,6 +70,42 @@ import Testing
         #expect(LimitForecast(messages: [], limits: [], now: d("2026-12-02T15:00:00Z")) == nil)
     }
 
+    /// tberk'in durumu (İstanbul saati): Claude Code 15:20'de başladı ama sunucunun penceresi 18:10–23:10
+    /// (loglarda görünmeyen kullanım önceki pencereyi açmıştı). 19:50'de "11:10 PM" girildi.
+    @Test func girilenSifirlanmaPencereyiHizalar() throws {
+        let now = d("2026-12-02T16:50:00Z")
+        let e = try #require(LimitEvent(reset: "11:10 PM", now: now, calendar: cal))
+        #expect(e.resetsAt == d("2026-12-02T20:10:00Z"))
+        let m = [at("2026-12-02T12:20:00Z", dollars: 10), at("2026-12-02T15:12:00Z", dollars: 2), at("2026-12-02T16:40:00Z", dollars: 2)]
+        let w = UsageWindow.build(m, limits: [e])
+        #expect(w.map(\.start) == [d("2026-12-02T12:20:00Z"), d("2026-12-02T15:10:00Z")])
+        #expect(w.map(\.end) == [d("2026-12-02T15:10:00Z"), d("2026-12-02T20:10:00Z")])
+        #expect(w.map(\.messages.count) == [1, 2])
+        let f = try #require(LimitForecast(messages: m, limits: [e], now: now))
+        #expect(f.reset == e.resetsAt && f.cost == 4)
+        // Girilmeden önceki tahmin: 15:20–20:20, öğleden önceki $10 da içinde.
+        let old = try #require(LimitForecast(messages: m, limits: [], now: now))
+        #expect(old.reset == d("2026-12-02T17:20:00Z") && old.cost == 14)
+    }
+
+    @Test(arguments: [("11:10 PM", "2026-12-02T20:10:00Z"), ("11:10pm", "2026-12-02T20:10:00Z"), ("11:10 P", "2026-12-02T20:10:00Z"), ("23:10", "2026-12-02T20:10:00Z"),
+                      ("11:10", "2026-12-02T20:10:00Z"), ("12 AM", "2026-12-02T21:00:00Z"), ("0:30", "2026-12-02T21:30:00Z")])
+    func sifirlanmaOkunur(text: String, reset: String) throws {
+        #expect(LimitEvent(reset: text, now: d("2026-12-02T16:50:00Z"), calendar: cal)?.resetsAt == d(reset))
+    }
+
+    /// Kullanıcı rakam yazar, iki nokta kendiliğinden girer; AM/PM'i kendisi yazar, silebilir.
+    @Test(arguments: [("1", "1"), ("12", "12"), ("122", "1:22"), ("1220", "12:20"), ("12205", "12:20"), ("12:20", "12:20"),
+                      ("12:20 p", "12:20 P"), ("12:20 PM", "12:20 PM"), ("12:20pm", "12:20 PM"), ("12:20 P", "12:20 P"),
+                      ("2310", "23:10"), ("p", ""), ("12:20 PMM", "12:20 PM"), ("12:20 x", "12:20")])
+    func sifirlanmaBicimlenir(typed: String, shown: String) { #expect(LimitEvent.formatReset(typed) == shown) }
+
+    @Test func uzakVeyaBozukSifirlanmaYok() {
+        for t in ["8:00 AM", "13 PM", "24:00", "11:75", "soon", "", "19:40"] {
+            #expect(LimitEvent(reset: t, now: d("2026-12-02T16:50:00Z"), calendar: cal) == nil, "\(t)")
+        }
+    }
+
     /// 11 Kasım limit kaydı: ilk mesaj 09:19:27, sunucunun sıfırlanması 14:10:00.
     @Test func pencereOnDakikayaYuvarlanir() {
         let w = UsageWindow.build([at("2026-11-11T06:19:27Z"), at("2026-11-11T11:12:00Z")])

@@ -21,7 +21,7 @@ struct Panel: View {
     var chooseFolder: () -> Void = {}
     var installUpdate: () -> Void = {}
     var closeNews: () -> Void = {}
-    var calibrate: (Int) -> Void = { _ in }
+    var calibrate: (Int, LimitEvent) -> Void = { _, _ in }
     var dismissLimit: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

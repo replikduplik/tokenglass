@@ -28,6 +28,47 @@ public struct LimitCalibration: Codable, Equatable, Sendable {
     }
 }
 
+/// Kullanıcının Claude → Settings → Usage'dan girdiği sıfırlanma saati. Loglarda görünmeyen kullanım (claude.ai, başka cihaz)
+/// sunucunun penceresini kaydırır; bu kayıt limit olayı gibi o anki pencereyi sunucununkine hizalar, sonrakiler ondan zincirlenir.
+extension LimitEvent {
+    public static let userKey = "limitReset"
+
+    /// "11:10 PM", "11:10p", "23:10", "11:10" (öğleden önce/sonra, hangisi önümüzdeki 5 saatteyse). Saat 5 saatten uzaksa nil.
+    public init?(reset text: String, now: Date, calendar: Calendar = .current) {
+        let t = text.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ".", with: "")
+        guard let m = t.wholeMatch(of: /(\d{1,2})(?::(\d{2}))?(?:(a|p)m?)?/), let h = Int(m.1) else { return nil }
+        let minute = m.2.flatMap { Int($0) } ?? 0
+        let hours: [Int]
+        switch m.3 {
+        case "a"?: hours = (1...12).contains(h) ? [h % 12] : []
+        case "p"?: hours = (1...12).contains(h) ? [h % 12 + 12] : []
+        default: hours = h > 23 ? [] : h > 12 || h == 0 ? [h] : [h % 12, h % 12 + 12]
+        }
+        guard minute < 60, let reset = hours.compactMap({
+            calendar.nextDate(after: now, matching: DateComponents(hour: $0, minute: minute), matchingPolicy: .nextTime)
+        }).filter({ $0 <= now + UsageWindow.length }).min() else { return nil }
+        self.init(at: now, resetsAt: reset)
+    }
+
+    /// Yazarken biçimler: rakamlar saate (1220 → 12:20), ardından gelen a/p harfi AM/PM'e; gerisini kullanıcı yazar.
+    /// İki nokta elle yazılmaz, silinince rakamlar yeniden dizilir (122 → 1:22).
+    public static func formatReset(_ text: String) -> String {
+        let digits = String(text.filter(\.isNumber).prefix(4))
+        let time = digits.count > 2 ? "\(digits.dropLast(2)):\(digits.suffix(2))" : digits
+        let letters = text.uppercased().filter { "APM".contains($0) }
+        guard !digits.isEmpty, let half = letters.first(where: { $0 != "M" }) else { return time }
+        return "\(time) \(half)" + (letters.drop { $0 != half }.dropFirst().contains("M") ? "M" : "")
+    }
+
+    public static func load(from defaults: UserDefaults) -> LimitEvent? {
+        defaults.data(forKey: userKey).flatMap { try? JSONDecoder().decode(LimitEvent.self, from: $0) }
+    }
+
+    public func save(to defaults: UserDefaults) {
+        defaults.set(try? JSONEncoder().encode(self), forKey: Self.userKey)
+    }
+}
+
 /// Açık 5 saatlik pencerenin harcaması ve hızı.
 public struct LimitForecast: Equatable, Sendable {
     public struct Warning: Equatable, Sendable {
@@ -88,8 +129,8 @@ extension LimitForecast.Warning {
     }
 
     public static let info = Tip("How limit warnings work", """
-        Claude Code's logs don't include your limit %, so Tokenglass asks once. It pairs the number from Claude → Settings → Usage \
+        Claude Code's logs don't include your limit %, so Tokenglass asks once. It pairs the % and reset time from Claude → Settings → Usage \
         with what this window has cost so far, to learn what 1% means for you. Then it warns only when your pace would fill the limit \
-        before it resets. Plan changed? Enter it again. Nothing leaves your Mac.
+        before it resets. Plan changed, or the reset time differs from Claude's? Enter both again. Nothing leaves your Mac.
         """)
 }

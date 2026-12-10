@@ -64,8 +64,13 @@ enum SettingsMenu {
         let warnings = NSMenuItem(title: "Limit Warnings", action: #selector(StatusController.toggleLimitWarnings), keyEquivalent: "")
         warnings.state = limits.on ? .on : .off
         menu.addItem(warnings)
-        if limits.on, limits.calibration != nil {
-            menu.addItem(NSMenuItem(title: "Enter Limit % Again", action: #selector(StatusController.forgetLimit), keyEquivalent: ""))
+        // Yüzde girilmeden × ile kapatılan kart da buradan geri gelir.
+        if limits.on {
+            let again = limits.calibration != nil
+            let item = NSMenuItem(title: again ? "Enter Limit % and Reset Again" : "Enter Limit % and Reset",
+                                  action: #selector(StatusController.forgetLimit), keyEquivalent: "")
+            if again { item.subtitle = "If either differs from Claude → Settings → Usage" }
+            menu.addItem(item)
         }
         menu.addItem(.separator())
         let export = NSMenuItem(title: "Export History…", action: #selector(StatusController.exportHistory), keyEquivalent: "")
