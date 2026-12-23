@@ -162,6 +162,13 @@ func message(_ t: Double, _ model: String = "claude-opus-5-5", speed: String = "
         #expect(abs(PriceTable.builtin.cost(of: haiku)! - 0.0002277) < 1e-9)
     }
 
+    @Test(arguments: [("claude-opus-5-6", 37.2), ("claude-sonnet-5-6", 18.6)])
+    func surum56Fiyatlari(model: String, cost: Double) {
+        let m = 1_000_000
+        let t = TokenCounts(input: m, output: m, write5m: m, write1h: m, cacheRead: m)
+        #expect(abs(PriceTable.builtin.cost(of: message(0, model, tokens: t))! - cost) < 1e-9)
+    }
+
     @Test func uzunIstemTarifesi() {
         let m = message(0, "claude-haiku-5-5-20261001", tokens: TokenCounts(input: 1, cacheRead: 100_000))
         #expect(abs(PriceTable.builtin.cost(of: m)! - (0.5 + 100_000 * 0.05) / 1e6) < 1e-12)

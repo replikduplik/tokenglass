@@ -55,16 +55,18 @@ public struct PriceTable: Sendable {
         return String(s)
     }
 
-    /// Kaynak: Anthropic belgeleri, 3 Kasım 2026 kopyası.
+    /// Kaynak: Anthropic belgeleri, 23 Aralık 2026 kopyası.
     public static let builtin = PriceTable([
         "claude-fable-5-2": Entry(Price(8, 40, read: 0.2)),
         "claude-fable-5-1": Entry(Price(10, 50, read: 0.25)),
         "claude-fable-5": Entry(Price(10, 50, read: 1)),
+        "claude-opus-5-6": Entry(Price(4, 20, read: 0.2)),
         "claude-opus-5-5": Entry(Price(4, 20, read: 0.2)),
         "claude-opus-5": Entry(Price(5, 25, read: 0.5)),
         "claude-opus-4-8": Entry(Price(5, 25, read: 0.5)),
         "claude-opus-4-7": Entry(Price(5, 25, read: 0.5)),
         "claude-opus-4-6": Entry(Price(5, 25, read: 0.5)),
+        "claude-sonnet-5-6": Entry(Price(2, 10, read: 0.1)),
         "claude-sonnet-5-5": Entry(Price(2, 10, read: 0.1)),
         "claude-sonnet-5": Entry(Price(2, 10, read: 0.2)),
         "claude-sonnet-4-6": Entry(Price(3, 15, read: 0.3)),
