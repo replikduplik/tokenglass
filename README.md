@@ -53,7 +53,7 @@ Tokenglass comes with two looks: the default and **Neon Coast**. To switch, clic
 
 ## Backing up and moving to a new Mac
 
-To save your history to a file, click the gear and choose **Export History…**. To add it on another Mac, choose **Import History…** there. Importing keeps what is already there, and nothing is counted twice. It cannot be undone. Settings are not included.
+To save your history to a file, click the gear and choose **Export History…**. To add it on another Mac, choose **Import History…** there. Importing keeps what is already there, and nothing is counted twice. It cannot be undone. Settings are not included. A file with Codex usage needs Tokenglass 1.2 or later.
 
 Usage imported from another Mac counts as usage on this Mac. Imports do not keep two Macs in sync.
 

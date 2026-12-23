@@ -2,6 +2,15 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
+## [1.2] — Unreleased
+
+- **Codex usage**: Tokenglass now counts Codex next to Claude Code, so **your totals may go up after this update**. Two buttons above the tabs choose what counts: Claude Code, Codex, or both added up. The choice applies to every page, the menu bar and the notch strip, and with only one of them picked the menu bar says which. If you don't use Codex, nothing changes
+- Codex tokens come from the usage Codex records for every step, at OpenAI's API prices. Usage from older Codex versions that don't record it is not counted. Live and cold sessions, add-ons and limit warnings stay about Claude Code
+- **Your Codex limit** on the Rhythm page: how much of it is used and when it resets, in orange from 90%
+- **Opus 5.6 and Sonnet 5.6 are priced**: their usage counted toward tokens but showed no dollars
+- **Importing brings everything along**: Claude at work, the most expensive turn and Add-ons were missing for days whose logs were gone. If you imported a history before, import the same file again to fill them in
+- History files exported by older versions open again. A file with Codex usage needs Tokenglass 1.2 or later; older versions say so instead of counting it as Claude Code
+
 ## [1.1.1] — 2026-12-10
 
 - **Limit warnings follow Claude's own reset time** (thanks, @tberk): the card now asks for your 5-hour reset time next to the %, both from Claude → Settings → Usage. Usage outside Claude Code, like claude.ai or another computer, can start Claude's window earlier than the logs show. The reset time lines Tokenglass up with it, so the warning and the % used count the right window. Type the digits (1220 becomes 12:20) and add AM or PM. If you entered your % before, choose **Enter Limit % and Reset Again** from the gear once
