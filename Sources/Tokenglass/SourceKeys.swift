@@ -26,7 +26,7 @@ struct SourceKeys: View {
         return Button { toggle(s) } label: {
             SourceIcon(source: s)
                 .frame(width: 24, height: 24)
-                .saturation(down ? 1 : 0).opacity(down ? 1 : 0.7)
+                .opacity(down ? 1 : 0.7)
                 .offset(y: down ? 1 : 0)
                 .frame(width: bar ? 48 : 44, height: bar ? 44 : 34)
                 .background {
@@ -47,32 +47,12 @@ struct SourceKeys: View {
     }
 }
 
-/// Simge kurulu uygulamadan okunur: başkasının logosu bu repoya ve pakete girmez.
+/// Nötr simgeler: Anthropic ve OpenAI logoları izinsiz kullanılamıyor, soluklaştırılamıyor.
 struct SourceIcon: View {
     let source: UsageSource
 
-    private static let images = Dictionary(uniqueKeysWithValues: UsageSource.allCases.compactMap { s in image(s).map { (s, $0) } })
-
     var body: some View {
-        if let i = Self.images[source] {
-            Image(decorative: i, scale: 1).resizable()
-        } else {
-            // Uygulama kurulu değil (ör. yalnız terminalde kullanılıyor).
-            Image(systemName: source == .claude ? "asterisk" : "chevron.left.forwardslash.chevron.right")
-                .resizable().scaledToFit().padding(3).foregroundStyle(Style.text)
-        }
-    }
-
-    /// 8 bit sRGB'ye çizilir: simgenin HDR katmanı bütün paneli solduruyordu.
-    private static func image(_ s: UsageSource) -> CGImage? {
-        let id = s == .claude ? "com.anthropic.claudefordesktop" : "com.openai.codex", side = 96
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id), let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let c = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
-        NSWorkspace.shared.icon(forFile: url.path(percentEncoded: false)).draw(in: NSRect(x: 0, y: 0, width: side, height: side))
-        return c.makeImage()
+        Image(systemName: source == .claude ? "asterisk" : "chevron.left.forwardslash.chevron.right")
+            .resizable().scaledToFit().padding(3).foregroundStyle(Style.text)
     }
 }

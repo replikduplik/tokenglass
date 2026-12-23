@@ -18,7 +18,7 @@ Run `scripts/verify.sh` before you call a change done. It builds every target wi
 - One selection (`UsageSource`) applies to the panel, window, menu bar and notch. Tokens, dollars, projects and hours add up; the five-hour window, limit warnings, cache heat, turns and add-ons are Claude's alone and must never include Codex steps.
 - Codex usage comes only from `token_usage_record`. Its `token_count` lines also appear in imported copies of Claude Code sessions and would count them twice.
 - Codex rows carry the `codex:` prefix on chat and key instead of a new column, so history files keep their schema.
-- No third-party logo files in the repo: tool icons are read from the installed apps.
+- No third-party logos in the app, the repo or screenshots: Anthropic and OpenAI require permission and forbid altering them. Tools are shown with neutral symbols and their names.
 - Every UI string is English, including day names and number formats.
 - Tokens lead; the dollar figure beside them is an API-equivalent estimate, and the UI says so.
 - Never change the user's Claude Code settings (statusline, config files).
