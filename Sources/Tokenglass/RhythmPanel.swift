@@ -33,8 +33,11 @@ struct RhythmPanel: View {
                     .infoMark(RhythmReport.boxTip)
             }
             VStack(alignment: .leading, spacing: 3) {
-                if windows { WindowLine(r: r) }
-                if let codex { Text(codex.text).foregroundStyle(Style.soft) }
+                if windows { WindowLine(r: r, named: codex != nil) }
+                if let codex {
+                    Text(codex.text(now: .now)).fontWeight(codex.isLow ? .semibold : .regular)
+                        .foregroundStyle(codex.isLow ? AnyShapeStyle(Style.warning) : AnyShapeStyle(Style.soft))
+                }
             }
             .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
         }
@@ -67,8 +70,10 @@ struct RhythmPanel: View {
 /// Limitli haftada öne çıkar; yoksa sessiz bir satır.
 struct WindowLine: View {
     let r: RhythmReport
+    /// Altında Codex'in satırı varken hangisinin olduğu yazılır.
+    var named = false
     var body: some View {
-        Text(r.windowText).fontWeight(r.limited > 0 ? .semibold : .regular)
+        Text((named ? "Claude: " : "") + r.windowText).fontWeight(r.limited > 0 ? .semibold : .regular)
             .foregroundStyle(r.limited > 0 ? AnyShapeStyle(Style.warning) : AnyShapeStyle(Style.soft))
     }
 }

@@ -26,6 +26,7 @@ private func limits(_ used: Double, reset: String, week: Int, weekReset: String)
 
 @Suite struct CodexTests {
     let s = Sandbox()
+    private let gmt = { var c = Calendar(identifier: .gregorian); c.timeZone = .gmt; return c }()
     private let file = "sessions/2026/12/20/rollout-t1.jsonl"
 
     private func scan(chunk: Int = 4 << 20) throws -> ScanResult {
@@ -125,6 +126,14 @@ private func limits(_ used: Double, reset: String, week: Int, weekReset: String)
         try DatabaseQueue(path: url.path(percentEncoded: false)).read { try String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid") }
     }
 
+    @Test(arguments: [(89, false), (90, true)]) func dolmakUzereOlanLimitUyarir(_ used: Int, _ low: Bool) throws {
+        let line = Data(count(limits(5, reset: "\(day)13:00:00Z", week: used, weekReset: "2026-12-26T00:00:00Z")).utf8)
+        #expect(CodexLimit(line: line, now: LogParser.date("\(day)11:00:00.000Z")!)?.isLow == low)
+    }
+
+    @Test(arguments: [("gpt-6.3-astra", "Astra"), ("gpt-6.1-terra", "Terra"), ("gpt-5.5", "gpt-5.5"), ("claude-opus-5-6", "Opus")])
+    func modelinKisaAdi(_ model: String, _ name: String) { #expect(MonthReport.family(model) == name) }
+
     /// Claude'un 5 saatlik zinciri 11 saatlik boşlukta kopar; aradaki Codex adımı boşluğu doldurmaz.
     @Test func codexClaudePenceresiniUzatmaz() throws {
         try s.write("p/s1.jsonl", msg("a", t: "\(day)01:00:00.000Z") + msg("b", t: "\(day)12:00:00.000Z"))
@@ -148,10 +157,13 @@ private func limits(_ used: Double, reset: String, week: Int, weekReset: String)
         try s.write(file, count(limits(5, reset: "\(day)13:00:00Z", week: 3, weekReset: "2026-12-26T00:00:00Z"))
             + count(limits(17.4, reset: "\(day)13:00:00Z", week: 8, weekReset: "2026-12-26T00:00:00Z")) + count())
         let l = try #require(CodexLimit.read(root: s.root, now: now))
-        #expect(l.short?.used == 17 && l.week?.used == 8 && l.text.hasSuffix(" · 8% this week"))
+        #expect(l.short?.used == 17 && l.week?.used == 8)
+        #expect(l.text(now: now, calendar: gmt) == "Codex limit: 17% used, resets 13:00 · weekly 8%" && !l.isLow)
         // Kapanan pencerenin yüzdesi bayattır.
         let later = CodexLimit.read(root: s.root, now: now + 3 * 3600)
-        #expect(later?.text == "Codex: 8% this week")
+        #expect(later?.text(now: now, calendar: gmt) == "Codex weekly limit: 8% used, resets Sat")
+        // Sıfırlanacağı gün, gün adı yerine saat.
+        #expect(later?.text(now: LogParser.date("2026-12-26T00:00:00Z")!, calendar: gmt) == "Codex weekly limit: 8% used, resets 00:00")
         #expect(CodexLimit.read(root: s.root, now: now + 7 * 86400) == nil)
     }
 

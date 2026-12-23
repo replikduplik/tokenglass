@@ -205,7 +205,7 @@ public struct MonthReport: Equatable, Sendable {
     }
 
     static func family(_ model: String) -> String {
-        for f in ["opus", "fable", "sonnet", "haiku"] where model.contains(f) { return f.capitalized }
+        for f in ["opus", "fable", "sonnet", "haiku", "astra", "sol", "terra", "luna"] where model.contains(f) { return f.capitalized }
         return model
     }
 

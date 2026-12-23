@@ -26,7 +26,7 @@ struct SourceKeys: View {
         return Button { toggle(s) } label: {
             SourceIcon(source: s)
                 .frame(width: 24, height: 24)
-                .saturation(down ? 1 : 0).opacity(down ? 1 : 0.45)
+                .saturation(down ? 1 : 0).opacity(down ? 1 : 0.7)
                 .offset(y: down ? 1 : 0)
                 .frame(width: bar ? 48 : 44, height: bar ? 44 : 34)
                 .background {

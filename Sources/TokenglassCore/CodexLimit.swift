@@ -10,10 +10,18 @@ public struct CodexLimit: Equatable, Sendable {
     /// 5 saatlik ve haftalık pencere; sıfırlanma anı geçtiyse nil.
     public var short, week: Window?
 
-    /// "Codex: 17% used, resets 14:20 · 8% this week"
-    public var text: String {
-        let parts = [short.map { "\($0.used)% used, resets \(Format.clock($0.reset))" }, week.map { "\($0.used)% this week" }]
-        return "Codex: " + parts.compactMap(\.self).joined(separator: " · ")
+    /// Pencerelerden biri dolmak üzere.
+    public var isLow: Bool { max(short?.used ?? 0, week?.used ?? 0) >= 90 }
+
+    /// "Codex limit: 17% used, resets 14:20 · weekly 8%"; yalnız haftalık varsa "Codex weekly limit: 8% used, resets Mon"
+    public func text(now: Date, calendar: Calendar = .current) -> String {
+        if let short {
+            return "Codex limit: \(short.used)% used, resets \(Format.clock(short.reset, calendar: calendar))" + (week.map { " · weekly \($0.used)%" } ?? "")
+        }
+        guard let week else { return "" }
+        let day = Date.FormatStyle(locale: Locale(identifier: "en_US"), calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated)
+        let reset = calendar.isDate(week.reset, inSameDayAs: now) ? Format.clock(week.reset, calendar: calendar) : week.reset.formatted(day)
+        return "Codex weekly limit: \(week.used)% used, resets \(reset)"
     }
 
     /// Tek satırdan; limit yazmıyorsa ya da bütün pencereler kapandıysa nil.

@@ -35,6 +35,8 @@ final class MonthState {
 struct MonthPage: View {
     let r: MonthReport
     let state: MonthState
+    /// İki araç birden sayılırken satırda hangisi olduğu.
+    var icons = false
     /// Görüntüye çizerken AppKit görünümü konmaz.
     var interactive = true
 
@@ -182,6 +184,10 @@ struct MonthPage: View {
                 Text(Format.dollars(c.summary.cost)).font(.system(size: 15, weight: .bold)).fixedSize()
             }
             HStack(spacing: 0) {
+                if icons {
+                    SourceIcon(source: UsageSource(chat: c.id)).frame(width: 14, height: 14).padding(.trailing, 5)
+                        .accessibilityLabel(UsageSource(chat: c.id).name)
+                }
                 Text(c.project).lineLimit(1).truncationMode(.middle)
                 Text(" · \(Format.clock(c.start)) · \(Format.count(c.summary.messages, "step"))").fixedSize()
             }

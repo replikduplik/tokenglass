@@ -73,6 +73,7 @@ struct SessionsPage: View {
                 }
                 .fixedSize()
             }
+            .frame(minHeight: 44) // çipler yokken de aynı yer: araç değişince sayfa zıplamasın
         }
         .fixedSize(horizontal: false, vertical: true)
     }

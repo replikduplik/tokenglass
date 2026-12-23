@@ -49,7 +49,7 @@ struct BigWindowView: View {
                 if let data {
                     switch state.page {
                     case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated, selected: $state.day)
-                    case .month: MonthPage(r: data.month, state: state.month, interactive: animated)
+                    case .month: MonthPage(r: data.month, state: state.month, icons: data.sources.count > 1, interactive: animated)
                     case .rhythm: RhythmPage(r: data.rhythmPage)
                     case .why: SessionsPage(r: data.whyPage, resume: data.today.resume, selected: $state.session, addons: data.hasClaude ? data.addons : nil, icons: data.sources.count > 1, view: $state.sessionsView, interactive: animated)
                     case .today: GlassPage(r: state.wholeDay ? data.glassWhole : data.glass, wholeDay: $state.wholeDay, selected: $state.project, animated: animated)

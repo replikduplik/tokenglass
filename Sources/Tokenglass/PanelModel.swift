@@ -146,7 +146,9 @@ final class PanelModel {
         case .busy: " ↑"
         case .usual, nil: ""
         }
-        return menuDisplay.text(tokens: r.today.tokens.total, cost: r.today.cost, partial: r.today.unpricedMessages > 0) + arrow
+        // İki araç da kullanılıyorken tek araç sayılıyorsa hangisi olduğu: yoksa "0 · $0.00" bozuk sanılır.
+        let tool = data.map { $0.available.count > 1 && $0.sources.count == 1 ? ($0.hasClaude ? "Claude " : "Codex ") : "" } ?? ""
+        return tool + menuDisplay.text(tokens: r.today.tokens.total, cost: r.today.cost, partial: r.today.unpricedMessages > 0) + arrow
     }
 
     /// Menü çubuğunda ne gösterileceği; değişince başlık hemen yenilenir.
