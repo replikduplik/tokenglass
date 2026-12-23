@@ -2,7 +2,7 @@
 
 All releases: https://github.com/replikduplik/tokenglass/releases
 
-## [1.2] — Unreleased
+## [1.2] — 2026-12-24
 
 - **Codex usage**: Tokenglass now counts Codex next to Claude Code, so **your totals may go up after this update**. Two buttons above the tabs choose what counts: Claude Code, Codex, or both added up. The choice applies to every page, the menu bar and the notch strip, and with only one of them picked the menu bar says which. If you don't use Codex, nothing changes
 - Codex tokens come from the usage Codex records for every step, at OpenAI's API prices. Usage from older Codex versions that don't record it is not counted. Live and cold sessions, add-ons and limit warnings stay about Claude Code
