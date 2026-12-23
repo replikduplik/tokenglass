@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 @testable import TokenglassCore
 
@@ -108,6 +109,20 @@ private func limits(_ used: Double, reset: String, week: Int, weekReset: String)
         _ = try other.store.importHistory(from: out)
         #expect(try other.store.messages() == s.store.messages())
         #expect(try other.store.messages().map(\.source) == [.codex])
+        #expect(try migrations(out).contains("codex"))
+    }
+
+    /// 1.1.1 tanımadığı göçü görünce "newer" der; yalnız Claude taşıyan dosyayı açmaya devam etmeli.
+    @Test func claudeDosyasiIsaretlenmez() throws {
+        try s.write("p/s1.jsonl", msg("a"))
+        try s.scan()
+        let out = s.root.appending(path: "yedek.tokenglass")
+        try s.store.exportHistory(to: out)
+        #expect(try migrations(out) == Store.migrator.migrations)
+    }
+
+    private func migrations(_ url: URL) throws -> [String] {
+        try DatabaseQueue(path: url.path(percentEncoded: false)).read { try String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid") }
     }
 
     /// Claude'un 5 saatlik zinciri 11 saatlik boşlukta kopar; aradaki Codex adımı boşluğu doldurmaz.

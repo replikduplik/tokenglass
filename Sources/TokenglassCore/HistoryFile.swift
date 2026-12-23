@@ -10,6 +10,8 @@ public enum HistoryFile {
 
     /// "TKGL": başka bir SQLite dosyası geçmiş sanılmasın.
     static let id = 0x544B_474C
+    /// Codex adımı taşıyan dosyanın göçlerine yazılır: Codex'i bilmeyen sürüm (1.1.1 ve öncesi) onu Claude'a katmasın, "newer" desin.
+    static let codexMark = "codex"
 
     /// Dosyadaki ilk ve son kullanımın anı; boşsa nil. Geçmiş dosyası değilse `Failure` atar.
     public static func range(of url: URL) throws -> ClosedRange<Date>? {
@@ -29,7 +31,10 @@ public enum HistoryFile {
             let q: DatabaseQueue
             do {
                 q = try DatabaseQueue(path: copy.path(percentEncoded: false))
-                try q.read(check)
+                try q.read(checkSchema)
+                // Eski sürümün dosyası: şeması o sürümünkiyle birebir aynı bulundu, bugünküne taşınır.
+                try Store.migrator.migrate(q)
+                try q.read(checkValues)
             } catch is DatabaseError { throw Failure.notHistory }
             return try body(q)
         }
@@ -42,15 +47,21 @@ public enum HistoryFile {
         return try body(dir.appending(path: "history.sqlite"))
     }
 
-    /// Dosya dışarıdan gelir: şema birebir bizimki olmalı (tetik, görünüm yok), her değer beklenen türde ve aralıkta.
-    private static func check(_ db: Database) throws {
+    /// Dosya dışarıdan gelir: şema onu yazan sürümünkiyle birebir aynı olmalı (tetik, görünüm yok).
+    private static func checkSchema(_ db: Database) throws {
         guard try Int.fetchOne(db, sql: "PRAGMA application_id") == id else { throw Failure.notHistory }
         guard try String.fetchOne(db, sql: "PRAGMA quick_check") == "ok" else { throw Failure.notHistory }
-        let (schema, versions) = try Store.reference()
         guard try db.tableExists("grdb_migrations") else { throw Failure.notHistory }
         let found = try Set(String.fetchAll(db, sql: "SELECT CAST(identifier AS TEXT) FROM grdb_migrations WHERE identifier IS NOT NULL"))
+            .subtracting([codexMark])
+        let versions = Store.migrator.migrations
         if !found.isSubset(of: versions) { throw Failure.newer }
-        guard found == versions, try self.schema(db) == schema else { throw Failure.notHistory }
+        guard let last = versions.prefix(found.count).last, found == Set(versions.prefix(found.count)),
+              try schema(db) == Store.schema(upTo: last) else { throw Failure.notHistory }
+    }
+
+    /// Her değer beklenen türde ve aralıkta mı?
+    private static func checkValues(_ db: Database) throws {
         for table in Store.historyTables {
             for c in try Row.fetchAll(db, sql: "PRAGMA table_info(\(table))") {
                 let name: String = c["name"]
@@ -119,13 +130,14 @@ public struct HistoryImport: Equatable, Sendable {
 
 extension Store {
     /// `file` ve `fileTime` dışında hepsi: log konumları başka Mac'te satır atlatır.
-    static let historyTables = ["message", "chat", "limitEvent", "tool", "mcpLoaded", "turnEnd", "copied", "costState", "extra", "chatMachine"]
+    static let historyTables = ["message", "chat", "limitEvent", "tool", "mcpLoaded", "turnEnd", "copied", "costState", "extra", "chatMachine",
+                                "addonLoad", "addonUse", "prompt"]
 
-    /// Bu sürümün şeması ve göçleri.
-    static func reference() throws -> (schema: Set<String>, versions: Set<String>) {
-        try inMemory().db.read {
-            (try HistoryFile.schema($0), try Set(String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations")))
-        }
+    /// Son göçü `last` olan sürümün şeması.
+    static func schema(upTo last: String) throws -> Set<String> {
+        let q = try DatabaseQueue()
+        try migrator.migrate(q, upTo: last)
+        return try q.read(HistoryFile.schema)
     }
 
     public func exportHistory(to url: URL) throws {
@@ -136,6 +148,7 @@ extension Store {
                 // Son VACUUM silinen yolları dosyadan da çıkarır.
                 try $0.execute(sql: """
                     DELETE FROM file; DELETE FROM fileTime; DELETE FROM pending;
+                    INSERT INTO grdb_migrations SELECT '\(HistoryFile.codexMark)' WHERE EXISTS (SELECT 1 FROM message WHERE chat GLOB 'codex:*');
                     PRAGMA application_id = \(HistoryFile.id);
                     VACUUM;
                     """)
@@ -200,8 +213,10 @@ extension Store {
                 error = coalesce(error, excluded.error);
             INSERT INTO main.chat SELECT * FROM imported.chat WHERE true
             ON CONFLICT(id) DO UPDATE SET title = excluded.title, custom = excluded.custom WHERE excluded.custom > custom;
+            INSERT INTO main.addonLoad SELECT * FROM imported.addonLoad WHERE true
+            ON CONFLICT DO UPDATE SET tokens = max(tokens, excluded.tokens), items = max(items, excluded.items);
             """)
-        for table in historyTables where !["message", "tool", "chat", "extra"].contains(table) {
+        for table in historyTables where !["message", "tool", "chat", "extra", "addonLoad"].contains(table) {
             try db.execute(sql: "INSERT OR IGNORE INTO main.\(table) SELECT * FROM imported.\(table)")
         }
         try db.execute(sql: """
@@ -218,6 +233,8 @@ extension Store {
             || '/' || (SELECT count(*) || '/' || total(custom) FROM chat)
             || '/' || (SELECT count(*) FROM limitEvent) || '/' || (SELECT count(*) FROM mcpLoaded)
             || '/' || (SELECT count(*) FROM chatMachine)
+            || '/' || (SELECT count(*) || '/' || total(tokens + items) FROM addonLoad)
+            || '/' || (SELECT count(*) FROM addonUse) || '/' || (SELECT count(*) FROM prompt)
             """)!
     }
 

@@ -52,6 +52,10 @@ public final class Store: Sendable {
 
     private init(_ db: any DatabaseWriter) throws {
         self.db = db
+        try Self.migrator.migrate(db)
+    }
+
+    static let migrator: DatabaseMigrator = {
         var m = DatabaseMigrator()
         m.registerMigration("v1") { db in
             try db.execute(sql: """
@@ -127,8 +131,8 @@ public final class Store: Sendable {
                 UPDATE file SET offset = 0;
                 """)
         }
-        try m.migrate(db)
-    }
+        return m
+    }()
 
     // MARK: Yazma
 

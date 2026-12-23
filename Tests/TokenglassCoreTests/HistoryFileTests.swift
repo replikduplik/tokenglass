@@ -46,6 +46,46 @@ private func total(_ read: Int) -> String {
         #expect(try b.store.messages().allSatisfy { $0.machine == "PC" })
     }
 
+    /// Turlar (Claude at work) ve eklentiler de taşınır; yalnız onlar eksikse de sonuç "bir şey eklendi" der.
+    @Test func turlarVeEklentilerTasinir() throws {
+        let log = step("a", t1)
+            + #"{"type":"user","timestamp":"\#(t1)","message":{"content":"x"}}"# + "\n"
+            + attach(#"{"type":"deferred_tools_delta","addedNames":["mcp__b__y"]}"#)
+            + use("u1", "Skill").replacing(#""input":{}"#, with: #""input":{"skill":"d:r"}"#)
+        try a.write("p/s1.jsonl", log)
+        try a.scan()
+        try a.store.exportHistory(to: file)
+        _ = try load(b.store)
+        func turns(_ s: Store) throws -> [TurnStart] { try s.turnStarts(from: .distantPast, to: .distantFuture) }
+        #expect(try turns(a.store).count == 1)
+        #expect(try turns(b.store) == turns(a.store))
+        #expect(try a.store.addonLoads(from: .distantPast).count == 1)
+        #expect(try b.store.addonLoads(from: .distantPast) == a.store.addonLoads(from: .distantPast))
+        #expect(try b.store.addonUses() == ["s1": ["plugin:d"]])
+
+        // 1.1.1'in eksik içe aktardığı depo aynı dosyayla tamamlanır.
+        try b.store.db.write { try $0.execute(sql: "DELETE FROM prompt; UPDATE addonLoad SET tokens = 1") }
+        #expect(try load(b.store).changed)
+        #expect(try turns(b.store) == turns(a.store))
+        #expect(try b.store.addonLoads(from: .distantPast) == a.store.addonLoads(from: .distantPast))
+        #expect(try load(b.store).changed == false)
+    }
+
+    /// Şema değişmeden önce dışa aktarılan yedek de açılır.
+    @Test func eskiSurumunDosyasiAcilir() throws {
+        try a.write("p/s1.jsonl", step("a", t1) + total(300))
+        try a.scan()
+        try a.store.exportHistory(to: file)
+        try edit("DROP TABLE prompt; DELETE FROM grdb_migrations WHERE identifier = 'prompt'")
+        #expect(try load(b.store).daysAdded == 1)
+        #expect(try b.store.messages() == a.store.messages())
+        try edit("DROP TABLE addonLoad; DROP TABLE addonUse; DELETE FROM grdb_migrations WHERE identifier = 'addons'")
+        #expect(try load(b.store).changed == false)
+        // Aradan bir göçü eksik dosyayı hiçbir sürüm yazmadı.
+        try edit("DELETE FROM grdb_migrations WHERE identifier = 'v2'")
+        #expect(throws: HistoryFile.Failure.notHistory) { try load(b.store) }
+    }
+
     @Test func ikinciKezBirSeyDegistirmez() throws {
         try a.write("p/s1.jsonl", step("a", t1) + total(300))
         try a.scan()
