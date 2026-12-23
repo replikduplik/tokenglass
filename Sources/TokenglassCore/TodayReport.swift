@@ -135,6 +135,8 @@ public enum ProjectName {
         if parts.contains(where: { $0.hasPrefix("scratch-") }) { return temp }
         // Worktree'ler ana projeye sayılır.
         if let i = parts.firstIndex(of: ".claude"), i > 0 { parts = Array(parts[..<i]) }
+        // Codex'inkiler ayrı bir yerde: ~/.codex/worktrees/<ad>/<proje>.
+        if let i = parts.firstIndex(of: ".codex"), parts.count > i + 3, parts[i + 1] == "worktrees" { parts.removeSubrange(i...(i + 2)) }
         // Harici diskte diskin adı, kullanıcı adının yerindedir.
         // Linux ev klasörü /home altında.
         guard let top = parts.first, top == "Users" || top == "Volumes" || top == "home", parts.count >= 2 else { return parts.last ?? path }

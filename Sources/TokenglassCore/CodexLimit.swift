@@ -1,0 +1,61 @@
+import Foundation
+
+/// Codex'in her adımda log'a yazdığı kendi limit yüzdesi; Claude'daki gibi tahmin gerekmez.
+public struct CodexLimit: Equatable, Sendable {
+    public struct Window: Equatable, Sendable {
+        public var used: Int
+        public var reset: Date
+    }
+
+    /// 5 saatlik ve haftalık pencere; sıfırlanma anı geçtiyse nil.
+    public var short, week: Window?
+
+    /// "Codex: 17% used, resets 14:20 · 8% this week"
+    public var text: String {
+        let parts = [short.map { "\($0.used)% used, resets \(Format.clock($0.reset))" }, week.map { "\($0.used)% this week" }]
+        return "Codex: " + parts.compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// Tek satırdan; limit yazmıyorsa ya da bütün pencereler kapandıysa nil.
+    init?(line: Data, now: Date) {
+        guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              let at = (o["timestamp"] as? String).flatMap(LogParser.date), at <= now,
+              let r = (o["payload"] as? [String: Any])?["rate_limits"] as? [String: Any] else { return nil }
+        for k in ["primary", "secondary"] {
+            guard let w = r[k] as? [String: Any], let used = w["used_percent"] as? NSNumber,
+                  let reset = w["resets_at"] as? NSNumber, reset.doubleValue > now.timeIntervalSince1970 else { continue }
+            let window = Window(used: Int(used.doubleValue.rounded()), reset: Date(timeIntervalSince1970: reset.doubleValue))
+            // Hangi pencere olduğunu yeri değil uzunluğu söyler.
+            switch (w["window_minutes"] as? NSNumber)?.intValue {
+            case 300: short = window
+            case 10080: week = window
+            default: continue
+            }
+        }
+        if short == nil, week == nil { return nil }
+    }
+
+    /// En son yazılan oturumların sonuna bakar; depoda saklanmaz.
+    // shortcut: son 5 dosyanın son 256 KB'ı; aynı anda daha çok alt ajan çalışır ve satır görünmezse sayıyı artır.
+    public static func read(root: URL = LogScanner.codexRoot, now: Date) -> CodexLimit? {
+        let dir = root.appending(path: "sessions")
+        guard let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return nil }
+        var files: [(url: URL, at: Date)] = []
+        while let u = e.nextObject() as? URL {
+            guard u.pathExtension == "jsonl",
+                  let at = try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { continue }
+            files.append((u, at))
+        }
+        let key = Data("\"rate_limits\"".utf8)
+        for f in files.sorted(by: { $0.at > $1.at }).prefix(5) {
+            guard let h = try? FileHandle(forReadingFrom: f.url) else { continue }
+            defer { try? h.close() }
+            guard let size = try? h.seekToEnd(), (try? h.seek(toOffset: size - min(size, 256 << 10))) != nil,
+                  let tail = try? h.readToEnd() else { continue }
+            for line in tail.split(separator: 10).reversed() where line.range(of: key) != nil {
+                if let l = CodexLimit(line: line, now: now) { return l }
+            }
+        }
+        return nil
+    }
+}

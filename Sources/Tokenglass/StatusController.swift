@@ -195,6 +195,7 @@ private struct PanelRoot: View {
         // İçerik sığdığı sürece kaydırılmaz; kısa ekranda dişli ve Quit erişilebilir kalır.
         ScrollView {
             Panel(data: now.data, error: now.error, update: model.update, news: model.news, limit: model.limits.card(for: now.data),
+                  keys: model.keys, toggle: model.toggle,
                   openWindow: openWindow, openResume: openResume, openSettings: openSettings,
                   chooseFolder: chooseFolder, installUpdate: installUpdate, closeNews: model.closeNews,
                   calibrate: calibrate, dismissLimit: { model.limits.dismiss(model.data?.limit) })

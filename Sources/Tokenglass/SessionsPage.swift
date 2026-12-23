@@ -5,21 +5,32 @@ struct SessionsPage: View {
     let r: WhyPageReport
     var resume: ResumeReport?
     @Binding var selected: String?
-    let addons: AddonsReport
+    /// Yalnız Claude Code'un; Codex tek başına seçiliyken nil.
+    let addons: AddonsReport?
+    /// İki araç birden sayılırken satırda hangisi olduğu.
+    var icons = false
     @Binding var view: SessionsView
     var interactive = true
 
     private var toolColors: [Color] { Style.tools }
     private var kinds: [(String, Color)] { Array(zip(["Cache read", "Input", "Output"], Style.kinds)) }
 
+    /// Seçili görünümün verisi yoksa en pahalılar.
+    private var shown: SessionsView {
+        switch view {
+        case .resume where resume == nil, .addons where addons == nil: .expensive
+        default: view
+        }
+    }
+
     private var current: WhyPageReport.Session? { r.sessions.first { $0.id == selected } ?? r.sessions.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            if view == .addons {
+            if shown == .addons, let addons {
                 AddonsView(r: addons, interactive: interactive).padding(.top, 16)
-            } else if view == .resume, let resume {
+            } else if shown == .resume, let resume {
                 ResumeView(r: resume, interactive: interactive).padding(.top, 16)
             } else if let s = current {
                 HStack(alignment: .top, spacing: 28) {
@@ -34,8 +45,7 @@ struct SessionsPage: View {
 
     /// Çipler alt satırda: manşet tam genişlikte kalsın, küçülmesin.
     private var header: some View {
-        let shown = view == .resume && resume == nil ? .expensive : view
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 switch shown {
                 case .expensive: PageTitle(text: r.headline)
@@ -43,8 +53,8 @@ struct SessionsPage: View {
                     PageTitle(text: "Where you left off")
                     if let resume { InfoMark(tip: ResumeView.info(resume), size: 17, wide: true) }
                 case .addons:
-                    PageTitle(text: addons.headline)
-                    if !addons.isEmpty { InfoMark(tip: Tip("How add-ons are counted", AddonsReport.info), size: 17, wide: true) }
+                    PageTitle(text: addons?.headline ?? "")
+                    if let addons, !addons.isEmpty { InfoMark(tip: Tip("How add-ons are counted", AddonsReport.info), size: 17, wide: true) }
                 }
             }
             HStack(spacing: 20) {
@@ -52,13 +62,14 @@ struct SessionsPage: View {
                 case .expensive:
                     PageSubtitle(text: current == nil ? "Sessions show up here with the first step that has a known price." : subtitle)
                 case .resume: PageSubtitle(text: resume.map(ResumeView.subtitle) ?? "")
-                case .addons: PageSubtitle(text: addons.isEmpty ? "MCP servers, plugins and skills show up here once a session loads them." : addons.subtitle)
+                case .addons: PageSubtitle(text: addons.map { $0.isEmpty ? "MCP servers, plugins and skills show up here once a session loads them." : $0.subtitle } ?? "")
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
-                    ChoiceChip(name: "Most expensive", color: Style.accent, on: shown == .expensive) { view = .expensive }
+                    // Tek seçenek kalınca düğme gerekmez.
+                    if resume != nil || addons != nil { ChoiceChip(name: "Most expensive", color: Style.accent, on: shown == .expensive) { view = .expensive } }
                     if resume != nil { ChoiceChip(name: "Resume", color: Style.accent, on: shown == .resume) { view = .resume } }
-                    ChoiceChip(name: "Add-ons", color: Style.accent, on: shown == .addons) { view = .addons }
+                    if addons != nil { ChoiceChip(name: "Add-ons", color: Style.accent, on: shown == .addons) { view = .addons } }
                 }
                 .fixedSize()
             }
@@ -82,6 +93,10 @@ struct SessionsPage: View {
                     Text(Format.dollars(s.costs.total)).font(.system(size: 18, weight: .bold)).fixedSize()
                 }
                 HStack(spacing: 0) {
+                    if icons {
+                        SourceIcon(source: UsageSource(chat: s.id)).frame(width: 14, height: 14).padding(.trailing, 5)
+                            .accessibilityLabel(UsageSource(chat: s.id).name)
+                    }
                     Text(s.project).lineLimit(1).truncationMode(.middle)
                     Text(" · \(when(s.start)) · \(Format.count(s.steps, "step"))").fixedSize()
                 }
@@ -101,7 +116,8 @@ struct SessionsPage: View {
     private func turn(_ t: WhyPageReport.Turn) -> some View {
         let listed = r.sessions.contains { $0.id == t.chatID }
         return HStack(spacing: 6) {
-            Text("Most expensive turn").foregroundStyle(Style.soft)
+            // Codex istemlerin yerini yazmaz; ikisi birden sayılırken satır yalnız Claude'u anlatır.
+            Text(icons ? "Most expensive Claude turn" : "Most expensive turn").foregroundStyle(Style.soft)
             Text(Format.dollars(t.cost)).bold()
             Text("in").foregroundStyle(Style.soft)
             Text(t.title ?? "an untitled session").bold().lineLimit(1).truncationMode(.middle)
@@ -142,7 +158,8 @@ struct SessionsPage: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            tools(s)
+            // Codex araçların çıktısını ayrı yazmaz.
+            if UsageSource(chat: s.id) == .claude { tools(s) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }

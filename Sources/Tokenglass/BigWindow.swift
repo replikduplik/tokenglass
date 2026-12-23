@@ -39,6 +39,8 @@ struct BigWindowView: View {
     var error: String?
     var animated = true
     @Bindable var state: BigWindowState
+    var keys: Set<UsageSource>?
+    var toggle: (UsageSource) -> Void = { _ in }
     var backToPanel: () -> Void = {}
 
     var body: some View {
@@ -49,7 +51,7 @@ struct BigWindowView: View {
                     case .week: RacePage(r: data.race, wheel: state.wheel, interactive: animated, selected: $state.day)
                     case .month: MonthPage(r: data.month, state: state.month, interactive: animated)
                     case .rhythm: RhythmPage(r: data.rhythmPage)
-                    case .why: SessionsPage(r: data.whyPage, resume: data.today.resume, selected: $state.session, addons: data.addons, view: $state.sessionsView, interactive: animated)
+                    case .why: SessionsPage(r: data.whyPage, resume: data.today.resume, selected: $state.session, addons: data.hasClaude ? data.addons : nil, icons: data.sources.count > 1, view: $state.sessionsView, interactive: animated)
                     case .today: GlassPage(r: state.wholeDay ? data.glassWhole : data.glass, wholeDay: $state.wholeDay, selected: $state.project, animated: animated)
                     }
                 } else {
@@ -59,6 +61,7 @@ struct BigWindowView: View {
             .frame(width: 880, height: 564, alignment: .topLeading)
             .padding(.top, 36)
             HStack(spacing: 16) {
+                if let keys { SourceKeys(on: keys, bar: true, toggle: toggle).fixedSize() }
                 HStack(spacing: 6) {
                     ForEach(PanelTab.allCases) { p in
                         Button { state.page = p } label: {
@@ -102,7 +105,7 @@ private struct BigRoot: View {
     let backToPanel: () -> Void
     var body: some View {
         let now = surface.current(model)
-        BigWindowView(data: now.data, error: now.error, state: state, backToPanel: backToPanel)
+        BigWindowView(data: now.data, error: now.error, state: state, keys: model.keys, toggle: model.toggle, backToPanel: backToPanel)
     }
 }
 

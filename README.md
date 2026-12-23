@@ -4,7 +4,7 @@
 
 # Tokenglass
 
-See your Claude Code usage from the macOS menu bar: how much, when, and why.
+See your Claude Code and Codex usage from the macOS menu bar: how much, when, and why.
 
 [![Latest release](https://img.shields.io/github/v/release/replikduplik/tokenglass?label=release)](https://github.com/replikduplik/tokenglass/releases/latest)
 ![macOS 15 or later](https://img.shields.io/badge/macOS-15%2B-blue)
@@ -15,7 +15,7 @@ See your Claude Code usage from the macOS menu bar: how much, when, and why.
 
 ![The five Tokenglass panels, shown with sample data](assets/screenshot.png)
 
-Tokenglass reads the logs Claude Code already keeps on your Mac. No account or API key needed, and no usage data leaves your Mac.
+Tokenglass reads the logs Claude Code and Codex already keep on your Mac. No account or API key needed, and no usage data leaves your Mac.
 
 ## Install
 
@@ -29,11 +29,13 @@ Requires macOS 15 or later on an Apple silicon Mac. To start Tokenglass automati
 
 ## What it shows
 
+If you use both Claude Code and Codex, two buttons above the tabs choose what counts: one tool, or both added up. The choice applies everywhere, the menu bar included.
+
 - **Today**: tokens and estimated cost so far, compared with your usual day, by project. Live sessions show how long their cache stays warm, cold ones what resuming would cost.
 - **Week**: this week against last week, day by day.
 - **Month**: a calendar of the month, your projects, which models the cost went to, and how the month compares with your plan's price.
-- **Rhythm**: the hours you use Claude Code, whether you hit a rate limit, how long Claude spent answering you, and a profile for your habits, like Double Shift or Night Owl.
-- **Why**: what the cost went to: cache reads, new context or Claude's output, and what the MCP servers, plugins and skills your sessions load cost just by being there. It also shows the week's most expensive message.
+- **Rhythm**: the hours you work, whether you hit a rate limit in Claude Code, how much of your Codex limit is used, how long Claude spent answering you, and a profile for your habits, like Double Shift or Night Owl.
+- **Why**: what the cost went to: cache reads, new context or output, and what the MCP servers, plugins and skills your sessions load cost just by being there. It also shows the week's most expensive message.
 - **Limit warnings**: enter your five-hour % and reset time from Claude's Settings once. When your pace would fill the limit before it resets, the panel tells you when, and a notification tells you once per window.
 - **Your history stays**: Claude Code deletes old logs, by default after 30 days. Tokenglass keeps its own record on your Mac, so you can look back at months whose logs are gone.
 
@@ -79,7 +81,10 @@ Prices are built in. Usage with an unknown price, such as a newer model or fast 
 Claude Code makes some calls it does not log step by step, but includes them in its own session totals. Most are a short call at the end of a turn that reads the whole conversation again; the rest are titles written by Haiku and `/compact` summaries. Tokenglass adds the difference, spread over the turns of that session. The logged steps match ccusage token for token; over two weeks of real use the unlogged calls added about 9% to the cost. The total is written when a session closes, so a session that is still open can read low until then.
 
 **Does it count claude.ai?**
-No. Only Claude Code logs on this Mac are counted, not conversations on claude.ai or sessions in Claude Cowork.
+No. Only Claude Code and Codex logs on this Mac are counted, not conversations on claude.ai or sessions in Claude Cowork.
+
+**How is Codex counted?**
+From the usage Codex records for every step, at OpenAI's API prices. Older Codex versions that don't write that record are not counted, and neither are Claude Code sessions imported into Codex, since they already count as Claude Code. Codex's own approval reviewer has no published price, so its tokens count but add no dollars. Fast mode is priced like standard. Live and cold sessions, add-ons and limit warnings are for Claude Code only.
 
 **Does it count Claude Code on my other computers?**
 Only sessions you run over SSH from the Claude desktop app. The app keeps a copy of their logs on this Mac, so Today and Week show how much ran on each computer, named like the SSH connection in the app. Sessions started on the other computer itself are not counted.
@@ -97,7 +102,7 @@ Found a problem? [Open an issue](https://github.com/replikduplik/tokenglass/issu
 
 ## Privacy
 
-Tokenglass reads the logs Claude Code writes to `~/.claude/projects` and never changes them. To name the computer an SSH session ran on, it also reads the Claude desktop app's session records and SSH connections in `~/Library/Application Support/Claude`, and uses only the session ID and the connection's name and address. To list the add-ons your sessions load, it reads `~/.claude.json` and the plugin and skill folders in `~/.claude`, never your project folders. If no usage is found there, you can choose another folder.
+Tokenglass reads the logs Claude Code writes to `~/.claude/projects` and never changes them. To name the computer an SSH session ran on, it also reads the Claude desktop app's session records and SSH connections in `~/Library/Application Support/Claude`, and uses only the session ID and the connection's name and address. To list the add-ons your sessions load, it reads `~/.claude.json` and the plugin and skill folders in `~/.claude`, never your project folders. From Codex it reads only the session logs and session titles in `~/.codex` (or `CODEX_HOME`). If no usage is found there, you can choose another folder.
 
 It stores, only on your Mac, in `~/Library/Application Support/Tokenglass`:
 
@@ -131,4 +136,4 @@ Local builds do not check for updates. Run the tests with `swift test`.
 
 [MIT](LICENSE). Tokenglass uses [GRDB](https://github.com/groue/GRDB.swift) and [Sparkle](https://github.com/sparkle-project/Sparkle).
 
-Tokenglass is an independent project, not affiliated with or endorsed by Anthropic.
+Tokenglass is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.

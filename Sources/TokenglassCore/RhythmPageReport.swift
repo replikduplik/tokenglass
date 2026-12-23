@@ -113,7 +113,7 @@ public struct RhythmPageReport: Equatable, Sendable {
 
         guard map.contains(where: { $0.contains { $0 > 0 } }) else {
             headline = "No usage in the last 4 weeks"
-            line = "Your hours appear here when you use Claude Code."
+            line = "Your hours appear here once there is usage."
             return
         }
         // Gösterilen, son yedi günün en sık profili (eşitlikte en yenisi); durum saklanmaz.

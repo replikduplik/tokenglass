@@ -34,6 +34,8 @@ public enum ToolName {
 public enum LogEvent: Equatable, Sendable {
     case usage(UsageRecord)
     case cwd(String)
+    /// Sonraki olayların sohbeti. Yalnız Codex: orada sohbet dosya yolundan okunamaz.
+    case chat(String, isSubagent: Bool)
     case title(String, custom: Bool)
     case limit(at: Date, resetsAt: Date)
     case toolUse(id: String, time: Date, name: String)

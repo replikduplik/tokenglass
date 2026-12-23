@@ -33,7 +33,7 @@ public enum RhythmProfile: String, CaseIterable, Sendable {
         case .fridayDeployer: "Lives dangerously."
         case .justVisiting: "Came for one question. Left."
         case .marathoner: "Hydrate. That's an order."
-        case .roundTheClock: "Claude would like a word with HR."
+        case .roundTheClock: "Your AI would like a word with HR."
         case .wildCard: "Has a schedule. Nobody's seen it."
         }
     }
@@ -71,7 +71,7 @@ struct ProfileBasis: Equatable {
         func hour(_ h: Int) -> String { String(format: "%02d:00", h % 24) }
 
         let marathons = Set(Stretch.all(slots, from: from, to: day).filter { $0.count >= 32 }.map { $0.start / 96 }).count
-        if time / 4 < 4 * Double(span) / 28 { return (.justVisiting, " you used Claude for \(RhythmPageReport.duration(quarters)) in total.", b) }
+        if time / 4 < 4 * Double(span) / 28 { return (.justVisiting, " you worked for \(RhythmPageReport.duration(quarters)) in total.", b) }
         if b.count == 1, b[0].count >= 20 { return (.roundTheClock, " your usual hours cover \(b[0].count) of the 24 hours in a day.", b) }
         if week[6] * 3 >= time, week[6] >= 2 * week[5] { return (.sundayPanicker, ", \(share(week[6])) of your time was on Sundays.", b) }
         if (week[5] + week[6]) * 2 >= time { return (.weekendWarrior, ", \(share(week[5] + week[6])) of your time was on weekends.", b) }
@@ -88,7 +88,7 @@ struct ProfileBasis: Equatable {
             }
             if weight(b[1]) > weight(b[0]) { r = b[1] }
         }
-        let evidence = " you mostly used Claude from \(hour(r.lowerBound)) to \(hour(r.upperBound))."
+        let evidence = " you mostly worked from \(hour(r.lowerBound)) to \(hour(r.upperBound))."
         let profile: RhythmProfile
         let start = r.lowerBound % 24
         if r.count >= 11 {

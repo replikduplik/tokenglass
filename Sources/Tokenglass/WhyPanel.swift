@@ -20,10 +20,10 @@ struct WhyPanel: View {
                 bar
                 VStack(spacing: 0) {
                     let p = r.costs.percents
-                    row("Cache read", "Context Claude reused", "\(p[0])%", remembered,
-                        "Claude rereads the conversation so far with every step. The longer the session, the bigger this share.")
+                    row("Cache read", "Context reused from the cache", "\(p[0])%", remembered,
+                        "The conversation so far is read again with every step. The longer the session, the bigger this share.")
                     row("Input", "Context not read from cache", "\(p[1])%", read, "New files, command output and instructions, plus older context written to the cache again after it expired, usually after a long break.")
-                    row("Output", "What Claude wrote", "\(p[2])%", wrote, "Code, replies and thinking that Claude produced.")
+                    row("Output", "New text from the model", "\(p[2])%", wrote, "Code, replies and thinking that the model produced.")
                     if r.longShare != nil || r.coldRestarts > 0 || r.top3Share != nil || r.openingLoad != nil {
                         Text("Same spend, other angles").font(.system(size: 12)).foregroundStyle(Style.soft)
                             .accessibilityAddTraits(.isHeader)

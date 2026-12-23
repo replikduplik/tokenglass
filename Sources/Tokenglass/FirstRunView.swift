@@ -16,15 +16,15 @@ struct FirstRunView: View {
 
     private var title: String {
         switch state {
-        case .noFolder: "No Claude Code logs found"
+        case .noFolder: "No Claude Code or Codex logs found"
         case .noUsage: "Waiting for your first message"
         }
     }
 
     private var detail: String {
         switch state {
-        case .noFolder(let path): "Tokenglass looks in \(path). Use Claude Code on this Mac and your usage shows up here."
-        case .noUsage(let path): "\(path) has no usage yet. Send a message in Claude Code and your numbers show up here, usually within 30 seconds."
+        case .noFolder(let path): "Tokenglass looks in \(path) and ~/.codex. Use Claude Code or Codex on this Mac and your usage shows up here."
+        case .noUsage(let path): "\(path) has no usage yet. Send a message in Claude Code or Codex and your numbers show up here, usually within 30 seconds."
         }
     }
 }

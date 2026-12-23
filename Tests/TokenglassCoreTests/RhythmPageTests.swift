@@ -111,11 +111,11 @@ import Testing
         let end = " Just for fun. It changes when your hours do."
         #expect(report(daily([9..<12, 20..<23])).why == Tip("Why Double Shift?", "Over the last 4 weeks you mostly start around 09:00, then come back around 20:00." + end))
         #expect(report(daily([18..<20, 0..<3])).why?.text == "Over the last 4 weeks you mostly start around 18:00, then come back around 00:00." + end)
-        #expect(report(daily([22..<24, 0..<2])).why?.text == "Over the last 4 weeks you mostly used Claude from 22:00 to 02:00." + end)
-        #expect(report(daily([9..<12], days: 20)).why?.text == "Over the last 20 days you mostly used Claude from 09:00 to 12:00." + end)
+        #expect(report(daily([22..<24, 0..<2])).why?.text == "Over the last 4 weeks you mostly worked from 22:00 to 02:00." + end)
+        #expect(report(daily([9..<12], days: 20)).why?.text == "Over the last 20 days you mostly worked from 09:00 to 12:00." + end)
         #expect(report(daily([9..<12], on: [5, 6].contains)).why?.text == "Over the last 4 weeks, 100% of your time was on weekends." + end)
         #expect(report(daily([0..<24])).why?.text == "Over the last 4 weeks your usual hours cover 24 of the 24 hours in a day." + end)
-        #expect(report([at(0, 9), at(39, 9)]).why?.text == "Over the last 4 weeks you used Claude for 15m in total." + end)
+        #expect(report([at(0, 9), at(39, 9)]).why?.text == "Over the last 4 weeks you worked for 15m in total." + end)
     }
 
     @Test func harita() {

@@ -30,7 +30,7 @@ final class LimitWarnings {
     }
 
     func card(for data: PanelData?) -> LimitCard? {
-        guard on, data?.firstRun == nil, let f = data?.limit else { return nil }
+        guard on, let data, data.firstRun == nil, data.hasClaude, let f = data.limit else { return nil }
         let hidden = dismissed == f.start.timeIntervalSince1970
         guard let c = calibration else { return hidden ? nil : .invite }
         if let w = f.warning(c) { return .warning(w) }

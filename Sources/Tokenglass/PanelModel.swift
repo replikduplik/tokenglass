@@ -24,6 +24,15 @@ struct PanelData: Sendable {
     var limit: LimitForecast?
     /// Son limite takılma; şerit sıfırlanınca söyler.
     var lastLimit: LimitEvent?
+    /// Kullanımı olan araçlar ve sayılara girenler.
+    var available: Set<UsageSource>
+    var sources: Set<UsageSource>
+    /// Sıcak Claude oturumları; çentik uyarısı seçimden bağımsız çalışır.
+    var live: [SessionHeat] = []
+    /// Yalnız Codex sayılırken.
+    var codexLimit: CodexLimit?
+
+    var hasClaude: Bool { sources.contains(.claude) }
 }
 
 /// Taramayı arka planda yapar, son raporu ana iş parçacığında tutar.
@@ -40,6 +49,26 @@ final class PanelModel {
     private var loop: Task<Void, Never>?
     /// Süren tarama; bitmesini beklemek isteyen ona `await` eder.
     private var running: Task<Void, Never>?
+
+    /// Kullanıcının seçtiği araçlar; tek seçim panelde, pencerede, menü çubuğunda ve şeritte geçerli.
+    private(set) var picked: Set<UsageSource>
+
+    init(picked: Set<UsageSource> = UsageSource.load(from: .standard)) { self.picked = picked }
+
+    /// Düğmelerin gösterdiği seçim; iki araç da kullanılmıyorsa nil, düğme yok.
+    var keys: Set<UsageSource>? {
+        guard let all = data?.available, all.count > 1 else { return nil }
+        return UsageSource.shown(picked, of: all)
+    }
+
+    func toggle(_ s: UsageSource) {
+        guard let keys else { return }
+        let next = UsageSource.toggle(s, in: keys)
+        guard next != picked else { return }
+        picked = next
+        UsageSource.save(next, to: .standard)
+        Task { await refreshAgain() }
+    }
 
     func start() {
         guard loop == nil else { return }
@@ -75,7 +104,7 @@ final class PanelModel {
 
     private func load(at now: Date?) async {
         do {
-            let (d, failed) = try await reader.read(at: now)
+            let (d, failed) = try await reader.read(at: now, picked: picked)
             data = d
             limits.notify(d.limit)
             error = failed == 0 ? nil : "Couldn't read \(Format.count(failed, "log file")). Numbers may be incomplete."
@@ -147,9 +176,9 @@ actor Reader {
     static let storeURL = (ProcessInfo.processInfo.environment["TOKENGLASS_DIR"].map { URL(filePath: $0) }
         ?? URL.applicationSupportDirectory.appending(path: "Tokenglass")).appending(path: "tokenglass.sqlite")
     private var scanner: (Store, LogScanner)?
-    /// Kapanmış haftalar; anahtar değişmedikçe yeniden hesaplanmaz.
-    private var closed: (key: String, weeks: [HistoryReport.Week])?
-    private var closedMonths: (key: String, months: [MonthReport.Month])?
+    /// Kapanmış haftalar, seçime göre; anahtar değişmedikçe yeniden hesaplanmaz.
+    private var closed: [Set<UsageSource>: (key: String, weeks: [HistoryReport.Week])] = [:]
+    private var closedMonths: [Set<UsageSource>: (key: String, months: [MonthReport.Month])] = [:]
 
     private func open() throws -> (Store, LogScanner) {
         if scanner == nil {
@@ -166,24 +195,31 @@ actor Reader {
 
     func importHistory(from url: URL) throws -> HistoryImport {
         // Parmak izi makine etiketini ve başlıkları görmez.
-        defer { closed = nil; closedMonths = nil }
+        defer { closed = [:]; closedMonths = [:] }
         return try open().0.importHistory(from: url)
     }
 
-    func read(at date: Date?) throws -> (PanelData, failed: Int) {
+    func read(at date: Date?, picked: Set<UsageSource>) throws -> (PanelData, failed: Int) {
         let (store, logs) = try open()
         var failed = try logs.scan().failed.count
         let extra = UserDefaults.standard.string(forKey: Self.extraRootKey).map { URL(filePath: $0) }
         if let extra { failed += try LogScanner(root: extra, store: store).scan().failed.count }
+        failed += try LogScanner(root: LogScanner.codexRoot, store: store, sessions: nil, source: .codex).scan().failed.count
         let now = date ?? Date()
+        let firsts = try UsageSource.allCases.reduce(into: [UsageSource: Date]()) { $0[$1] = try store.firstMessage(only: $1) }
+        let available = Set(firsts.keys), on = UsageSource.shown(picked, of: available)
+        // Hepsi seçiliyken süzgeç yok.
+        let only = on == available ? nil : on.first
         // Geçen haftanın başı her zaman dünden öncedir; oturum zinciri için biraz daha geriden başlanır.
         let anchor = try store.sessionAnchor(before: WeekReport.start(for: now))
         // Özet bir hafta daha geriye bakar; tek okuma ikisine de yeter.
-        let wide = try store.messages(from: min(anchor, RecapReport.from(now: now)))
+        let wide = try store.messages(from: min(anchor, RecapReport.from(now: now)), only: only)
         let messages = Array(wide.drop { $0.time < anchor })
-        let titles = try store.titles(), first = try store.firstMessage()
+        // 5 saatlik pencere, limit ve cache ısısı Claude'undur: seçim ne olursa olsun yalnız onun adımlarından.
+        let claude = on.contains(.claude) ? messages.filter { $0.source == .claude } : try store.messages(from: anchor, only: .claude)
+        let titles = try store.titles(), first = on.compactMap { firsts[$0] }.min()
         let limits = try store.limitEvents()
-        let sessions = SessionReport(messages: messages, limits: limits, now: now)
+        let sessions = SessionReport(messages: claude, limits: limits, now: now)
         var firstRun: FirstRun?
         if try store.isEmpty() {
             let root = (extra ?? logs.root).path(percentEncoded: false)
@@ -191,54 +227,63 @@ actor Reader {
             firstRun = FileManager.default.fileExists(atPath: root) ? .noUsage(path) : .noFolder(path)
         }
         let tools = try store.toolCalls(from: WeekReport.start(for: now), to: now)
+        // Günlük olağan, seçilen araçların hepsinin yedi günü dolunca söylenir: yeni başlanan araç "olağanın üstü" gösterirdi.
         var data = PanelData(firstRun: firstRun,
-                             today: TodayReport(messages: messages, first: first, now: now),
+                             today: TodayReport(messages: messages, first: on.compactMap { firsts[$0] }.max(), now: now),
                              week: WeekReport(messages: messages, now: now),
                              recap: RecapReport(messages: wide,
-                                                activity: try store.activity(), now: now),
+                                                activity: try store.activity(only: only), now: now),
                              why: WhyReport(messages: messages, titles: titles,
                                             chatStarts: try store.chatStarts(), now: now),
                              glass: GlassReport(messages: messages, now: now),
                              glassWhole: GlassReport(messages: messages, now: now, wholeYesterday: true),
-                             race: try history(store, messages, first ?? now, now),
-                             month: try months(store, titles, first ?? now, now),
+                             race: try history(store, on, only, messages, first ?? now, now),
+                             month: try months(store, on, only, titles, first ?? now, now),
                              rhythm: RhythmReport(sessions: sessions, messages: messages, now: now),
-                             rhythmPage: RhythmPageReport(times: try store.usedQuarters(from: RhythmPageReport.from(now: now), to: now),
+                             rhythmPage: RhythmPageReport(times: try store.usedQuarters(from: RhythmPageReport.from(now: now), to: now, only: only),
                                                           first: first,
-                                                          limited: sessions.days.flatMap { $0.this + $0.last }.filter(\.confirmed).map(\.start),
-                                                          turns: try store.turns(from: RhythmPageReport.weekStart(now: now), to: now), now: now),
+                                                          limited: !on.contains(.claude) ? [] : sessions.days.flatMap { $0.this + $0.last }.filter(\.confirmed).map(\.start),
+                                                          turns: !on.contains(.claude) ? [] : try store.turns(from: RhythmPageReport.weekStart(now: now), to: now), now: now),
                              whyPage: WhyPageReport(messages: messages, titles: titles, tools: tools,
                                                     prompts: try store.turnStarts(from: WeekReport.start(for: now), to: now), now: now),
-                             addons: AddonsReport(messages: messages, loads: try store.addonLoads(from: WeekReport.start(for: now)),
+                             addons: AddonsReport(messages: claude, loads: try store.addonLoads(from: WeekReport.start(for: now)),
                                                   uses: try store.addonUses(), tools: tools,
-                                                  config: .read(projects: Set(messages.compactMap(\.project))), now: now))
-        let heats = SessionHeat.sessions(messages, now: now, titles: titles, excluding: SSHSessions.standard.superseded())
-        data.today.heat = SessionHeat.byProject(heats, now: now)
-        data.today.resume = ResumeReport(heats, now: now, newStart: data.why.openingLoad)
+                                                  config: .read(projects: Set(claude.compactMap(\.project))), now: now),
+                             available: available, sources: on)
+        let heats = SessionHeat.sessions(claude, now: now, titles: titles, excluding: SSHSessions.standard.superseded())
+        data.live = heats.filter { $0.isWarm(at: now) }
+        if data.hasClaude {
+            let why = only == .claude || available.count < 2 ? data.why
+                : WhyReport(messages: claude, titles: titles, chatStarts: try store.chatStarts(), now: now)
+            data.today.heat = SessionHeat.byProject(heats, now: now)
+            data.today.resume = ResumeReport(heats, now: now, newStart: why.openingLoad)
+        }
+        if on.contains(.codex) { data.codexLimit = CodexLimit.read(now: now) }
         // Kullanıcının girdiği sıfırlanma yalnız uyarıyı hizalar; oturumlar ve "limite takıldı" işaretleri loglardan kalır.
-        data.limit = LimitForecast(messages: messages, limits: limits + [LimitEvent.load(from: .standard)].compactMap { $0 }, now: now)
+        data.limit = LimitForecast(messages: claude, limits: limits + [LimitEvent.load(from: .standard)].compactMap { $0 }, now: now)
         data.lastLimit = limits.last
-        data.month.plan = Plan.read()
+        // Claude aboneliğinin fiyatı Codex'in tutarıyla kıyaslanmaz.
+        data.month.plan = on == [.claude] ? Plan.read() : nil
         return (data, failed)
     }
 
-    private func months(_ store: Store, _ titles: [String: String], _ first: Date, _ now: Date) throws -> MonthReport {
+    private func months(_ store: Store, _ on: Set<UsageSource>, _ only: UsageSource?, _ titles: [String: String], _ first: Date, _ now: Date) throws -> MonthReport {
         let start = MonthReport.start(of: now)
-        let key = "\(start.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: start))"
-        if closedMonths?.key != key {
-            closedMonths = (key, MonthReport.closedMonths(messages: try store.messages(to: start), first: first, now: now))
+        let key = "\(start.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: start, only: only))"
+        if closedMonths[on]?.key != key {
+            closedMonths[on] = (key, MonthReport.closedMonths(messages: try store.messages(to: start, only: only), first: first, now: now))
         }
-        let closed = closedMonths!.months
-        return MonthReport(closed: closed, messages: try store.messages(from: MonthReport.from(now: now, closed: closed)), first: first, now: now,
+        let closed = closedMonths[on]!.months
+        return MonthReport(closed: closed, messages: try store.messages(from: MonthReport.from(now: now, closed: closed), only: only), first: first, now: now,
                            titles: titles)
     }
 
-    private func history(_ store: Store, _ messages: [Message], _ first: Date, _ now: Date) throws -> HistoryReport {
+    private func history(_ store: Store, _ on: Set<UsageSource>, _ only: UsageSource?, _ messages: [Message], _ first: Date, _ now: Date) throws -> HistoryReport {
         let monday = HistoryReport.monday(of: now)
-        let key = "\(monday.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: monday))"
-        if closed?.key != key {
-            closed = (key, HistoryReport.closedWeeks(messages: try store.messages(to: monday), first: first, now: now))
+        let key = "\(monday.timeIntervalSince1970) \(TimeZone.current.identifier) \(try store.fingerprint(before: monday, only: only))"
+        if closed[on]?.key != key {
+            closed[on] = (key, HistoryReport.closedWeeks(messages: try store.messages(to: monday, only: only), first: first, now: now))
         }
-        return HistoryReport(closed: closed!.weeks, messages: messages, first: first, now: now)
+        return HistoryReport(closed: closed[on]!.weeks, messages: messages, first: first, now: now)
     }
 }

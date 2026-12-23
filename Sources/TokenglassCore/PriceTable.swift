@@ -72,5 +72,20 @@ public struct PriceTable: Sendable {
         "claude-sonnet-4-6": Entry(Price(3, 15, read: 0.3)),
         "claude-haiku-5-5": Entry(Price(0.1, 0.5, read: 0.01), long: (100_000, Price(0.5, 2.5, read: 0.05))),
         "claude-haiku-4-5": Entry(Price(1, 5, read: 0.1)),
+        // Kaynak: OpenAI API fiyat sayfası, 23 Aralık 2026 (standart katman).
+        "gpt-6.3-astra": Entry(Price(8, 40, read: 0.4), long: (272_000, Price(16, 60, read: 0.8))),
+        "gpt-6.2-astra": Entry(Price(8, 40, read: 0.4), long: (272_000, Price(16, 60, read: 0.8))),
+        "gpt-6.2-sol": Entry(Price(2, 10, read: 0.1), long: (272_000, Price(4, 15, read: 0.2))),
+        "gpt-6.1-sol": Entry(Price(2, 10, read: 0.1), long: (272_000, Price(4, 15, read: 0.2))),
+        "gpt-6.1-terra": Entry(Price(1, 5, read: 0.05), long: (272_000, Price(2, 7.5, read: 0.1))),
+        "gpt-6-astra": Entry(Price(10, 50, read: 1), long: (272_000, Price(20, 75, read: 2))),
+        "gpt-6-sol": Entry(Price(2, 10, read: 0.2), long: (272_000, Price(4, 15, read: 0.4))),
+        "gpt-6-luna": Entry(Price(0.1, 0.5, read: 0.01), long: (272_000, Price(0.2, 0.75, read: 0.02))),
+        "gpt-5.6-sol": Entry(Price(5, 30, read: 0.5), long: (272_000, Price(10, 45, read: 1))),
+        "gpt-5.6-terra": Entry(Price(2, 12, read: 0.2), long: (272_000, Price(4, 18, read: 0.4))),
+        "gpt-5.6-luna": Entry(Price(0.2, 1.2, read: 0.02), long: (272_000, Price(0.4, 1.8, read: 0.04))),
+        "gpt-5.5": Entry(Price(5, 30, read: 0.5), long: (272_000, Price(10, 45, read: 1))),
+        // Codex'in kendi onay denetçisi; yayımlanmış fiyatı yok. "Fiyatsız adım" uyarısı hiç kapanmasın diye tutarsız sayılır.
+        "codex-auto-review": Entry(Price(0, 0, read: 0)),
     ])
 }

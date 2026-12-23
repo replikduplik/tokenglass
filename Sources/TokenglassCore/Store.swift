@@ -142,7 +142,8 @@ public final class Store: Sendable {
 
     /// Eklenen yeni mesaj sayısını döndürür.
     func ingest(_ events: [LogEvent], file: LogFile, cwd: String?, offset: UInt64, last: String? = nil) throws -> Int {
-        try db.write { db in
+        var file = file
+        return try db.write { db in
             let count = { try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM message") ?? 0 }
             let before = try count()
             for e in events {
@@ -210,6 +211,7 @@ public final class Store: Sendable {
                 case .prompt(let t):
                     guard !file.isSubagent else { break }
                     try db.execute(sql: "INSERT OR IGNORE INTO prompt VALUES (?,?)", arguments: [file.chatID, t.timeIntervalSince1970])
+                case .chat(let id, let sub): (file.chatID, file.isSubagent) = (id, sub)
                 case .cwd: break
                 }
             }
@@ -281,6 +283,11 @@ public final class Store: Sendable {
 
     // MARK: Okuma
 
+    /// `only` nil ise bütün araçlar.
+    private static func filter(_ only: UsageSource?) -> String {
+        only.map { "AND chat \($0 == .codex ? "" : "NOT ")GLOB '\(UsageSource.codexPrefix)*'" } ?? ""
+    }
+
     /// Sonucu gelmiş araç çağrıları.
     public func toolCalls(from: Date, to: Date) throws -> [ToolCall] {
         try db.read { db in
@@ -323,18 +330,18 @@ public final class Store: Sendable {
     }
 
     /// [from, to) aralığındaki adımlar, zaman sırasıyla; `extras` ile logsuz paylar da (`isExtra`), bağlı oldukları adımın anında.
-    public func messages(from: Date = .distantPast, to: Date = .distantFuture, extras: Bool = true) throws -> [Message] {
+    public func messages(from: Date = .distantPast, to: Date = .distantFuture, extras: Bool = true, only: UsageSource? = nil) throws -> [Message] {
         try db.read { db in
             try Row.fetchAll(db, sql: """
                 SELECT key, time, chat, subagent, project, model, speed, input, output, write5m, write1h, cacheRead, 0 AS extra,
                        coalesce(cm.machine, '') AS machine
                 FROM message LEFT JOIN chatMachine cm USING (chat)
-                WHERE time >= :from AND time < :to
+                WHERE time >= :from AND time < :to \(Self.filter(only))
                 UNION ALL
                 SELECT m.key, m.time, m.chat, m.subagent, m.project, e.model, 'standard',
                        e.input, e.output, e.write5m, e.write1h, e.cacheRead, 1, coalesce(cm.machine, '')
                 FROM extra e JOIN message m ON m.key = e.key LEFT JOIN chatMachine cm ON cm.chat = m.chat
-                WHERE :extras AND m.time >= :from AND m.time < :to
+                WHERE :extras AND m.time >= :from AND m.time < :to \(Self.filter(only).replacing("chat", with: "m.chat"))
                 ORDER BY time, key, extra
                 """, arguments: ["from": from.timeIntervalSince1970, "to": to.timeIntervalSince1970, "extras": extras]).map {
                 Message(time: Date(timeIntervalSince1970: $0["time"]), chatID: $0["chat"],
@@ -345,9 +352,9 @@ public final class Store: Sendable {
     }
 
     /// [from, to] aralığında kullanım olan çeyrek saatlerin başlangıçları; saat dilimleri çeyreğe oturduğundan yerel çeyrekle aynıdır.
-    public func usedQuarters(from: Date, to: Date) throws -> [Date] {
+    public func usedQuarters(from: Date, to: Date, only: UsageSource? = nil) throws -> [Date] {
         try db.read {
-            try Int.fetchAll($0, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) FROM message WHERE time >= ? AND time <= ?",
+            try Int.fetchAll($0, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) FROM message WHERE time >= ? AND time <= ? \(Self.filter(only))",
                              arguments: [from.timeIntervalSince1970, to.timeIntervalSince1970])
         }.map { Date(timeIntervalSince1970: Double($0) * 900) }
     }
@@ -393,37 +400,38 @@ public final class Store: Sendable {
 
     /// `date` ve öncesinde oturum zincirinin kesin koptuğu son mesajın anı; yoksa en baş.
     /// Limitli bir oturum son mesajından en çok 10 saat sonra biter, o kadar boşluk zinciri sıfırlar.
+    /// Yalnız Claude: 5 saatlik pencere onun; Codex'in kullanımı zinciri uzatmamalı.
     public func sessionAnchor(before date: Date) throws -> Date {
         try db.read { db in
             let t = try Double.fetchOne(db, sql: """
                 SELECT max(time) FROM (SELECT time, time - lag(time) OVER (ORDER BY time) AS gap
-                                       FROM message WHERE time <= ?) WHERE gap >= ?
+                                       FROM message WHERE time <= ? \(Self.filter(.claude))) WHERE gap >= ?
                 """, arguments: [date.timeIntervalSince1970, 2 * UsageWindow.length])
             return t.map { Date(timeIntervalSince1970: $0) } ?? .distantPast
         }
     }
 
     /// Kullanım olan çeyrek saatler (başlangıçları), eskiden yeniye. Bütün saat dilimleri çeyreğe denk geldiği için günler şaşmaz.
-    public func activity() throws -> [Date] {
+    public func activity(only: UsageSource? = nil) throws -> [Date] {
         try db.read { db in
-            try Double.fetchAll(db, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) * 900.0 AS t FROM message ORDER BY t")
+            try Double.fetchAll(db, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) * 900.0 AS t FROM message WHERE true \(Self.filter(only)) ORDER BY t")
                 .map { Date(timeIntervalSince1970: $0) }
         }
     }
 
     /// İlk mesajın anı.
-    public func firstMessage() throws -> Date? {
-        try db.read { try Double.fetchOne($0, sql: "SELECT min(time) FROM message") }.map { Date(timeIntervalSince1970: $0) }
+    public func firstMessage(only: UsageSource? = nil) throws -> Date? {
+        try db.read { try Double.fetchOne($0, sql: "SELECT min(time) FROM message WHERE true \(Self.filter(only))") }.map { Date(timeIntervalSince1970: $0) }
     }
 
     /// `date` öncesindeki mesajların özeti: değişmediyse kapanmış haftalar yeniden hesaplanmaz.
-    public func fingerprint(before date: Date) throws -> String {
+    public func fingerprint(before date: Date, only: UsageSource? = nil) throws -> String {
         try db.read { db in
             try Row.fetchOne(db, sql: """
                 SELECT count(*) || '/' || count(project) || '/' || coalesce(sum(input), 0) || '/' || coalesce(sum(output), 0)
                     || '/' || coalesce(sum(write5m + write1h + cacheRead), 0) || '/' || coalesce(sum(ownerBirth), 0)
                     || '/' || (SELECT count(*) || '/' || coalesce(sum(input + output + write5m + write1h + cacheRead), 0) FROM extra) AS f
-                FROM message WHERE time < ?
+                FROM message WHERE time < ? \(Self.filter(only))
                 """, arguments: [date.timeIntervalSince1970])!["f"]
         }
     }

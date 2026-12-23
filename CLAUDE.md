@@ -1,6 +1,6 @@
 # Tokenglass
 
-macOS menu bar app that reads Claude Code logs and shows token usage. Swift 6, SwiftPM.
+macOS menu bar app that reads Claude Code and Codex logs and shows token usage. Swift 6, SwiftPM.
 
 ## Done means green
 
@@ -14,7 +14,11 @@ Run `scripts/verify.sh` before you call a change done. It builds every target wi
 
 ## Product rules
 
-- Scope is Claude Code logs only: no claude.ai, API or Codex usage. Depth over breadth: a new idea adds one line to an existing page, or nothing; it does not open a new tab.
+- Scope is Claude Code and Codex logs on this Mac: no claude.ai or API usage. Depth over breadth: a new idea adds one line to an existing page, or nothing; it does not open a new tab.
+- One selection (`UsageSource`) applies to the panel, window, menu bar and notch. Tokens, dollars, projects and hours add up; the five-hour window, limit warnings, cache heat, turns and add-ons are Claude's alone and must never include Codex steps.
+- Codex usage comes only from `token_usage_record`. Its `token_count` lines also appear in imported copies of Claude Code sessions and would count them twice.
+- Codex rows carry the `codex:` prefix on chat and key instead of a new column, so history files keep their schema.
+- No third-party logo files in the repo: tool icons are read from the installed apps.
 - Every UI string is English, including day names and number formats.
 - Tokens lead; the dollar figure beside them is an API-equivalent estimate, and the UI says so.
 - Never change the user's Claude Code settings (statusline, config files).
@@ -22,4 +26,4 @@ Run `scripts/verify.sh` before you call a change done. It builds every target wi
 
 ## Data
 
-The app reads only `~/.claude`, `~/.claude.json` and folders the user picks. During development set `TOKENGLASS_DIR` to a scratch folder so the real store is never touched.
+The app reads only `~/.claude`, `~/.claude.json`, the session logs and titles in `~/.codex`, and folders the user picks. During development set `TOKENGLASS_DIR` to a scratch folder so the real store is never touched.

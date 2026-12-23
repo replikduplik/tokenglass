@@ -20,11 +20,11 @@ extension TodayReport {
         kind("Input", today.tokens.read, costs.read, yesterday.tokens.read, "Context not read from cache, including cache writes.")
     }
     public var outputTip: Tip {
-        kind("Output", today.tokens.wrote, costs.wrote, yesterday.tokens.wrote, "Code, replies and thinking that Claude produced.")
+        kind("Output", today.tokens.wrote, costs.wrote, yesterday.tokens.wrote, "Code, replies and thinking that the model produced.")
     }
     public var cacheTip: Tip {
         kind("Cache read", today.tokens.remembered, costs.remembered, yesterday.tokens.remembered,
-             "Context Claude reused. Each token costs less than uncached input.")
+             "Context reused from the cache. Each token costs less than uncached input.")
     }
 
     private func kind(_ name: String, _ tokens: Int, _ cost: Double, _ before: Int, _ text: String) -> Tip {
@@ -53,7 +53,7 @@ let monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
 private func amount(_ s: Summary) -> String { "\(Format.tokens(s.tokens.total)) ≈ \(Format.dollars(s.cost))" }
 
 extension WeekReport {
-    public static let freshTip = Tip("Without cache reads", "Input, cache writes and output. Cache reads are context Claude reused, usually most of the total.")
+    public static let freshTip = Tip("Without cache reads", "Input, cache writes and output. Cache reads are reused context, usually most of the total.")
 
     public func tip(for d: Day) -> Tip {
         Tip(dayNames[d.id], "This week: \(d.isFuture ? "not here yet" : amount(d.this)).\nLast week: \(amount(d.last)).")
@@ -77,7 +77,7 @@ extension RhythmReport {
 }
 
 extension RhythmPageReport {
-    public static let usualTip = Tip("Usual hours", "Hours you used Claude on at least 30% of the days you used it. Short gaps are bridged.")
+    public static let usualTip = Tip("Usual hours", "Hours with usage on at least 30% of the days that had any. Short gaps are bridged.")
     public static let lateTip = Tip("Late at night", "Usage from 22:00 to 05:00 in the last 7 days.")
     public static let workTip = Tip("Claude at work", "How long Claude spent answering you in the last 7 days: from each message you sent to its last reply. Parallel sessions count once.")
 
@@ -138,9 +138,9 @@ extension HistoryReport {
 extension WhyPageReport {
     /// Kartların sırası `WhyReport.tip(forKind:)` ile aynı.
     public static func tip(forKind i: Int) -> Tip {
-        [Tip("Cache read", "Context Claude reused."),
+        [Tip("Cache read", "Context reused from the cache."),
          Tip("Input", "Context not read from cache, including cache writes."),
-         Tip("Output", "What Claude wrote.")][i]
+         Tip("Output", "Code, replies and thinking that the model produced.")][i]
     }
 
     public static let toolsTip = Tip("Tool output", "Text that tools returned into this session's context this week, estimated from its length. Subagents and images aren't counted.")

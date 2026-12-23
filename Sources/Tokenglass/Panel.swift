@@ -15,6 +15,9 @@ struct Panel: View {
     @State var tab: PanelTab = .today
     /// Month'ta seçili ay; geniş sayfa aynı ayla açılır.
     @State var month: Date?
+    /// Basılı araçlar; nil ise düğme yok.
+    var keys: Set<UsageSource>?
+    var toggle: (UsageSource) -> Void = { _ in }
     var openWindow: (PanelTab, Date?) -> Void = { _, _ in }
     var openResume: () -> Void = {}
     var openSettings: () -> Void = {}
@@ -30,6 +33,7 @@ struct Panel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let keys { SourceKeys(on: keys, toggle: toggle).padding(EdgeInsets(top: 0, leading: 3, bottom: 10, trailing: 3)) }
             if data?.firstRun == nil { tabs }
             if let limit { LimitCardView(card: limit, calibrate: calibrate, dismiss: dismissLimit).padding(.top, 12) }
             // İkisi birden çıkmaz: yeni sürüm varken eskisinin haberi bekler.
@@ -47,14 +51,14 @@ struct Panel: View {
                         case .today: TodayPanel(r: data.today, openResume: openResume)
                         case .week: WeekPanel(r: data.week, recap: data.recap, answer: data.race.weekAnswer)
                         case .month: MonthPanel(r: data.month, selected: $month)
-                        case .rhythm: RhythmPanel(r: data.rhythm)
+                        case .rhythm: RhythmPanel(r: data.rhythm, windows: data.hasClaude, codex: data.codexLimit)
                         case .why: WhyPanel(r: data.why)
                         }
                     }
                     .modifier(SlideIn(from: direction, enabled: !reduceMotion))
                     .id(tab)
                 } else if error == nil {
-                    ProgressView("Reading your Claude Code logs…\nThe first time takes a few seconds.").multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 120)
+                    ProgressView("Reading your logs…\nThe first time takes a few seconds.").multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 120)
                 }
             }
             .padding(EdgeInsets(top: 18, leading: 8, bottom: 12, trailing: 8))

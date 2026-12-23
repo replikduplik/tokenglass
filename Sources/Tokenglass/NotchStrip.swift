@@ -88,7 +88,7 @@ final class NotchStrip {
     private func alert() {
         guard isVisible, model.notchAlerts, !state.hint, state.alert == nil, let d = model.data else { return }
         let limits = model.limits
-        var all = NotchAlert.current(live: d.today.resume?.live ?? [], forecast: d.limit,
+        var all = NotchAlert.current(live: d.live, forecast: d.limit,
                                      calibration: limits.on ? limits.calibration : nil, lastLimit: d.lastLimit, now: .now)
         // Geliştirme: `--uyari-dene` dört örneği sırayla gösterir (gerçek durum beklemeden görünüşe bakmak için).
         if CommandLine.arguments.contains("--uyari-dene") {
@@ -297,7 +297,9 @@ enum NotchItem: String, CaseIterable {
         case .live: d.today.resume.map { "\($0.live.count) live" }
         // Uzun: üst satırda iki bilgiyle sığmaz, alt yuva için.
         case .liveCold: d.today.resume.map { "\($0.live.count) live · \($0.cold.count) cold" }
+        case .reset where !d.hasClaude: d.codexLimit?.short.map { "↻ " + Format.clock($0.reset) }
         case .reset: d.limit.map { "↻ " + Format.clock($0.reset) }
+        case .limit where !d.hasClaude: d.codexLimit?.short.map { "\($0.used)%" }
         case .limit: d.limit.flatMap { f in limits.calibration.map { "\(Int(f.used($0).rounded()))%" } }
         }
     }

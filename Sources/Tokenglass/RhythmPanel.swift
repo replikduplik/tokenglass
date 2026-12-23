@@ -4,6 +4,9 @@ import TokenglassCore
 /// Gün × saat haritası.
 struct RhythmPanel: View {
     let r: RhythmReport
+    /// 5 saatlik pencereler Claude'undur.
+    var windows = true
+    var codex: CodexLimit?
 
     private let left = 40.0, step = 11.6
     private let shades = [0, 0.45, 0.65, 0.82, 1]
@@ -29,7 +32,11 @@ struct RhythmPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .infoMark(RhythmReport.boxTip)
             }
-            WindowLine(r: r).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 3) {
+                if windows { WindowLine(r: r) }
+                if let codex { Text(codex.text).foregroundStyle(Style.soft) }
+            }
+            .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
