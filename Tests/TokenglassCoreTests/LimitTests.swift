@@ -26,7 +26,7 @@ import Testing
 
     @Test func kayitGeriOkunur() throws {
         let c = try #require(LimitCalibration(percent: 48, windowCost: 33.19, at: d("2026-12-02T19:45:00Z")))
-        try withDefaults("limit") {
+        try withDefaults {
             c.save(to: $0)
             #expect(LimitCalibration.load(from: $0) == c)
         }

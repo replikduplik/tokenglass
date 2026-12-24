@@ -4,9 +4,9 @@ import Testing
 
 struct MenuDisplayTests {
     @Test func choiceIsKeptAndDefaultsToBoth() throws {
-        try withDefaults("menu") {
+        try withDefaults {
             #expect(MenuDisplay.load(from: $0) == .both)
-            for display in MenuDisplay.allCases {
+            for display in MenuDisplay.allCases + [.both] {
                 display.save(to: $0)
                 #expect(MenuDisplay.load(from: $0) == display)
             }

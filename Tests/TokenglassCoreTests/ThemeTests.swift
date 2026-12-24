@@ -4,7 +4,7 @@ import Testing
 
 struct ThemeTests {
     @Test func choiceIsKeptAndDefaultsToStandard() throws {
-        try withDefaults("theme") {
+        try withDefaults {
             #expect(AppTheme.load(from: $0) == .standard)
             for theme in [AppTheme.neonCoast, .standard] {
                 theme.save(to: $0)

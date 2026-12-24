@@ -30,7 +30,7 @@ private func limits(_ used: Double, reset: String, week: Int, weekReset: String)
     private let file = "sessions/2026/12/20/rollout-t1.jsonl"
 
     private func scan(chunk: Int = 4 << 20) throws -> ScanResult {
-        try LogScanner(root: s.root, store: s.store, source: .codex, chunkSize: chunk).scan()
+        try LogScanner(root: s.root, store: s.store, sessions: nil, source: .codex, chunkSize: chunk).scan()
     }
 
     /// Codex'in toplamı girdi + çıktı; ayrılan parçalar aynı toplamı vermeli.
@@ -186,7 +186,7 @@ private func limits(_ used: Double, reset: String, week: Int, weekReset: String)
     }
 
     @Test func secimSaklanirKayitYoksaHepsi() throws {
-        try withDefaults("source") {
+        try withDefaults {
             #expect(UsageSource.load(from: $0) == [.claude, .codex])
             UsageSource.save([.codex], to: $0)
             #expect(UsageSource.load(from: $0) == [.codex])

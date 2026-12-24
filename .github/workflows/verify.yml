@@ -24,6 +24,10 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7.0.1
+      - id: xcode
+        run: |
+          swift --version
+          echo "build=$(xcodebuild -version | awk 'END { print $NF }')" >> "$GITHUB_OUTPUT"
       # Dependencies, fetched and compiled. The app's own files get new dates at checkout, so they are always rebuilt.
       # .build/repositories is left out: large, and not needed while checkouts match Package.resolved.
       - uses: actions/cache@v6.1.0
@@ -33,6 +37,5 @@ jobs:
             .build/checkouts
             .build/workspace-state.json
             .build/out
-          key: build-${{ env.DEVELOPER_DIR }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
-      - run: swift --version
+          key: build-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
       - run: scripts/verify.sh

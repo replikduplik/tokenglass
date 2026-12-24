@@ -66,7 +66,7 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         let before: [Message]
         do {
             let store = try Store(path: path)
-            try LogScanner(root: s.root, store: store).scan()
+            try LogScanner(root: s.root, store: store, sessions: nil).scan()
             before = try store.messages()
         }
         do { // v1 hâline geri al
@@ -75,11 +75,11 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         }
         try FileManager.default.removeItem(at: s.root.appending(path: "p/silinen.jsonl"))
         let store = try Store(path: path)
-        let r = try LogScanner(root: s.root, store: store).scan()
+        let r = try LogScanner(root: s.root, store: store, sessions: nil).scan()
         #expect(r.newMessages == 0 && r.changedFiles == 1)
         #expect(try store.messages() == before && before.count == 3)
         #expect(try store.toolCalls(from: .distantPast, to: .distantFuture).map(\.chars) == [4])
-        #expect(try LogScanner(root: s.root, store: store).scan().changedFiles == 0)
+        #expect(try LogScanner(root: s.root, store: store, sessions: nil).scan().changedFiles == 0)
     }
 }
 
