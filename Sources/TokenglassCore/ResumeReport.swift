@@ -5,6 +5,8 @@ public struct SessionHeat: Equatable, Sendable, Identifiable {
     public var id: String
     public var project: String
     public var title: String?
+    /// Computer it runs on; empty = this Mac.
+    public var machine = ""
     public var context: Int
     public var last: Date
     public var warmUntil: Date
@@ -43,7 +45,7 @@ public struct SessionHeat: Equatable, Sendable, Identifiable {
         }
         return last.map { chat, m in
             let t = ttl[chat] ?? 300, context = m.tokens.prompt + m.tokens.wrote, p = prices.price(for: m)
-            return SessionHeat(id: chat, project: ProjectName.display(m.project), title: titles[chat], context: context,
+            return SessionHeat(id: chat, project: ProjectName.display(m.project), title: titles[chat], machine: m.machine, context: context,
                                last: m.time, warmUntil: m.time + t,
                                resumeCost: p.map { Double(context) * ((t == 3600 ? $0.write1h : $0.write5m) - $0.cacheRead) / 1e6 },
                                stepCost: p.map { Double(context) * $0.cacheRead / 1e6 })

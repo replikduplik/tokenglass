@@ -40,16 +40,19 @@ public final class SSHSessions: Sendable {
     /// Makine adı uygulamadaki bağlantının adıdır ("PC"); bağlantı silinmişse adres.
     /// Etiket bir kez yazılıp değişmediği için bağlantı adları okunamıyorsa hiçbir ad verilmez.
     func read() -> [String: String] {
-        guard let configs = json(dir.appending(path: "ssh_configs.json"))?["configs"] as? [[String: Any]] else { return [:] }
-        var hosts: [String: String] = [:]
-        for c in configs {
-            if let host = c["sshHost"] as? String, let name = c["name"] as? String, hosts[host] == nil {
-                hosts[host] = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-        }
+        guard let connections = connections() else { return [:] }
+        let hosts = Dictionary(connections.map { ($0.host, $0.name) }) { a, _ in a }
         var names: [String: String] = [:]
         for s in records().compactMap(\.session) { names[s.id] = hosts[s.host].flatMap { $0.isEmpty ? nil : $0 } ?? s.host }
         return names
+    }
+
+    /// The app's SSH connections; nil if they can't be read.
+    public func connections() -> [(name: String, host: String)]? {
+        (json(dir.appending(path: "ssh_configs.json"))?["configs"] as? [[String: Any]])?.compactMap { c in
+            guard let host = c["sshHost"] as? String, let name = c["name"] as? String else { return nil }
+            return (name.trimmingCharacters(in: .whitespacesAndNewlines), host)
+        }
     }
 
     /// Damga kilidin dışına çıkmaz (Sendable değil); yalnız ayrıştırılan alanlar döner.

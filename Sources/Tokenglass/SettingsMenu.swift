@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Panelin altındaki dişlinin menüsü ve klasör seçimi.
 @MainActor
 enum SettingsMenu {
-    static func make(updater: Updater?, display: MenuDisplay, notch: Bool, items: [NotchItem], alerts: Bool, hasHistory: Bool, limits: LimitWarnings) -> NSMenu {
+    static func make(updater: Updater?, display: MenuDisplay, notch: Bool, items: [NotchItem], alerts: Bool, hasHistory: Bool, limits: LimitWarnings, others: OtherMachines) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let login = NSMenuItem(title: "Open at Login", action: #selector(StatusController.toggleLogin), keyEquivalent: "")
@@ -73,6 +73,7 @@ enum SettingsMenu {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        menu.addItem(machines(others))
         let export = NSMenuItem(title: "Export History…", action: #selector(StatusController.exportHistory), keyEquivalent: "")
         export.isEnabled = hasHistory
         menu.addItem(export)
@@ -154,7 +155,7 @@ enum SettingsMenu {
 
 extension StatusController {
     func showSettings() {
-        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, notch: model.notch, items: model.notchItems, alerts: model.notchAlerts, hasHistory: model.hasHistory, limits: model.limits)
+        let menu = SettingsMenu.make(updater: updater, display: model.menuDisplay, notch: model.notch, items: model.notchItems, alerts: model.notchAlerts, hasHistory: model.hasHistory, limits: model.limits, others: model.others)
         func aim(_ menu: NSMenu) {
             for item in menu.items {
                 if item.action != nil { item.target = self }

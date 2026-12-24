@@ -1,14 +1,16 @@
 import Foundation
 
 /// Codex'in her adımda log'a yazdığı kendi limit yüzdesi; Claude'daki gibi tahmin gerekmez.
-public struct CodexLimit: Equatable, Sendable {
-    public struct Window: Equatable, Sendable {
+public struct CodexLimit: Codable, Equatable, Sendable {
+    public struct Window: Codable, Equatable, Sendable {
         public var used: Int
         public var reset: Date
     }
 
     /// 5 saatlik ve haftalık pencere; sıfırlanma anı geçtiyse nil.
     public var short, week: Window?
+    /// When Codex wrote it.
+    public var at: Date
 
     /// Pencerelerden biri dolmak üzere.
     public var isLow: Bool { max(short?.used ?? 0, week?.used ?? 0) >= 90 }
@@ -29,6 +31,7 @@ public struct CodexLimit: Equatable, Sendable {
         guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let at = (o["timestamp"] as? String).flatMap(LogParser.date), at <= now,
               let r = (o["payload"] as? [String: Any])?["rate_limits"] as? [String: Any] else { return nil }
+        self.at = at
         for k in ["primary", "secondary"] {
             guard let w = r[k] as? [String: Any], let used = w["used_percent"] as? NSNumber,
                   let reset = w["resets_at"] as? NSNumber, reset.doubleValue > now.timeIntervalSince1970 else { continue }
@@ -41,6 +44,17 @@ public struct CodexLimit: Equatable, Sendable {
             }
         }
         if short == nil, week == nil { return nil }
+    }
+
+    /// The newest of what several computers saw, without the windows that have reset since.
+    public static func newest(_ all: [CodexLimit], now: Date) -> CodexLimit? {
+        all.compactMap { l in
+            var l = l
+            if let s = l.short, s.reset <= now { l.short = nil }
+            if let w = l.week, w.reset <= now { l.week = nil }
+            return l.short == nil && l.week == nil ? nil : l
+        }
+        .max { $0.at < $1.at }
     }
 
     /// En son yazılan oturumların sonuna bakar; depoda saklanmaz.

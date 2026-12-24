@@ -1,19 +1,26 @@
 import Foundation
 import TokenglassCore
 
-// Kullanım: tokenglass-probe <depo.sqlite> [log kökü]
+// Kullanım: tokenglass-probe <depo.sqlite> [log kökü | --ssh <adres> [ad]]
 let args = CommandLine.arguments
 guard args.count >= 2 else {
-    print("Kullanım: tokenglass-probe <depo.sqlite> [log kökü]")
+    print("Kullanım: tokenglass-probe <depo.sqlite> [log kökü | --ssh <adres> [ad]]")
     exit(2)
 }
 let store = try Store(path: args[1])
 let root = args.count > 2 ? URL(filePath: args[2]) : LogScanner.defaultRoot
 let clock = ContinuousClock()
 var r = ScanResult()
-let took = try clock.measure { r = try LogScanner(root: root, store: store).scan() }
+let took = try clock.measure {
+    if args.count > 3, args[2] == "--ssh" {
+        r = try RemoteScanner(machine: OtherMachine(host: args[3], name: args.count > 4 ? args[4] : args[3]), store: store).scan()
+    } else {
+        r = try LogScanner(root: root, store: store).scan()
+    }
+}
 print("tarama: \(r.files) dosya, \(r.changedFiles) değişen, \(r.bytes) bayt, \(r.newMessages) yeni mesaj, \(took)")
 for f in r.failed { print("OKUNAMADI", f) }
+if let l = r.codexLimit { print(l.text(now: .now)) }
 func line(_ name: String, _ s: Summary) {
     let t = s.tokens
     print(name, t.input, t.output, t.write5m, t.write1h, t.cacheRead, String(format: "%.4f", s.cost),

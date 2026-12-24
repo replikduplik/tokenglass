@@ -147,12 +147,14 @@ public final class Store: Sendable {
     /// Eklenen yeni mesaj sayısını döndürür.
     func ingest(_ events: [LogEvent], file: LogFile, cwd: String?, offset: UInt64, last: String? = nil) throws -> Int {
         var file = file
+        var chats: Set<String> = []
         return try db.write { db in
             let count = { try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM message") ?? 0 }
             let before = try count()
             for e in events {
                 switch e {
                 case .usage(let u):
+                    chats.insert(file.chatID)
                     let owner = try String.fetchOne(db, sql: "SELECT chat FROM message WHERE key = ?", arguments: [u.key])
                     if let owner, owner != file.chatID {
                         for chat in [owner, file.chatID] {
@@ -219,6 +221,7 @@ public final class Store: Sendable {
                 case .cwd: break
                 }
             }
+            if let machine = file.machine { try Self.label(db, chats, machine) }
             // Mesaj cwd görülmeden geldiyse sonradan tamamlanır.
             if let cwd {
                 try db.execute(sql: """
@@ -399,6 +402,18 @@ public final class Store: Sendable {
             for (chat, machine) in chats {
                 try db.execute(sql: "INSERT OR IGNORE INTO chatMachine VALUES (?,?)", arguments: [chat, machine])
             }
+        }
+    }
+
+    /// Chats read from another computer. One this Mac has a log of as well (a copied `~/.claude`) stays this Mac's;
+    /// the desktop app's `ssh-` copies don't count as such, their sessions ran on the other computer.
+    private static func label(_ db: Database, _ chats: Set<String>, _ machine: String) throws {
+        for chat in chats {
+            let name = (chat.hasPrefix(UsageSource.codexPrefix) ? String(chat.dropFirst(UsageSource.codexPrefix.count)) : chat) + ".jsonl"
+            try db.execute(sql: """
+                INSERT OR IGNORE INTO chatMachine SELECT :chat, :machine WHERE NOT EXISTS (
+                    SELECT 1 FROM file WHERE path GLOB '/*' AND path NOT GLOB '*/ssh-*' AND substr(path, -length(:name)) = :name)
+                """, arguments: ["chat": chat, "machine": machine, "name": name])
         }
     }
 
