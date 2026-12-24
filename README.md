@@ -144,7 +144,7 @@ scripts/app.sh
 open .build/Tokenglass.app
 ```
 
-Local builds do not check for updates. Run the tests with `swift test`.
+Local builds do not check for updates. Before you open a pull request, run `scripts/verify.sh`. See [Development](docs/development.md) for running it on test data and rendering snapshots.
 
 ## License
 
