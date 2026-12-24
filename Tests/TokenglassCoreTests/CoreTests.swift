@@ -2,11 +2,26 @@ import Foundation
 import Testing
 @testable import TokenglassCore
 
+/// A temp folder path, not created here, removed with its owner.
+final class TempFolder {
+    let url = FileManager.default.temporaryDirectory.appending(path: "tokenglass-\(UUID())")
+    deinit { try? FileManager.default.removeItem(at: url) }
+}
+
+/// Empty defaults for one test. The name must be fixed and unique to the caller: every new suite name leaves
+/// a plist in ~/Library/Preferences, even after its domain is removed.
+func withDefaults(_ name: String, _ body: (UserDefaults) throws -> Void) throws {
+    let name = "TokenglassTests.\(name)", d = try #require(UserDefaults(suiteName: name))
+    d.removePersistentDomain(forName: name)
+    defer { d.removePersistentDomain(forName: name) }
+    try body(d)
+}
+
 /// Geçici log kökü. Örnekler sentetiktir, gerçek log içermez.
 final class Sandbox {
-    let root = FileManager.default.temporaryDirectory.appending(path: "tokenglass-\(UUID())")
+    private let folder = TempFolder()
+    var root: URL { folder.url }
     let store = try! Store.inMemory()
-    deinit { try? FileManager.default.removeItem(at: root) }
 
     func write(_ rel: String, _ text: String, birth: Double? = nil) throws {
         let url = root.appending(path: rel)
@@ -23,7 +38,8 @@ final class Sandbox {
         try h.close()
     }
     @discardableResult func scan(chunk: Int = 4 << 20) throws -> ScanResult {
-        try LogScanner(root: root, store: store, chunkSize: chunk).scan()
+        // The default sessions are the real desktop app's records on this Mac.
+        try LogScanner(root: root, store: store, sessions: nil, chunkSize: chunk).scan()
     }
 }
 

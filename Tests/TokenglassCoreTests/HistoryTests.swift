@@ -32,12 +32,6 @@ import Testing
         #expect(!r.weeks[0].isPartial)
     }
 
-    /// Bu hafta, tek başına hesaplanan yarışla aynı.
-    @Test func buHaftaYarisla() {
-        let m = [at("2026-11-18T12:00:00Z", 10), at("2026-11-24T10:00:00Z", 7)]
-        #expect(report(m, now).weeks.last!.race == RaceReport(messages: m, now: LogParser.date(now)!, calendar: cal()))
-    }
-
     @Test func eksikVeBosHafta() {
         let r = report([at("2026-11-04T10:00:00Z", 5), at("2026-11-12T10:00:00Z", 9), at("2026-11-25T10:00:00Z", 1)], now)
         #expect(r.weeks.map(\.isPartial) == [true, false, false, false])

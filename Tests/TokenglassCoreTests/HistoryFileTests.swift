@@ -14,7 +14,8 @@ private func total(_ read: Int) -> String {
 
 @Suite struct HistoryFileTests {
     let a = Sandbox(), b = Sandbox()
-    let dir = FileManager.default.temporaryDirectory.appending(path: "tokenglass-gecmis-\(UUID())")
+    private let folder = TempFolder()
+    var dir: URL { folder.url }
     var file: URL { dir.appending(path: "yedek.tokenglass") }
     let calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = .gmt; return c }()
 

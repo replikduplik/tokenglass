@@ -3,18 +3,36 @@ name: verify
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "assets/**", LICENSE]
   pull_request:
+    paths-ignore: ["**.md", "assets/**", LICENSE]
 
 permissions:
   contents: read
+
+# A new push to a pull request replaces its running check; every push to main is checked.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     # Same Xcode and Swift (6.4.2) as local builds, so warnings-as-errors match.
     runs-on: xcode-27
+    timeout-minutes: 10
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7.0.1
+      # Dependencies, fetched and compiled. The app's own files get new dates at checkout, so they are always rebuilt.
+      # .build/repositories is left out: large, and not needed while checkouts match Package.resolved.
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            .build/artifacts
+            .build/checkouts
+            .build/workspace-state.json
+            .build/out
+          key: build-${{ env.DEVELOPER_DIR }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
       - run: swift --version
       - run: scripts/verify.sh

@@ -25,11 +25,11 @@ import Testing
     }
 
     @Test func kayitGeriOkunur() throws {
-        let defaults = try #require(UserDefaults(suiteName: "LimitTests"))
-        defaults.removePersistentDomain(forName: "LimitTests")
         let c = try #require(LimitCalibration(percent: 48, windowCost: 33.19, at: d("2026-12-02T19:45:00Z")))
-        c.save(to: defaults)
-        #expect(LimitCalibration.load(from: defaults) == c)
+        try withDefaults("limit") {
+            c.save(to: $0)
+            #expect(LimitCalibration.load(from: $0) == c)
+        }
     }
 
     /// Pencere 17:30'da açıldı; son saatte $12, toplam $20; %1 = $0,50 → %40 kullanıldı.
