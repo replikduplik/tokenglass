@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Why another computer couldn't be read.
 public enum RemoteFailure: Error, Equatable, Sendable {
@@ -41,11 +42,20 @@ public enum RemoteFailure: Error, Equatable, Sendable {
     }
 }
 
+/// Ends a running script from another thread.
+public final class StopFlag: Sendable {
+    private let value = Atomic(false)
+    public init() {}
+    public var isSet: Bool { value.load(ordering: .relaxed) }
+    public func set() { value.store(true, ordering: .relaxed) }
+}
+
 /// Runs a script on another computer. `ssh` does the connecting, with the user's own settings and keys.
 public struct RemoteShell: Sendable {
     let executable: String
     let arguments: [String]
     var environment: [String: String]?
+    var stop: StopFlag?
 
     init(executable: String, arguments: [String], environment: [String: String]? = nil) {
         self.executable = executable
@@ -90,9 +100,11 @@ public struct RemoteShell: Sendable {
         // A negative descriptor is done; `poll` skips it.
         var fds = zip(ends, [POLLOUT, POLLIN, POLLIN]).map { pollfd(fd: $0.fileDescriptor, events: Int16($1), revents: 0) }
         do {
-            while fds[1].fd >= 0 {
+            // ssh can close its output and still write errors or hang, so the loop also waits for its end.
+            while fds[1].fd >= 0 || p.isRunning {
+                if stop?.isSet == true { throw CancellationError() }
                 guard ContinuousClock.now < deadline else { throw RemoteFailure.timedOut }
-                guard poll(&fds, 3, 200) > 0 else { continue }
+                guard poll(&fds, 3, fds[1].fd >= 0 ? 200 : 10) > 0 else { continue }
                 if fds[0].revents != 0 {
                     let n = rest.withUnsafeBytes { write(fds[0].fd, $0.baseAddress, $0.count) }
                     if n > 0 { rest = Data(rest.dropFirst(n)) }
@@ -105,13 +117,16 @@ public struct RemoteShell: Sendable {
                     let d = Self.read(&fds[1])
                     if !d.isEmpty { try autoreleasepool { try output(d) } }
                 }
-                if fds[2].revents != 0 { message.append(Self.read(&fds[2])) }
+                if fds[2].revents != 0 {
+                    message.append(Self.read(&fds[2]))
+                    // Only its end is used.
+                    if message.count > 1 << 16 { message = Data(message.suffix(4096)) }
+                }
             }
         } catch {
             p.terminate()
             throw error
         }
-        p.waitUntilExit()
         guard p.terminationStatus != 0 else { return }
         while fds[2].fd >= 0, poll(&fds[2], 1, 0) > 0 { message.append(Self.read(&fds[2])) }
         throw RemoteFailure(String(decoding: message.suffix(4096), as: UTF8.self))

@@ -7,8 +7,8 @@ struct LineReader {
     /// End of the last complete line that was stored.
     private(set) var offset: UInt64
     private(set) var new = 0
-    /// Another computer's newest line with a Codex limit. On this Mac `CodexLimit.read` finds it.
-    private(set) var limitLine: (at: String, line: Data)?
+    /// The newest Codex limit in another computer's log. On this Mac `CodexLimit.read` finds it.
+    private(set) var codexLimit: CodexLimit?
     private let start: UInt64
     private let store: Store
     private let source: UsageSource
@@ -23,8 +23,9 @@ struct LineReader {
     /// Bytes stored by this reader.
     var read: UInt64 { offset - start }
 
-    /// Nil if the log hasn't changed since it was last read.
+    /// Nil if the log is empty or hasn't changed since it was last read.
     init?(_ file: LogFile, store: Store, source: UsageSource, chunk: Int) throws {
+        guard file.size > 0 else { return nil }
         let saved = try store.position(of: file.path)
         // Dosya değiştirildiyse ya da kısaldıysa baştan; kayıtlar tekilleştiği için güvenli.
         let kept = saved.flatMap { $0.complete && $0.inode == file.inode && $0.offset <= file.size ? $0 : nil }
@@ -56,8 +57,9 @@ struct LineReader {
             autoreleasepool {
                 let time = LogParser.timestamp(line)
                 if let time, time > last ?? "" { last = time }
-                if file.machine != nil, source == .codex, let time, time >= limitLine?.at ?? "", line.range(of: Self.limit) != nil {
-                    limitLine = (time, Data(line))
+                if file.machine != nil, source == .codex, line.range(of: Self.limit) != nil,
+                   let l = CodexLimit(line: line, now: Date()), l.at >= codexLimit?.at ?? .distantPast {
+                    codexLimit = l
                 }
                 for ev in source == .codex ? CodexParser.parse(line: line, needsCwd: cwd == nil) : LogParser.parse(line: line, needsCwd: cwd == nil) {
                     switch ev {

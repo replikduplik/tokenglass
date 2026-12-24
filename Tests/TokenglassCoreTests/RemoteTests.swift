@@ -155,6 +155,48 @@ private func codexStep(_ id: String, t: String = "10:00:00.000Z", limit: Int? = 
         #expect(throws: RemoteFailure.timedOut) { try sh.run("", timeout: 0.2) { _ in } }
     }
 
+    /// The output can end long before ssh does; the deadline still counts.
+    @Test func aScriptThatHangsAfterItsOutputIsStopped() {
+        let sh = RemoteShell(executable: "/bin/sh", arguments: ["-c", "exec >&-; exec sleep 3"])
+        #expect(throws: RemoteFailure.timedOut) { try sh.run("", timeout: 0.3) { _ in } }
+    }
+
+    @Test func aFloodOfErrorsAfterTheOutputIsRead() {
+        let sh = RemoteShell(executable: "/bin/sh", arguments: ["-c", "exec >&-; head -c 300000 /dev/zero >&2; echo >&2; echo the end >&2; exit 1"])
+        #expect(throws: RemoteFailure.other("the end")) { try sh.run("", timeout: 5) { _ in } }
+    }
+
+    /// Removing a computer ends its read, however long that would take.
+    @Test func aStoppedScriptEnds() {
+        var sh = RemoteShell(executable: "/bin/sleep", arguments: ["30"])
+        let stop = StopFlag()
+        sh.stop = stop
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { stop.set() }
+        #expect(throws: CancellationError.self) { try sh.run("", timeout: 5) { _ in } }
+    }
+
+    /// An empty log and one behind a link would otherwise look new at every check.
+    @Test func unchangedLogsAreNotReadAgain() throws {
+        try home.write(".claude/projects/p/empty.jsonl", "")
+        try home.write("dotfiles/index.jsonl", String(repeating: #"{"id":"t1","thread_name":"Fix it"}"# + "\n", count: 50))
+        try home.write(".codex/sessions/rollout-t1.jsonl", codexStep("r1"))
+        try FileManager.default.createSymbolicLink(at: home.root.appending(path: ".codex/session_index.jsonl"),
+                                                   withDestinationURL: home.root.appending(path: "dotfiles/index.jsonl"))
+        let counted = shell("echo >> $HOME/calls; ")
+        func calls() throws -> Int { try Data(contentsOf: home.root.appending(path: "calls")).count }
+        #expect(try scan(counted).changedFiles == 2)
+        #expect(try calls() == 2)
+        #expect(try scan(counted).changedFiles == 0)
+        #expect(try calls() == 3)
+    }
+
+    /// A newer line without a usable limit doesn't hide the last good one.
+    @Test func aLineWithoutALimitIsSkipped() throws {
+        let other = #"{"timestamp":"2026-11-10T11:00:00.000Z","payload":{"rate_limits":{"primary":{"used_percent":90,"window_minutes":1,"resets_at":1}}}}"# + "\n"
+        try home.write(".codex/sessions/rollout-t1.jsonl", codexStep("r1", limit: 20) + other)
+        #expect(try scan().codexLimit?.short?.used == 20)
+    }
+
     @Test func newestCodexLimitWins() throws {
         try home.write(".codex/sessions/rollout-t1.jsonl", codexStep("r1", t: "10:00:00.000Z", limit: 20) + codexStep("r2", t: "11:00:00.000Z", limit: 40), birth: 1000)
         try home.write(".codex/sessions/rollout-t2.jsonl", codexStep("r3", t: "10:30:00.000Z", limit: 30) + codexStep("r4", t: "12:00:00.000Z"), birth: 2000)

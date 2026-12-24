@@ -8,7 +8,12 @@ public struct RemoteScanner: Sendable {
     let shell: RemoteShell
     let chunk: Int
 
-    public init(machine: OtherMachine, store: Store) { self.init(machine: machine, store: store, shell: RemoteShell(host: machine.host)) }
+    /// Setting `stop` ends the scan; what was read until then stays.
+    public init(machine: OtherMachine, store: Store, stop: StopFlag? = nil) {
+        var shell = RemoteShell(host: machine.host)
+        shell.stop = stop
+        self.init(machine: machine, store: store, shell: shell)
+    }
 
     init(machine: OtherMachine, store: Store, shell: RemoteShell, chunkSize: Int = 1 << 20) {
         self.machine = machine
@@ -36,18 +41,16 @@ public struct RemoteScanner: Sendable {
         guard !changed.isEmpty else { return result }
 
         var next = changed.makeIterator(), current = next.next()
-        var limit: (at: String, line: Data)?
         try Self.run(shell, Self.fetch(changed.map { ($0.offset, Self.remotePath($0.file, machine)) }), parts: changed.count, timeout: 3600) { piece in
             try current?.add(piece)
         } end: {
             try current?.finish()
             if let current {
                 result.add(current)
-                if let l = current.limitLine, l.at >= limit?.at ?? "" { limit = l }
+                result.codexLimit = CodexLimit.newest([result.codexLimit, current.codexLimit].compactMap { $0 }, now: Date())
             }
             current = next.next()
         }
-        result.codexLimit = limit.flatMap { CodexLimit(line: $0.line, now: Date()) }
         try store.updateUnlogged()
         return result
     }
@@ -58,10 +61,11 @@ public struct RemoteScanner: Sendable {
     private static func prefix(_ m: OtherMachine) -> String { m.host.hasPrefix("ssh://") ? m.host : "ssh://" + m.host }
     private static func remotePath(_ f: LogFile, _ m: OtherMachine) -> String { String(f.path.dropFirst(prefix(m).count)) }
 
-    /// One part per tool: its folder, then a line per log. Linux and macOS spell `stat` differently.
+    /// One part per tool: its folder, then a line per log. Linux and macOS spell `stat` differently;
+    /// `-L` because `find -H` follows a linked `session_index.jsonl`.
     private static let listing = """
         unset CDPATH
-        if stat -c %s / >/dev/null 2>&1; then o=-c f='%i %W %Y %s %n'; else o=-f f='%i %B %m %z %N'; fi
+        if stat -c %s / >/dev/null 2>&1; then o=-Lc f='%i %W %Y %s %n'; else o=-Lf f='%i %B %m %z %N'; fi
         logs() { find -H "$@" -type f -name '*.jsonl' -exec stat "$o" "$f" {} + 2>/dev/null; }
         (cd "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" 2>/dev/null && pwd && logs .)
         mark
