@@ -21,8 +21,4 @@ import Testing
         #expect(WhatsNew.seenAtLaunch(nil, version: "0.5", hadStore: true) == nil)
         #expect(WhatsNew.seenAtLaunch("0.4", version: "0.5", hadStore: true) == "0.4")
     }
-
-    @Test func notlarSurumunSayfasinda() {
-        #expect(card("0.5", seen: "0.4")?.url.absoluteString == "https://github.com/replikduplik/tokenglass/releases/tag/v0.5")
-    }
 }

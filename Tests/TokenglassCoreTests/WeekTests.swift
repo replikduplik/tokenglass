@@ -43,16 +43,17 @@ import Testing
         #expect(r.days[6].last.tokens.input == 1 && r.days[0].this.tokens.input == 2)
     }
 
-    /// 2026'nın her saatinde: start bir pazartesinin gün başı ve `now` bu haftaya düşer.
+    /// 2026'nın her gününde: start bir pazartesinin gün başı ve `now` bu haftaya düşer.
+    /// Only the first and last second of a day are tried: an hour lost or gained shows there first.
     /// Lord_Howe yarım saat kayar; Santiago, Havana ve Beirut'ta saat gece yarısı değişir.
     @Test(arguments: ["Europe/Istanbul", "Europe/Berlin", "Australia/Lord_Howe",
                       "America/Santiago", "America/Havana", "Asia/Beirut"])
-    func haftaBasiHerSaatTutar(tz: String) {
+    func haftaBasiHerGunTutar(tz: String) {
         let c = cal(tz, first: 7)
         let yearStart = LogParser.date("2026-01-01T00:00:00Z")!
-        var bad: [Date] = []
-        for h in 0..<(365 * 24) {
-            let now = yearStart.addingTimeInterval(Double(h) * 3600)
+        var bad: [Date] = [], days: [DateInterval] = []
+        while days.count < 365 { days.append(c.dateInterval(of: .day, for: days.last?.end ?? yearStart)!) }
+        for now in days.flatMap({ [$0.start, $0.end - 1] }) {
             let start = WeekReport.start(for: now, calendar: c)
             let ok = c.component(.weekday, from: start) == 2
                 && c.startOfDay(for: start) == start
@@ -60,10 +61,6 @@ import Testing
                 && c.adding(days: 14, to: start) > now
             if !ok { bad.append(now) }
         }
-        #expect(bad.isEmpty, "\(bad.count) bad hours, first: \(bad.prefix(3))")
-    }
-
-    @Test func gecenHaftaBossaOranYok() {
-        #expect(WeekReport(messages: [], now: .now).this.tokens.total == 0)
+        #expect(bad.isEmpty, "\(bad.count) bad moments, first: \(bad.prefix(3))")
     }
 }

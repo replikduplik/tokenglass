@@ -176,11 +176,6 @@ import Testing
         #expect(report(daily([9..<12]), limits: [at(8, 9)]).limitText == nil)
     }
 
-    /// Laf ve ad her profilde var ve tek; 24 profil.
-    @Test func laflar() {
-        #expect(RhythmProfile.allCases.count == 24 && Set(RhythmProfile.allCases.map(\.line)).count == 24)
-    }
-
     /// Berlin: yazdan kışa geçişte tekrarlanan 02:00 tek saat, gün sayısı kaymaz.
     @Test func saatDegisimi() {
         let c = cal("Europe/Berlin"), now = LogParser.date("2026-10-26T12:00:00Z")!

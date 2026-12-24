@@ -186,10 +186,10 @@ private func limits(_ used: Double, reset: String, week: Int, weekReset: String)
     }
 
     @Test func secimSaklanirKayitYoksaHepsi() throws {
-        let name = "tokenglass-\(UUID())", d = try #require(UserDefaults(suiteName: name))
-        defer { d.removePersistentDomain(forName: name) }
-        #expect(UsageSource.load(from: d) == [.claude, .codex])
-        UsageSource.save([.codex], to: d)
-        #expect(UsageSource.load(from: d) == [.codex])
+        try withDefaults("source") {
+            #expect(UsageSource.load(from: $0) == [.claude, .codex])
+            UsageSource.save([.codex], to: $0)
+            #expect(UsageSource.load(from: $0) == [.codex])
+        }
     }
 }

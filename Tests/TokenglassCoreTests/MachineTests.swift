@@ -5,7 +5,8 @@ import Testing
 @Suite struct MachineTests {
     let s = Sandbox()
     /// Sahte masaüstü uygulaması kaydı: `PC` adlı bağlantı ve iki SSH oturumu.
-    let app = FileManager.default.temporaryDirectory.appending(path: "tokenglass-app-\(UUID())")
+    private let folder = TempFolder()
+    var app: URL { folder.url }
 
     init() throws {
         try json("ssh_configs.json", #"{"configs":[{"name":"PC","sshHost":"10.0.0.5","id":"x"}]}"#)

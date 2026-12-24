@@ -19,6 +19,7 @@ ban "No escape hatches in app code: handle the error or fix the isolation instea
     'try!|@unchecked|nonisolated\(unsafe\)' Sources
 [ "$fail" = 0 ] || exit 1
 
-swift build --build-tests
+# The index store only serves editors; CI has none.
+swift build --build-tests ${CI:+--disable-index-store}
 swift test --skip-build --quiet
 printf "\n✓ verify passed\n"

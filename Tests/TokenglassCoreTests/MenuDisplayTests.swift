@@ -3,26 +3,13 @@ import Testing
 @testable import TokenglassCore
 
 struct MenuDisplayTests {
-    private func withDefaults(_ body: (UserDefaults) -> Void) {
-        let name = "tokenglass-test-\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!
-        body(d)
-        d.removePersistentDomain(forName: name)
-    }
-
-    @Test func startsWithBoth() {
-        withDefaults { #expect(MenuDisplay.load(from: $0) == .both) }
-    }
-
-    @Test(arguments: MenuDisplay.allCases) func choiceIsKept(display: MenuDisplay) {
-        withDefaults {
-            display.save(to: $0)
-            #expect(MenuDisplay.load(from: $0) == display)
-        }
-    }
-
-    @Test func unknownValueFallsBackToBoth() {
-        withDefaults {
+    @Test func choiceIsKeptAndDefaultsToBoth() throws {
+        try withDefaults("menu") {
+            #expect(MenuDisplay.load(from: $0) == .both)
+            for display in MenuDisplay.allCases {
+                display.save(to: $0)
+                #expect(MenuDisplay.load(from: $0) == display)
+            }
             $0.set("sparkles", forKey: MenuDisplay.key)
             #expect(MenuDisplay.load(from: $0) == .both)
         }
