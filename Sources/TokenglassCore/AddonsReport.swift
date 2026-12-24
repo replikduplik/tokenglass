@@ -54,9 +54,12 @@ public struct AddonConfig: Sendable {
     /// Yalnız okur, yalnız `~/.claude.json` ve `~/.claude`: proje klasörlerine (Masaüstü, Belgeler) dokunmaz,
     /// macOS izin sormasın. Dosya yoksa ya da biçim değiştiyse o kısım boş kalır.
     // shortcut: projenin kendi `.claude/skills`'i ve onaysız (enableAllProjectMcpServers) `.mcp.json` sunucuları uygulamanın sayılır.
-    public static func read(projects: Set<String>, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> AddonConfig {
+    public static func read(projects: Set<String>, home custom: URL? = nil) -> AddonConfig {
         let fm = FileManager.default
-        let claude = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? home.appending(path: ".claude")
+        let home = custom ?? fm.homeDirectoryForCurrentUser
+        // A given home is read as is: the variable points at the user's real folder.
+        let moved = custom == nil ? ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] : nil
+        let claude = moved.map { URL(filePath: $0) } ?? home.appending(path: ".claude")
         func json(_ url: URL) -> [String: Any]? {
             (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         }

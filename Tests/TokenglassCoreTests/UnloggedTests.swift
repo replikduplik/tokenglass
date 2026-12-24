@@ -109,7 +109,7 @@ private let t1 = "2026-11-10T10:00:00.000Z", t2 = "2026-11-11T10:00:00.000Z", t3
         try s.write("p/s1.jsonl", turn("a", t: t1) + turn("b", t: t2) + state(300))
         do {
             let store = try Store(path: path)
-            try LogScanner(root: s.root, store: store).scan()
+            try LogScanner(root: s.root, store: store, sessions: nil).scan()
         }
         do {
             let q = try DatabaseQueue(path: path)
@@ -119,11 +119,11 @@ private let t1 = "2026-11-10T10:00:00.000Z", t2 = "2026-11-11T10:00:00.000Z", t3
                 """) }
         }
         let store = try Store(path: path)
-        let r = try LogScanner(root: s.root, store: store).scan()
+        let r = try LogScanner(root: s.root, store: store, sessions: nil).scan()
         #expect(r.newMessages == 0)
         #expect(try extras(store) == ["s1 10 50", "s1 11 50"])
         try FileManager.default.removeItem(at: s.root.appending(path: "p/s1.jsonl"))
-        try LogScanner(root: s.root, store: store).scan()
+        try LogScanner(root: s.root, store: store, sessions: nil).scan()
         #expect(try extras(store).count == 2)
     }
 
@@ -132,7 +132,7 @@ private let t1 = "2026-11-10T10:00:00.000Z", t2 = "2026-11-11T10:00:00.000Z", t3
         let path = FileManager.default.temporaryDirectory.appending(path: "tg-\(UUID()).sqlite").path
         defer { for x in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + x) } }
         let store = try Store(path: path)
-        func scan() throws -> ScanResult { try LogScanner(root: s.root, store: store).scan() }
+        func scan() throws -> ScanResult { try LogScanner(root: s.root, store: store, sessions: nil).scan() }
         try s.write("p/s1.jsonl", turn("a", t: t1))
         _ = try scan()
         let more = turn("b", t: t2) + state(300)

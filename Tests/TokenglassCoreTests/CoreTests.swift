@@ -8,13 +8,13 @@ final class TempFolder {
     deinit { try? FileManager.default.removeItem(at: url) }
 }
 
-/// Empty defaults for one test. The name must be fixed and unique to the caller: every new suite name leaves
-/// a plist in ~/Library/Preferences, even after its domain is removed.
-func withDefaults(_ name: String, _ body: (UserDefaults) throws -> Void) throws {
-    let name = "TokenglassTests.\(name)", d = try #require(UserDefaults(suiteName: name))
-    d.removePersistentDomain(forName: name)
-    defer { d.removePersistentDomain(forName: name) }
-    try body(d)
+/// Empty defaults for one test. The suite is named by a path, so its plist is written there: a plain name
+/// leaves one in ~/Library/Preferences, even after its domain is removed.
+func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
+    let folder = TempFolder()
+    try withExtendedLifetime(folder) {
+        try body(#require(UserDefaults(suiteName: folder.url.appending(path: "defaults").path(percentEncoded: false))))
+    }
 }
 
 /// Geçici log kökü. Örnekler sentetiktir, gerçek log içermez.
