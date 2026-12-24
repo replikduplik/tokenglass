@@ -81,10 +81,11 @@ final class PanelModel {
             if first, self?.limits.calibration != nil { self?.limits.forget() }
             await self?.refreshAgain()
         }
-        others.start()
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
+                // After the first local scan: a session copied to another computer is known as this Mac's by then.
+                self?.others.start()
                 try? await Task.sleep(for: .seconds(30), tolerance: .seconds(5))
             }
         }
@@ -241,9 +242,8 @@ actor Reader {
             let path = (root as NSString).abbreviatingWithTildeInPath
             firstRun = FileManager.default.fileExists(atPath: root) ? .noUsage(path) : .noFolder(path)
         }
-        // Their add-ons are set up in their own settings, which aren't read: here they'd look like this Mac's.
-        let machines = OtherMachine.load(from: .standard), names = Set(machines.map(\.name))
-        let own = claude.filter { !names.contains($0.machine) }
+        // Other computers' add-ons are set up in their own settings, which aren't read: here they'd look like this Mac's.
+        let own = claude.filter { $0.machine.isEmpty }
         let tools = try store.toolCalls(from: WeekReport.start(for: now), to: now)
         // Günlük olağan, seçilen araçların hepsinin yedi günü dolunca söylenir: yeni başlanan araç "olağanın üstü" gösterirdi.
         var data = PanelData(firstRun: firstRun,
@@ -276,7 +276,7 @@ actor Reader {
             data.today.heat = SessionHeat.byProject(heats, now: now)
             data.today.resume = ResumeReport(heats, now: now, newStart: why.openingLoad)
         }
-        if on.contains(.codex) { data.codexLimit = CodexLimit.newest([CodexLimit.read(now: now)].compactMap { $0 } + machines.compactMap(\.codexLimit), now: now) }
+        if on.contains(.codex) { data.codexLimit = CodexLimit.newest([CodexLimit.read(now: now)].compactMap { $0 } + OtherMachine.load(from: .standard).compactMap(\.codexLimit), now: now) }
         // Kullanıcının girdiği sıfırlanma yalnız uyarıyı hizalar; oturumlar ve "limite takıldı" işaretleri loglardan kalır.
         data.limit = LimitForecast(messages: claude, limits: limits + [LimitEvent.load(from: .standard)].compactMap { $0 }, now: now)
         data.lastLimit = limits.last

@@ -4,8 +4,9 @@ All releases: https://github.com/replikduplik/tokenglass/releases
 
 ## [1.3] — Unreleased
 
-- **Your other computers**: choose **Other Computers** from the gear and add a Mac or Linux machine you reach with `ssh`. Its Claude Code and Codex usage is added to yours on every page, and Today and Week show how much ran on each computer. Tokenglass only reads the logs there: nothing is installed, and no log is copied to your Mac. Until you add a computer, nothing changes
+- **Your other computers**: choose **Other Computers** from the gear and add a Mac or Linux machine you reach with `ssh`. Its Claude Code and Codex usage is added to yours on every page, and Today and Week show how much ran on each computer. Tokenglass only reads the logs there: nothing is installed, and no log is copied to your Mac. Until you add a computer, nothing is read over SSH
 - Resume names the computer a session is on, and the Codex limit is the newest one any of your computers saw
+- **Add-ons** covers this Mac only. Sessions the Claude desktop app runs over SSH no longer show up there, because their add-ons belong to the other computer
 
 ## [1.2] — 2026-12-24
 

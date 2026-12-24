@@ -13,6 +13,8 @@ final class OtherMachines {
 
     private(set) var list = OtherMachine.load(from: .standard)
     private var states: [String: State] = [:]
+    /// Reads in progress. One that is no longer here was stopped, and its result doesn't count.
+    private var running: [String: StopFlag] = [:]
     /// Last time all of a computer's new lines were read.
     private var lastRead: [String: Date] = [:]
     /// Failures in a row and the last try: an unreachable computer is tried less often.
@@ -46,19 +48,23 @@ final class OtherMachines {
     }
 
     func read(_ m: OtherMachine) {
-        guard states[m.host] != .reading else { return }
+        guard running[m.host] == nil else { return }
+        let stop = StopFlag()
+        running[m.host] = stop
         states[m.host] = .reading
         Task {
             var state: State
             do {
                 let store = try await reader.store()
-                let r = try await background { try RemoteScanner(machine: m, store: store).scan() }
+                let r = try await background { try RemoteScanner(machine: m, store: store, stop: stop).scan() }
+                guard running[m.host] === stop else { return }
                 state = .done(.now)
                 await finished(m, r)
             } catch {
                 state = .failed(error as? RemoteFailure ?? .other(error.localizedDescription))
             }
-            guard list.contains(where: { $0.host == m.host }) else { return states[m.host] = nil }
+            guard running[m.host] === stop else { return }
+            running[m.host] = nil
             states[m.host] = state
             if case .done(let at) = state {
                 lastRead[m.host] = at
@@ -74,7 +80,8 @@ final class OtherMachines {
         let first = !list[i].wasRead
         if first || r.codexLimit != nil {
             list[i].wasRead = true
-            if let l = r.codexLimit { list[i].codexLimit = l }
+            // A session moved to Codex's archive is read again and can bring an older one.
+            list[i].codexLimit = CodexLimit.newest([list[i].codexLimit, r.codexLimit].compactMap { $0 }, now: .now)
             save()
         }
         if first || r.changedFiles > 0 { await arrived(first) }
@@ -103,6 +110,7 @@ final class OtherMachines {
     /// Usage already read stays.
     func remove(_ host: String) {
         list.removeAll { $0.host == host }
+        running.removeValue(forKey: host)?.set()
         (states[host], lastRead[host], tries[host]) = (nil, nil, nil)
         save()
     }
