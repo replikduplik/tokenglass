@@ -51,7 +51,7 @@ struct HeatLine: View {
     /// Satırın kendi ipucuna eklenir; iç içe ipucu açılmaz.
     static func tip(_ base: Tip, _ heats: [SessionHeat]?, _ now: Date) -> Tip {
         guard let heats, let h = heats.first else { return base }
-        var lines = heats.prefix(3).map { "\($0.title ?? "Untitled session"): \(describe($0, now)), last step \(Format.clock($0.last))" }
+        var lines = heats.prefix(3).map { "\($0.title ?? "Untitled session")\($0.machine.isEmpty ? "" : " on \($0.machine)"): \(describe($0, now)), last step \(Format.clock($0.last))" }
         if heats.count > 3 { lines.append("+\(heats.count - 3) more") }
         let advice = h.isWarm(at: now)
             ? (h.isBig ? "Every step rereads the whole context. /compact trims it." : "The context stays in the cache while you keep working.")
@@ -165,7 +165,7 @@ struct ResumeView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(h.title ?? "Untitled session").font(.system(size: 15, weight: .semibold)).lineLimit(1).truncationMode(.tail)
                 .foregroundStyle(h.title == nil ? Style.soft : Style.text)
-            Text(verbatim: "\(h.project) · \(when(h.last))").font(.system(size: 13)).foregroundStyle(Style.soft)
+            Text(verbatim: "\(h.project)\(h.machine.isEmpty ? "" : " on \(h.machine)") · \(when(h.last))").font(.system(size: 13)).foregroundStyle(Style.soft)
                 .lineLimit(1).truncationMode(.middle)
             line.font(.system(size: 13)).lineLimit(1).padding(.top, 2)
         }

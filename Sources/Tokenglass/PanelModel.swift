@@ -46,6 +46,7 @@ final class PanelModel {
     var news: WhatsNew?
     let limits = LimitWarnings()
     private let reader = Reader()
+    let others: OtherMachines
     private var loop: Task<Void, Never>?
     /// Süren tarama; bitmesini beklemek isteyen ona `await` eder.
     private var running: Task<Void, Never>?
@@ -53,7 +54,10 @@ final class PanelModel {
     /// Kullanıcının seçtiği araçlar; tek seçim panelde, pencerede, menü çubuğunda ve şeritte geçerli.
     private(set) var picked: Set<UsageSource>
 
-    init(picked: Set<UsageSource> = UsageSource.load(from: .standard)) { self.picked = picked }
+    init(picked: Set<UsageSource> = UsageSource.load(from: .standard)) {
+        self.picked = picked
+        others = OtherMachines(reader: reader)
+    }
 
     /// Düğmelerin gösterdiği seçim; iki araç da kullanılmıyorsa nil, düğme yok.
     var keys: Set<UsageSource>? {
@@ -72,6 +76,12 @@ final class PanelModel {
 
     func start() {
         guard loop == nil else { return }
+        others.arrived = { [weak self] first in
+            // What 1% costs was learned without that computer's usage.
+            if first, self?.limits.calibration != nil { self?.limits.forget() }
+            await self?.refreshAgain()
+        }
+        others.start()
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -191,6 +201,9 @@ actor Reader {
         return scanner!
     }
 
+    /// The same store, for reading other computers alongside the local scan.
+    func store() throws -> Store { try open().0 }
+
     func exportHistory(to url: URL) throws { try open().0.exportHistory(to: url) }
 
     func historyRange(of url: URL) throws -> ClosedRange<Date>? { try HistoryFile.range(of: url) }
@@ -228,6 +241,9 @@ actor Reader {
             let path = (root as NSString).abbreviatingWithTildeInPath
             firstRun = FileManager.default.fileExists(atPath: root) ? .noUsage(path) : .noFolder(path)
         }
+        // Their add-ons are set up in their own settings, which aren't read: here they'd look like this Mac's.
+        let machines = OtherMachine.load(from: .standard), names = Set(machines.map(\.name))
+        let own = claude.filter { !names.contains($0.machine) }
         let tools = try store.toolCalls(from: WeekReport.start(for: now), to: now)
         // Günlük olağan, seçilen araçların hepsinin yedi günü dolunca söylenir: yeni başlanan araç "olağanın üstü" gösterirdi.
         var data = PanelData(firstRun: firstRun,
@@ -248,9 +264,9 @@ actor Reader {
                                                           turns: !on.contains(.claude) ? [] : try store.turns(from: RhythmPageReport.weekStart(now: now), to: now), now: now),
                              whyPage: WhyPageReport(messages: messages, titles: titles, tools: tools,
                                                     prompts: try store.turnStarts(from: WeekReport.start(for: now), to: now), now: now),
-                             addons: AddonsReport(messages: claude, loads: try store.addonLoads(from: WeekReport.start(for: now)),
+                             addons: AddonsReport(messages: own, loads: try store.addonLoads(from: WeekReport.start(for: now)),
                                                   uses: try store.addonUses(), tools: tools,
-                                                  config: .read(projects: Set(claude.compactMap(\.project))), now: now),
+                                                  config: .read(projects: Set(own.compactMap(\.project))), now: now),
                              available: available, sources: on)
         let heats = SessionHeat.sessions(claude, now: now, titles: titles, excluding: SSHSessions.standard.superseded())
         data.live = heats.filter { $0.isWarm(at: now) }
@@ -260,7 +276,7 @@ actor Reader {
             data.today.heat = SessionHeat.byProject(heats, now: now)
             data.today.resume = ResumeReport(heats, now: now, newStart: why.openingLoad)
         }
-        if on.contains(.codex) { data.codexLimit = CodexLimit.read(now: now) }
+        if on.contains(.codex) { data.codexLimit = CodexLimit.newest([CodexLimit.read(now: now)].compactMap { $0 } + machines.compactMap(\.codexLimit), now: now) }
         // Kullanıcının girdiği sıfırlanma yalnız uyarıyı hizalar; oturumlar ve "limite takıldı" işaretleri loglardan kalır.
         data.limit = LimitForecast(messages: claude, limits: limits + [LimitEvent.load(from: .standard)].compactMap { $0 }, now: now)
         data.lastLimit = limits.last

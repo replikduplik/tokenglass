@@ -10,6 +10,8 @@ public struct LogFile: Equatable, Sendable {
     public var isSubagent: Bool
     /// Masaüstü uygulamasının SSH oturumu kopyasıysa (`ssh-<id>/`) oturum kimliği.
     public var sshSession: String?
+    /// Name of the other computer the log was read from; nil for logs on this Mac.
+    public var machine: String?
 }
 
 public struct ScanResult: Equatable, Sendable {
@@ -19,8 +21,16 @@ public struct ScanResult: Equatable, Sendable {
     public var newMessages = 0
     /// Okunamayan dosyalar; tarama bunlar yüzünden durmaz.
     public var failed: [String] = []
+    /// Newest limit Codex wrote on the other computer (`RemoteScanner`); nil if this scan saw none.
+    public var codexLimit: CodexLimit?
 
     public init() {}
+
+    mutating func add(_ r: LineReader) {
+        if r.read > 0 { changedFiles += 1 }
+        bytes += r.read
+        newMessages += r.new
+    }
 }
 
 /// `~/.claude/projects` altını ya da Codex'in oturumlarını artımlı okur: dosya başına son tam satırın konumu saklanır.
@@ -59,15 +69,9 @@ public struct LogScanner: Sendable {
         for file in list {
             result.files += 1
             do {
-                let saved = try store.position(of: file.path)
-                // Dosya değiştirildiyse ya da kısaldıysa baştan; kayıtlar tekilleştiği için güvenli.
-                let fresh = saved.map { !$0.complete || $0.inode != file.inode || $0.offset > file.size } ?? true
-                let start = fresh ? 0 : saved!.offset
-                if !fresh, start == file.size { continue }
-                let out = try read(file, from: start, cwd: fresh ? nil : saved!.cwd, last: fresh ? nil : saved!.last)
-                if out.bytes > 0 { result.changedFiles += 1 }
-                result.bytes += out.bytes
-                result.newMessages += out.new
+                guard var reader = try LineReader(file, store: store, source: source, chunk: chunk) else { continue }
+                try read(file, into: &reader)
+                result.add(reader)
             } catch {
                 result.failed.append("\(file.path): \(error)")
             }
@@ -90,11 +94,7 @@ public struct LogScanner: Sendable {
             }
         }
         return paths.compactMap { path in
-            Self.info(path).map {
-                // Kullanımın sohbeti satırdan gelir (`LogEvent.chat`).
-                LogFile(path: path, inode: $0.inode, birth: $0.birth, size: $0.size,
-                        chatID: UsageSource.codexPrefix + URL(filePath: path).lastPathComponent, isSubagent: false)
-            }
+            Self.info(path).map { Self.codexFile(path: path, inode: $0.inode, birth: $0.birth, size: $0.size) }
         }
         .sorted { ($0.birth, $0.path) < ($1.birth, $1.path) }
     }
@@ -115,16 +115,28 @@ public struct LogScanner: Sendable {
         var list: [LogFile] = []
         while let rel = e.nextObject() as? String {
             guard rel.hasSuffix(".jsonl") else { continue }
-            let parts = rel.split(separator: "/").map(String.init)
             let path = root.appending(path: rel).path(percentEncoded: false)
-            guard parts.count >= 2, let info = Self.info(path) else { continue }
-            let chat = parts[1].hasSuffix(".jsonl") ? String(parts[1].dropLast(6)) : parts[1]
-            list.append(LogFile(path: path, inode: info.inode, birth: info.birth, size: info.size,
-                                chatID: chat, isSubagent: parts.contains("subagents"),
-                                sshSession: parts[0].hasPrefix("ssh-") ? String(parts[0].dropFirst(4)) : nil))
+            guard let info = Self.info(path),
+                  let file = Self.claudeFile(rel, path: path, inode: info.inode, birth: info.birth, size: info.size) else { continue }
+            list.append(file)
         }
         // Eskiden yeniye: ilk taramada mesaj doğrudan gerçek sahibine yazılır.
         return list.sorted { ($0.birth, $0.path) < ($1.birth, $1.path) }
+    }
+
+    /// `rel`: path under `projects`. Nil if it isn't a session log.
+    static func claudeFile(_ rel: String, path: String, inode: UInt64, birth: Date, size: UInt64) -> LogFile? {
+        let parts = rel.split(separator: "/").map(String.init)
+        guard parts.count >= 2 else { return nil }
+        let chat = parts[1].hasSuffix(".jsonl") ? String(parts[1].dropLast(6)) : parts[1]
+        return LogFile(path: path, inode: inode, birth: birth, size: size, chatID: chat, isSubagent: parts.contains("subagents"),
+                       sshSession: parts[0].hasPrefix("ssh-") ? String(parts[0].dropFirst(4)) : nil)
+    }
+
+    /// Kullanımın sohbeti satırdan gelir (`LogEvent.chat`).
+    static func codexFile(path: String, inode: UInt64, birth: Date, size: UInt64) -> LogFile {
+        LogFile(path: path, inode: inode, birth: birth, size: size,
+                chatID: UsageSource.codexPrefix + URL(filePath: path).lastPathComponent, isSubagent: false)
     }
 
     /// SSH oturumu kopyalarının sohbetlerine makine adı yazılır. Etiket sohbete bağlı olduğu için
@@ -140,36 +152,11 @@ public struct LogScanner: Sendable {
         try store.label(chats: chats)
     }
 
-    private func read(_ file: LogFile, from start: UInt64, cwd: String?, last: String?) throws -> (bytes: UInt64, new: Int) {
+    private func read(_ file: LogFile, into reader: inout LineReader) throws {
         let h = try FileHandle(forReadingFrom: URL(filePath: file.path))
         defer { try? h.close() }
-        try h.seek(toOffset: start)
-        var offset = start, cwd = cwd, last = last, new = 0
-        var buffer = Data()
-        while let piece = try autoreleasepool(invoking: { try h.read(upToCount: chunk) }), !piece.isEmpty {
-            let searchFrom = buffer.count
-            buffer.append(piece)
-            // Yazılmakta olan son satır bir sonraki taramaya kalır.
-            guard let end = buffer[(buffer.startIndex + searchFrom)...].lastIndex(of: 10) else { continue }
-            var events: [LogEvent] = []
-            for line in buffer[buffer.startIndex...end].split(separator: 10) {
-                autoreleasepool {
-                    if let t = LogParser.timestamp(line), t > last ?? "" { last = t }
-                    for ev in source == .codex ? CodexParser.parse(line: line, needsCwd: cwd == nil) : LogParser.parse(line: line, needsCwd: cwd == nil) {
-                        switch ev {
-                        case .cwd(let c): cwd = c
-                        case .costState(_, let totals): events.append(.costState(at: last.flatMap(LogParser.date), totals: totals))
-                        default: events.append(ev)
-                        }
-                    }
-                }
-            }
-            let used = buffer.distance(from: buffer.startIndex, to: end) + 1
-            offset += UInt64(used)
-            // Konum ve kayıtlar tek işlemde: yarıda kesilen tarama veri kaçırmaz.
-            new += try store.ingest(events, file: file, cwd: cwd, offset: offset, last: last)
-            buffer = Data(buffer.dropFirst(used))
-        }
-        return (offset - start, new)
+        try h.seek(toOffset: reader.offset)
+        while let piece = try autoreleasepool(invoking: { try h.read(upToCount: chunk) }), !piece.isEmpty { try reader.add(piece) }
+        try reader.finish()
     }
 }
