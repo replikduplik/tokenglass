@@ -25,4 +25,5 @@ macOS menu bar app that shows token usage from Claude Code and Codex logs. Swift
 - Tokens lead. Dollars are an API-equivalent estimate, and the UI says so.
 - UI text is English, including day names and number formats. No third-party logos anywhere; use neutral symbols and names.
 - Never change the user's Claude Code settings or logs. Other computers are read-only: install and change nothing there, keep no copy of their logs, and never let a slow one hold up the local scan.
+- Read only what Privacy in the README lists, never project folders: macOS would ask the user for permission.
 - If you change what is read or stored, update Privacy in the README.
