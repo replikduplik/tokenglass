@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenglassCore
 
-/// Sekmelerin altında, yalnız söyleyecek bir şey varken.
+/// Below the tabs, only when there is something to say.
 struct LimitCardView: View {
     let card: LimitCard
     var calibrate: (Int, LimitEvent) -> Void = { _, _ in }
@@ -16,7 +16,7 @@ struct LimitCardView: View {
     }
 }
 
-/// Saat sıfırlanma değil, bu hızla dolacağı an: cümle koşulla başlar, sıfırlanma ayrı satırda.
+/// The time is when it fills up at this pace, not the reset: the sentence starts with the condition, the reset has its own line.
 private struct LimitStrip: View {
     let w: LimitForecast.Warning
 
@@ -40,7 +40,7 @@ private struct LimitStrip: View {
     }
 }
 
-/// Oran yokken uyarının yerinde: yüzdeyi ve sıfırlanma saatini bir kez sorar.
+/// In the warning's place while there is no ratio: asks once for the percentage and the reset time.
 private struct CalibCard: View {
     let low: Int?
     let calibrate: (Int, LimitEvent) -> Void
@@ -93,7 +93,7 @@ private struct CalibCard: View {
         .background(Style.card, in: .rect(cornerRadius: 12))
     }
 
-    /// İkisi de geçerliyse kaydeder; değilse eksik olana geçer.
+    /// Saves when both are valid; otherwise moves to the missing one.
     private func submit() {
         guard let p = Int(percent), (1...99).contains(p) else { focus = .percent; return }
         guard let e = LimitEvent(reset: reset, now: .now) else { focus = .reset; return }

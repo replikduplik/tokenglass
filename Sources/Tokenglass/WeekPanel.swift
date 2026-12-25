@@ -56,7 +56,7 @@ struct WeekPanel: View {
 
     private func bar(_ s: Summary, _ color: Color) -> some View {
         let n = s.tokens.total
-        // Sıfır çubuk çizilmez; küçük ama var olan kullanım en az 1 pt görünür.
+        // A zero bar isn't drawn; usage that is small but there shows at least 1 pt.
         let h = n == 0 ? 0 : max(1, barHeight * CGFloat(n) / CGFloat(max(1, r.peak)))
         return UnevenRoundedRectangle(topLeadingRadius: min(3, h), topTrailingRadius: min(3, h))
             .fill(color).frame(width: 12, height: h)

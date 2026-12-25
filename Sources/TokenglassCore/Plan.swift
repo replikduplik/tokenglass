@@ -1,12 +1,12 @@
 import Foundation
 
-/// Claude aboneliği, Claude Code'un `~/.claude.json`'a yazdığı hesap kaydından. Aylık liste fiyatı, ABD doları.
+/// The Claude subscription, from the account record Claude Code writes to `~/.claude.json`. Monthly list price in US dollars.
 public struct Plan: Equatable, Sendable {
     public var name: String
     public var price: Int
 
-    /// Team, Enterprise ve API anahtarı nil: fiyat kişiye göre değişir ya da abonelik yok.
-    // shortcut: Max'in kayıttaki adları tahmin (yalnız Pro kaydı görüldü); Max kullanan birinin dosyasıyla doğrulanmalı.
+    /// Team, Enterprise and API keys are nil: the price depends on the customer, or there is no subscription.
+    // shortcut: Max's names in the record are a guess (only a Pro record was seen); verify with the file of someone on Max.
     public init?(account a: [String: Any]?) {
         switch a?["organizationType"] as? String {
         case "claude_pro": (name, price) = ("Pro", 20)
@@ -17,14 +17,14 @@ public struct Plan: Equatable, Sendable {
         }
     }
 
-    /// Yalnız okur; dosya yoksa ya da biçim değiştiyse nil.
+    /// Only reads; nil if the file is missing or its format changed.
     public static func read(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Plan? {
         let o = (try? Data(contentsOf: home.appending(path: ".claude.json")))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         return Plan(account: o?["oauthAccount"] as? [String: Any])
     }
 
-    /// "about 32× your $20 Pro plan"; tutar planın binde beşinden azsa nil.
+    /// "about 32× your $20 Pro plan"; nil if the cost is under five thousandths of the plan.
     public func share(of cost: Double) -> String? {
         let x = cost / Double(price)
         guard x >= 0.005 else { return nil }

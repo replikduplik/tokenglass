@@ -1,11 +1,11 @@
 import SwiftUI
 import TokenglassCore
 
-/// İlk üç proje çubuklarıyla, kalanı açılır listede; Today ve Month ortak kullanır.
+/// The first three projects with their bars, the rest in a list that opens; shared by Today and Month.
 struct ProjectList: View {
     let projects: [TodayReport.Project]
     let tip: (TodayReport.Project) -> Tip
-    /// Yalnız Today verir; Month'ta boş.
+    /// Only Today passes it; empty on Month.
     var heat: [String: [SessionHeat]] = [:]
     var now = Date()
     /// Today's rows: status dot, name over a status line, cost on the right. No bars.
@@ -24,13 +24,13 @@ struct ProjectList: View {
         }
     }
 
-    /// Kalan projeler: kapalıyken tek satır, açılınca yerinde kaydırılan liste.
+    /// The remaining projects: one line while closed, a list that scrolls in place when open.
     private func more(_ list: [TodayReport.Project]) -> some View {
         VStack(spacing: 0) {
             Button { expanded.toggle() } label: {
                 HStack {
                     Text(expanded ? "Show fewer" : "+" + Format.count(list.count, "project"))
-                    // Gizli projede büyük ve sıcak oturum: uyarı listenin içinde kalmasın.
+                    // A big warm session in a hidden project: the warning must not stay inside the list.
                     if !expanded, list.contains(where: { heat[$0.name]?.first.map { $0.isWarm(at: now) && $0.isBig } ?? false }) {
                         WarningMark()
                     }
@@ -59,7 +59,7 @@ struct ProjectList: View {
                         }
                     }
                 }
-                // Yarım görünen son satır devamı olduğunu belli eder.
+                // A last row cut in half shows that there is more.
                 .frame(height: min(28 * Double(list.count), 154))
             }
         }

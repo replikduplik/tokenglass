@@ -83,7 +83,7 @@ struct WhyPanel: View {
 
     private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 
-    /// `text` nil ise ayrıntı olarak en pahalı sohbetler listelenir.
+    /// If `text` is nil, the most expensive chats are listed as the details.
     private func row(_ name: String, _ note: String?, _ value: String, _ color: Color, _ text: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { open = open == name ? nil : name } label: {

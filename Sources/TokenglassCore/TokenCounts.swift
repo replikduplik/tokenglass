@@ -1,4 +1,4 @@
-/// Bir mesajın ya da toplamın token sayıları.
+/// Token counts of a message or a total.
 public struct TokenCounts: Equatable, Sendable {
     public var input = 0
     public var output = 0
@@ -14,14 +14,14 @@ public struct TokenCounts: Equatable, Sendable {
         self.cacheRead = cacheRead
     }
 
-    /// "Okudu": girdi + cache yazma.
+    /// "Read": input + cache write.
     public var read: Int { input + write5m + write1h }
-    /// "Yazdı": çıktı.
+    /// "Wrote": output.
     public var wrote: Int { output }
-    /// "Hatırladı": cache okuma.
+    /// "Remembered": cache read.
     public var remembered: Int { cacheRead }
     public var total: Int { read + wrote + remembered }
-    /// Modele giden istemin tamamı.
+    /// The whole prompt that went to the model.
     public var prompt: Int { read + cacheRead }
 
     public static func += (a: inout TokenCounts, b: TokenCounts) {

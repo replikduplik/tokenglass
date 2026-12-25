@@ -15,8 +15,8 @@ import Testing
                 speed: "standard", tokens: TokenCounts(input: 1_000_000))
     }
 
-    /// Gece yarısını aşan oturum başladığı güne sayılır; pazardan pazartesiye geçen geçen haftada kalır.
-    @Test func baslangicGununeYazilir() {
+    /// A session that crosses midnight counts on the day it began; one from Sunday into Monday stays in last week.
+    @Test func countedOnTheDayItBegan() {
         let r = SessionReport(messages: [at("2026-11-22T20:00:00Z"), at("2026-11-22T22:00:00Z"),
                                          at("2026-11-23T01:00:00Z")], limits: [], now: now, calendar: cal)
         #expect(r.days.map(\.last.count) == [0, 0, 0, 0, 0, 0, 1])
@@ -24,19 +24,19 @@ import Testing
         #expect(r.days[6].last[0].summary.cost == 8)
     }
 
-    @Test func gelecekSayilmaz() {
+    @Test func theFutureIsNotCounted() {
         let r = SessionReport(messages: [at("2026-11-25T11:00:00Z"), at("2026-11-25T18:00:00Z")], limits: [], now: now, calendar: cal)
         #expect(r.thisCount == 1 && r.lastCount == 0 && r.days[3].isFuture && !r.days[2].isFuture)
     }
 
-    @Test func limiteTakilanSayilir() {
+    @Test func limitedSessionsAreCounted() {
         let l = LimitEvent(at: d("2026-11-24T09:00:00Z"), resetsAt: d("2026-11-24T10:00:00Z"))
         let r = SessionReport(messages: [at("2026-11-24T06:00:00Z"), at("2026-11-24T10:30:00Z")], limits: [l], now: now, calendar: cal)
         #expect(r.thisLimited == 1 && r.thisCount == 2 && r.days[1].this[0].end == l.resetsAt)
     }
 
-    /// Çapadan kurulan oturumlar tüm geçmişten kurulanlarla aynı olmalı.
-    @Test func capaZinciriBozmaz() throws {
+    /// Sessions built from the anchor must equal those built from the whole history.
+    @Test func theAnchorKeepsTheChain() throws {
         let s = Sandbox()
         let base = d("2026-11-10T00:00:00Z").timeIntervalSince1970
         let hours = [0.0, 4, 8, 20, 24, 28, 32, 35, 39, 52, 56, 59]

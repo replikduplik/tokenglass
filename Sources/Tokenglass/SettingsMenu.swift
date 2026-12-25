@@ -3,7 +3,7 @@ import ServiceManagement
 import TokenglassCore
 import UniformTypeIdentifiers
 
-/// Panelin altındaki dişlinin menüsü ve klasör seçimi.
+/// The menu of the gear at the bottom of the panel, and choosing a folder.
 @MainActor
 enum SettingsMenu {
     static func make(updater: Updater?, display: MenuDisplay, notch: Bool, items: [NotchItem], alerts: Bool, hasHistory: Bool, limits: LimitWarnings, others: OtherMachines) -> NSMenu {
@@ -52,7 +52,7 @@ enum SettingsMenu {
         alert.isEnabled = notch
         bar.submenu?.addItem(alert)
         bar.submenu?.addItem(.separator())
-        // Yalnız menü çubuğundaki yazı için; şerit kendi sayılarını gösterir.
+        // Only for the text in the menu bar; the strip shows its own numbers.
         for option in MenuDisplay.allCases {
             let choice = NSMenuItem(title: option.title, action: #selector(StatusController.selectMenuDisplay(_:)), keyEquivalent: "")
             choice.representedObject = option.rawValue
@@ -64,7 +64,7 @@ enum SettingsMenu {
         let warnings = NSMenuItem(title: "Limit Warnings", action: #selector(StatusController.toggleLimitWarnings), keyEquivalent: "")
         warnings.state = limits.on ? .on : .off
         menu.addItem(warnings)
-        // Yüzde girilmeden × ile kapatılan kart da buradan geri gelir.
+        // A card closed with × before a percentage was entered also comes back from here.
         if limits.on {
             let again = limits.calibration != nil
             let item = NSMenuItem(title: again ? "Enter Limit % and Reset Again" : "Enter Limit % and Reset",
@@ -138,7 +138,7 @@ enum SettingsMenu {
         alert("Couldn't import this file", "\(reason) Your history hasn't changed.")
     }
 
-    /// Vazgeçilirse ya da klasörde log yoksa nil.
+    /// nil if cancelled, or if the folder has no logs.
     static func chooseRoot() -> URL? {
         NSApp.activate()
         let open = NSOpenPanel()
@@ -167,7 +167,7 @@ extension StatusController {
         menu.popUp(positioning: nil, at: NSPoint(x: 13, y: 8), in: view)
     }
 
-    /// Panel her pencerenin üstünde durur; açık kalırsa güncelleme penceresini örter.
+    /// The panel floats above every window; left open, it would cover the update window.
     @objc func checkForUpdates() {
         close()
         updater?.check()
@@ -180,7 +180,7 @@ extension StatusController {
 
     @objc func toggleLimitWarnings() { model.limits.on.toggle() }
 
-    /// Kart yeniden çıkar; panel açık kalır ki yazılabilsin.
+    /// The card comes back; the panel stays open so it can be filled in.
     @objc func forgetLimit() { model.limits.forget() }
 
     @objc func selectMenuDisplay(_ item: NSMenuItem) {

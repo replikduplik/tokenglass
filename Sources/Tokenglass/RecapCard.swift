@@ -1,10 +1,10 @@
 import SwiftUI
 import TokenglassCore
 
-/// Week sekmesinin üstünde her gün duran satır. Pazartesi açık, diğer günler kapalı gelir.
+/// The line at the top of the Week tab, there every day. Open on Mondays, closed on other days.
 struct RecapCard: View {
     let r: RecapReport
-    /// "2026-11-30 open": seçim yalnız o gün geçerli. Sekme değişince görünüm yeniden kurulduğu için kalıcı.
+    /// "2026-11-30 open": a choice counts only for that day. It is stored, because the view is rebuilt when the tab changes.
     @AppStorage("recapChoice", store: .standard) private var choice = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -34,7 +34,7 @@ struct RecapCard: View {
         }
         .padding(.horizontal, 14)
         .background(Style.card, in: .rect(cornerRadius: 12))
-        // Boy animasyonlanırsa pencereyle ayrışır, sekmeler kayar.
+        // An animated height would drift from the window's and the tabs would slide.
         .transaction { $0.animation = nil }
     }
 
@@ -64,7 +64,7 @@ struct RecapCard: View {
     private func day(_ i: Int) -> some View {
         let n = r.days[i], peak = max(1, r.days.max() ?? 1)
         return VStack(spacing: 4) {
-            // Doluluk en yoğun güne göre; küçük ama var olan kullanım görünür kalır.
+            // Filled relative to the busiest day; usage that is small but there stays visible.
             Rectangle().fill(Style.line)
                 .frame(height: n == 0 ? 0 : max(3, 34 * Double(n) / Double(peak)))
                 .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .bottom)

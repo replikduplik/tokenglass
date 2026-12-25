@@ -1,6 +1,6 @@
 import Foundation
 
-/// Büyük Rhythm sayfasının esprili başlığı.
+/// The witty title of the big Rhythm page.
 public enum RhythmProfile: String, CaseIterable, Sendable {
     case dawnPatrol = "Dawn Patrol", coffeeCoder = "Coffee Coder", lunchBreaker = "Lunch Breaker", afternoonEngine = "Afternoon Engine"
     case secondWind = "Second Wind", nightOwl = "Night Owl", graveyardShift = "Graveyard Shift", officeHours = "Office Hours", longHauler = "Long Hauler"
@@ -39,17 +39,17 @@ public enum RhythmProfile: String, CaseIterable, Sendable {
     }
 }
 
-/// Bir günün sonundaki profil ve dayanağı: o güne kadarki 28 gün.
+/// The profile at the end of a day and what it rests on: the 28 days up to then.
 struct ProfileBasis: Equatable {
     var profile: RhythmProfile
-    /// Alışılmış saatler; gece yarısını aşan dönem 24'ten sonra sürer (22..<26).
+    /// The usual hours; a period that crosses midnight continues past 24 (22..<26).
     var periods: [Range<Int>]
-    /// Kaç günlük kayda bakıldı (14–28).
+    /// How many recorded days were looked at (14–28).
     var span: Int
-    /// "Over the last 4 weeks"ten sonra gelen kanıt.
+    /// The evidence that follows "Over the last 4 weeks".
     var evidence: String
 
-    /// `slots`: gün sıra no (pazartesi = 7'nin katı) → kullanılan çeyrek saatler. 14 günden az kayıtta nil.
+    /// `slots`: day number (Monday = a multiple of 7) → the quarter hours used. nil with fewer than 14 recorded days.
     init?(_ slots: [Int: Set<Int>], first: Int, day: Int) {
         let from = max(first, day - 27)
         span = day - from + 1
@@ -82,7 +82,7 @@ struct ProfileBasis: Equatable {
         if b.count == 2 {
             let parts = b.map { Part($0.lowerBound % 24) }.sorted { $0.rawValue < $1.rawValue }
             if let p = Self.pairs[parts] {
-                // Gün 04:00'te başlar: akşam gelen gece yarısından önce söylenir.
+                // The day starts at 04:00: the evening is named before the hours after midnight.
                 let s = b.map { ($0.lowerBound + 20) % 24 }.sorted().map { hour($0 + 4) }
                 return (p, " you mostly start around \(s[0]), then come back around \(s[1]).", b)
             }
@@ -135,14 +135,14 @@ struct ProfileBasis: Equatable {
         }
     }
 
-    /// Aktif günlerin en az %30'unda kullanılan saatlerden en çok iki dönem; gün daireseldir.
+    /// At most two periods from the hours used on at least 30% of active days; the day is a circle.
     static func periods(_ days: [Set<Int>]) -> (periods: [Range<Int>], counts: [Int]) {
         let counts = (0..<24).map { h in days.count { $0.contains(h) } }
         let on = counts.map { Double($0) >= max(2, 0.3 * Double(days.count)) }
         func weight(_ r: Range<Int>) -> Int { r.reduce(0) { $0 + counts[$1 % 24] } }
         if !on.contains(true) { return ([], counts) }
         if !on.contains(false) { return ([0..<24], counts) }
-        // En uzun boşluğun ardından başla: gece yarısı dönemi bölmez.
+        // Start after the longest gap: midnight doesn't split a period.
         var start = 0, longest = 0
         for h in 0..<24 where !on[h] && on[(h + 1) % 24] {
             let gap = (1...24).first { on[(h - $0 + 24) % 24] }!
@@ -152,7 +152,7 @@ struct ProfileBasis: Equatable {
         for h in (start + 1)...(start + 24) where on[h % 24] {
             if let l = all.last, h - l.upperBound <= 1 { all[all.count - 1] = l.lowerBound..<(h + 1) } else { all.append(h..<(h + 1)) }
         }
-        // Tek saatlik parça yalnız başka dönem yoksa kalır.
+        // A single-hour piece stays only if there is no other period.
         if all.contains(where: { $0.count >= 2 }) { all.removeAll { $0.count < 2 } }
         var b = all.sorted { (weight($0), $1.lowerBound) > (weight($1), $0.lowerBound) }.prefix(2).sorted { $0.lowerBound < $1.lowerBound }
         if b.reduce(0, { $0 + weight($1) }) * 2 < counts.reduce(0, +) { return ([], counts) }
@@ -165,12 +165,12 @@ struct ProfileBasis: Equatable {
                 b = [w[1] > w[0] ? b[1] : b[0]]
             }
         }
-        // 24'ten sonra başlayan dönem güne indirilir.
+        // A period that starts after 24 is brought back into the day.
         return (b.map { $0.lowerBound >= 24 ? ($0.lowerBound - 24)..<($0.upperBound - 24) : $0 }.sorted { $0.lowerBound < $1.lowerBound }, counts)
     }
 }
 
-/// Kesintisiz kullanım: bir boş çeyrek kesmez. `start` = gün × 96 + çeyrek.
+/// Uninterrupted use: one empty quarter doesn't break it. `start` = day × 96 + quarter.
 struct Stretch: Equatable {
     var start: Int
     var end: Int

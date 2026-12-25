@@ -1,6 +1,6 @@
 import Foundation
 
-/// Bir oturumun cache durumu: son ana adımın context'i ve zamanından.
+/// The state of a session's cache: from the context and time of its last main step.
 public struct SessionHeat: Equatable, Sendable, Identifiable {
     public var id: String
     public var project: String
@@ -10,31 +10,31 @@ public struct SessionHeat: Equatable, Sendable, Identifiable {
     public var context: Int
     public var last: Date
     public var warmUntil: Date
-    /// Soğukken dönmenin ek bedeli (yeniden yazma − okuma); fiyat bilinmiyorsa nil.
+    /// Extra cost of returning when cold (writing again − reading); nil if the price is unknown.
     public var resumeCost: Double?
-    /// Sıcakken her adımda context'i yeniden okumanın bedeli.
+    /// Cost of reading the context again at each step while warm.
     public var stepCost: Double?
 
-    /// Adım başı bedelin belirgin arttığı yer (2 Aralık ölçümü: 100–200k $0,075, 300–500k $0,119).
+    /// Where the cost per step rises clearly (measured on December 2: 100–200k $0.075, 300–500k $0.119).
     public static let big = 300_000
-    /// Bundan küçük soğuk oturum gösterilmez: dönmenin bedeli önemsiz.
+    /// Cold sessions smaller than this aren't shown: the cost of returning doesn't matter.
     public static let coldFloor = 100_000
-    /// Bir saatten uzun aradan sonraki dönüşlerin 32'de 31'i 24 saat içinde (2 Aralık ölçümü).
+    /// 31 of 32 returns after a break of more than an hour come within 24 hours (measured on December 2).
     public static let lookback: TimeInterval = 24 * 3600
 
     public func isWarm(at now: Date) -> Bool { now < warmUntil }
     public func minutesLeft(at now: Date) -> Int { max(1, Int((warmUntil.timeIntervalSince(now) / 60).rounded(.up))) }
     public var isBig: Bool { context >= Self.big }
-    /// Önce yapılacak bir şey olan: büyük ve sıcak; sonra sıcak.
+    /// Those that call for action first: big and warm; then warm.
     func rank(_ now: Date) -> Int { isWarm(at: now) ? (isBig ? 2 : 1) : 0 }
 
-    /// Okuma da süreyi yeniler; süreyi son yazmanın türü belirler. Yazma görülmediyse 5 dk.
+    /// Reading renews the time too; the kind of the last write sets its length. 5 min if no write was seen.
     static func ttl(_ t: TokenCounts, else old: TimeInterval?) -> TimeInterval? {
         t.write1h > 0 ? 3600 : t.write5m > 0 ? 300 : old
     }
 
-    /// Her oturumun son ana adımından; alt ajanlar ve logsuz pay hariç. Sıra: `rank`, sonra en yeni.
-    /// `excluding`: masaüstü uygulamasının sohbet içinde geride bıraktığı CLI oturumları; onlara dönülemez.
+    /// From each session's last main step, without subagents and the unlogged share. Order: `rank`, then newest.
+    /// `excluding`: CLI sessions the desktop app left behind within a chat; there is no way back to them.
     public static func sessions(_ messages: [Message], now: Date, titles: [String: String] = [:], excluding: Set<String> = [],
                                 prices: PriceTable = .builtin) -> [SessionHeat] {
         var last: [String: Message] = [:], ttl: [String: TimeInterval] = [:]
@@ -53,18 +53,18 @@ public struct SessionHeat: Equatable, Sendable, Identifiable {
         .sorted { ($0.rank(now), $0.last, $0.id) > ($1.rank(now), $1.last, $1.id) }
     }
 
-    /// Son 24 saat: sıcak her zaman, soğuk büyükse.
+    /// The last 24 hours: warm always, cold if big enough.
     static func recent(_ h: SessionHeat, _ now: Date) -> Bool {
         now.timeIntervalSince(h.last) < lookback && (h.isWarm(at: now) || h.context >= coldFloor)
     }
 
-    /// Today'in proje satırları için; her projede `sessions` sırası korunur.
+    /// For Today's project rows; within each project the order of `sessions` is kept.
     public static func byProject(_ all: [SessionHeat], now: Date) -> [String: [SessionHeat]] {
         Dictionary(grouping: all.filter { recent($0, now) }, by: \.project)
     }
 
-    /// Cache süresi dolduktan sonra oturuma dönüşler: sayı ve yeniden yazmanın ek bedeli (yalnız fiyatlılar).
-    /// Ölçüldü: dönüşte yazılan, önceki context'e eşit (31 dönüşte ortanca oran 1,00).
+    /// Returns to a session after its cache expired: how many, and the extra cost of writing it again (priced ones only).
+    /// Measured: what is written on return equals the previous context (median ratio 1.00 over 31 returns).
     public static func coldRestarts(_ messages: [Message], from: Date, to: Date,
                                     prices: PriceTable = .builtin) -> (count: Int, cost: Double) {
         var byChat: [String: [Message]] = [:]
@@ -86,14 +86,14 @@ public struct SessionHeat: Equatable, Sendable, Identifiable {
     }
 }
 
-/// "Nereden devam ederim": canlı, soğuk ve daha önceki oturumlar.
+/// "Where do I pick up": live, cold and earlier sessions.
 public struct ResumeReport: Equatable, Sendable {
     public var live: [SessionHeat] = []
-    /// Son 24 saat, büyük.
+    /// Last 24 hours, big ones.
     public var cold: [SessionHeat] = []
-    /// Son 24 saatte dokunulmamış projelerin en son oturumu. Geçici oturumlar tek seferlik işlerdir, girmez.
+    /// The latest session of projects not touched in the last 24 hours. Temporary sessions are one-off jobs and are left out.
     public var earlier: [SessionHeat] = []
-    /// Bu haftanın tipik başlangıç context'i: yeni oturumun bedeli.
+    /// This week's typical opening context: what a new session costs.
     public var newStart: Int?
     public var now: Date
 

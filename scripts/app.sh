@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tokenglass.app üretir (yerel kullanım, ad-hoc imza): scripts/app.sh → .build/Tokenglass.app
+# Builds Tokenglass.app for local use (ad-hoc signature): scripts/app.sh → .build/Tokenglass.app
 set -eu
 cd "$(dirname "$0")/.."
 swift build -c release --product Tokenglass
@@ -12,9 +12,9 @@ rm -rf "$APP/Contents/Frameworks/Sparkle.framework"
 ditto "$BIN/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 cp Info.plist "$APP/Contents/Info.plist"
 cp assets/AppIcon.icns "$APP/Contents/Resources/"
-# Yerel sürümün kimliği ayrı: ayarları dağıtılan sürümle karışmaz.
+# The local build has its own identifier, so its settings don't mix with the released version's.
 plutil -replace CFBundleIdentifier -string local.tokenglass "$APP/Contents/Info.plist"
-# Yerel sürüm kendini yayınlanan sürümle değiştirmesin.
+# Keeps the local build from replacing itself with the released version.
 plutil -remove SUFeedURL "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP/Contents/Frameworks/Sparkle.framework"
 codesign --force --sign - "$APP"

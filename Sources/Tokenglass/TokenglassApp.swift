@@ -3,8 +3,8 @@ import TokenglassCore
 
 @main
 enum Main {
-    /// `--snapshot dosya.png [ISO an] [sekme] [--pencere] [--hafta konum] [--ay kaç ay geri] [--gun ayın günü] [--guncelleme sürüm] [--yenilik sürüm] [--tema neonCoast] [--devam | --eklenti] [--tum-gun] [--kaynak claude|codex] [--limit invite | low:3 | %1 doları]`: paneli gerçek veriyle görüntüye çizip çıkar (geliştirme kontrolü).
-    /// `main` senkron kalmalı: async olursa ana kuyruk NSApplication.run() boyunca kilitli kalır.
+    /// `--snapshot file.png [ISO time] [tab] [--window] [--week position] [--month months back] [--day day of the month] [--update version] [--news version] [--theme neonCoast] [--resume | --addons] [--whole-day] [--source claude|codex] [--limit invite | low:3 | dollars per 1%]`: draws the panel with real data into an image and quits (for checks during development).
+    /// `main` must stay synchronous: if it were async, the main queue would be blocked for as long as NSApplication.run() runs.
     @MainActor static func main() {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
@@ -12,43 +12,43 @@ enum Main {
             let tab = i + 3 < args.count ? PanelTab(rawValue: args[i + 3]) : nil
             Task { await snapshot(to: args[i + 1], at: at, tab: tab ?? .today) }
             NSApplication.shared.setActivationPolicy(.prohibited)
-            NSApplication.shared.run() // dispatchMain SwiftUI çizimini kilitler
+            NSApplication.shared.run() // dispatchMain locks up SwiftUI's drawing
         }
         let delegate = StatusController()
-        NSApplication.shared.delegate = delegate // zayıf tutulur; run() dönene kadar burada yaşar
+        NSApplication.shared.delegate = delegate // held weakly; it lives here until run() returns
         NSApplication.shared.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { NSApplication.shared.run() }
     }
 
     @MainActor private static func snapshot(to path: String, at: Date?, tab: PanelTab) async {
-        // Görüntü, kayıtlı seçimden bağımsız: aksi istenmedikçe varsayılan tema.
-        let flag = CommandLine.arguments.firstIndex(of: "--tema").map { CommandLine.arguments.dropFirst($0 + 1).first ?? "" }
+        // The image doesn't depend on the saved choice: the default theme unless asked otherwise.
+        let flag = CommandLine.arguments.firstIndex(of: "--theme").map { CommandLine.arguments.dropFirst($0 + 1).first ?? "" }
         ThemeState.shared.theme = flag.flatMap(AppTheme.init) ?? .standard
-        // --kaynak claude | codex; yoksa ikisi.
-        let source = CommandLine.arguments.firstIndex(of: "--kaynak").flatMap { CommandLine.arguments.dropFirst($0 + 1).first }.flatMap(UsageSource.init)
+        // --source claude | codex; both if missing.
+        let source = CommandLine.arguments.firstIndex(of: "--source").flatMap { CommandLine.arguments.dropFirst($0 + 1).first }.flatMap(UsageSource.init)
         let model = PanelModel(picked: source.map { [$0] } ?? Set(UsageSource.allCases))
         await model.refresh(at: at)
-        let big = CommandLine.arguments.contains("--pencere")
+        let big = CommandLine.arguments.contains("--window")
         let state = BigWindowState()
         state.page = tab
-        state.wholeDay = CommandLine.arguments.contains("--tum-gun")
-        state.sessionsView = CommandLine.arguments.contains("--devam") ? .resume : CommandLine.arguments.contains("--eklenti") ? .addons : .expensive
+        state.wholeDay = CommandLine.arguments.contains("--whole-day")
+        state.sessionsView = CommandLine.arguments.contains("--resume") ? .resume : CommandLine.arguments.contains("--addons") ? .addons : .expensive
         let args = CommandLine.arguments
         if let race = model.data?.race {
             state.wheel.sync(race.weeks.map(\.start))
-            // 0 = ilk kayıtlı hafta; kesirli konum geçişin ara hâlini çizer.
-            if let i = args.firstIndex(of: "--hafta"), i + 1 < args.count, let p = Double(args[i + 1]) { state.wheel.jump(to: p) }
+            // 0 = the first recorded week; a fractional position draws the middle of a transition.
+            if let i = args.firstIndex(of: "--week"), i + 1 < args.count, let p = Double(args[i + 1]) { state.wheel.jump(to: p) }
         }
-        let back = args.firstIndex(of: "--ay").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 0
+        let back = args.firstIndex(of: "--month").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 0
         let month = model.data.flatMap { $0.month.months.dropLast(max(0, back)).last?.start }
         if let months = model.data?.month.months { state.month.sync(months.map(\.start)) }
         state.month.show(month)
-        if let i = args.firstIndex(of: "--gun"), i + 1 < args.count, let month { state.month.pick(Int(args[i + 1]), in: month) }
-        let update = args.firstIndex(of: "--guncelleme").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-        let news = args.firstIndex(of: "--yenilik").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }.flatMap {
+        if let i = args.firstIndex(of: "--day"), i + 1 < args.count, let month { state.month.pick(Int(args[i + 1]), in: month) }
+        let update = args.firstIndex(of: "--update").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+        let news = args.firstIndex(of: "--news").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }.flatMap {
             WhatsNew(version: $0, seen: nil, hadStore: true)
         }
-        // --limit invite | low:3 | 0.375 (%1'in doları; uyarı gerçek veriden)
+        // --limit invite | low:3 | 0.375 (dollars per 1%; the warning comes from real data)
         let limit: LimitCard? = args.firstIndex(of: "--limit").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }.flatMap { v in
             if v == "invite" { return .invite }
             if v.hasPrefix("low:") { return Int(v.dropFirst(4)).map(LimitCard.low) }

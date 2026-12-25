@@ -7,18 +7,18 @@ func attach(_ body: String) -> String { #"{"type":"attachment","attachment":\#(b
 @Suite struct AddonScanTests {
     let s = Sandbox()
 
-    @Test func ekParcalariToplanirAltAjanSayilmaz() throws {
+    @Test func piecesAddUpWithoutSubagents() throws {
         let snap = attach(#"{"type":"prompt_snapshot","tools":[{"name":"Bash","description":"x"},{"name":"mcp__a__x"}]}"#)
         try s.write("p/s1.jsonl", msg("m1") + snap
-            + attach(#"{"type":"prompt_snapshot","tools":[]}"#) // sonraki küçük kopya ezmez
+            + attach(#"{"type":"prompt_snapshot","tools":[]}"#) // a smaller copy later doesn't overwrite it
             + attach(#"{"type":"mcp_instructions_delta","addedNames":["a"],"addedBlocks":["\#(String(repeating: "x", count: 40))"]}"#)
             + attach(#"{"type":"deferred_tools_delta","addedNames":["mcp__b__y","Cron"]}"#)
             + attach(#"{"type":"skill_listing","content":"- d:r: abcdefgh\n- solo: xyz\nnot a skill","isInitial":true}"#)
             + use("u1", "Skill").replacing(#""input":{}"#, with: #""input":{"skill":"d:r"}"#))
-        try s.write("p/s1/subagents/agent.jsonl", snap.replacing("mcp__a__x", with: "mcp__alt__x")
+        try s.write("p/s1/subagents/agent.jsonl", snap.replacing("mcp__a__x", with: "mcp__sub__x")
             + use("u2", "Skill").replacing(#""input":{}"#, with: #""input":{"skill":"solo"}"#))
         try s.scan()
-        // {"name":"mcp__a__x"} 20 bayt → 5; talimat 40 → 10; ad "mcp__b__y" 9/4 + 1 → 3
+        // {"name":"mcp__a__x"} is 20 bytes → 5; instructions 40 → 10; the name "mcp__b__y" 9/4 + 1 → 3
         #expect(try s.store.addonLoads(from: .distantPast) == [
             AddonLoad(chat: "s1", name: "mcp:a", tokens: 15, items: 1),
             AddonLoad(chat: "s1", name: "mcp:b", tokens: 3, items: 1),
@@ -30,7 +30,7 @@ func attach(_ body: String) -> String { #"{"type":"attachment","attachment":\#(b
     }
 
     @Test(arguments: [("design:review", "plugin:design"), ("loop", "skill:loop"), (":x", "skill::x")])
-    func skillAnahtari(skill: String, key: String) { #expect(Addon.skillKey(skill) == key) }
+    func skillKey(skill: String, key: String) { #expect(Addon.skillKey(skill) == key) }
 }
 
 @Suite struct AddonsReportTests {
@@ -56,7 +56,7 @@ func attach(_ body: String) -> String { #"{"type":"attachment","attachment":\#(b
             l("c1", "plugin:design", 200, 9), l("c1", "plugin:anthropic-skills", 400, 20),
             l("c1", "skill:security-audit", 50), l("c1", "skill:loop", 30),
             l("c2", "mcp:Claude_Browser", 1000), l("c2", "plugin:anthropic-skills", 400, 20), l("c2", "skill:loop", 30),
-            l("eski", "mcp:mine", 9999),
+            l("old", "mcp:mine", 9999),
         ]
         let config = AddonConfig(userMCPs: ["mine"], projectMCPs: ["/p/a": ["loc"]], userSkills: ["security-audit"], plugins: [
             "design": .init(projects: ["/p/a"]),
@@ -66,11 +66,11 @@ func attach(_ body: String) -> String { #"{"type":"attachment","attachment":\#(b
         ])
         let call = ToolCall(time: t, chatID: "c1", isSubagent: true, name: "mcp__Claude_Browser__nav", chars: 1, images: 0)
         return AddonsReport(messages: [m("c1", "/p/a"), m("c1", "/p/a"), m("c1", "/p/a", sub: true), m("c2", "/p/b")],
-                            loads: loads, uses: ["c1": ["plugin:design"], "eski": ["mcp:mine"]], tools: [call],
+                            loads: loads, uses: ["c1": ["plugin:design"], "old": ["mcp:mine"]], tools: [call],
                             config: config, now: now, calendar: cal)
     }
 
-    @Test func gruplarVeDurumlar() {
+    @Test func groupsAndStatuses() {
         let r = report
         #expect(r.app.map(\.name) == ["Claude_Browser", "Skill list", "computer-use"])
         #expect(r.app[0].status == .used(1, of: 2) && r.app[0].tokens == 1000)
@@ -84,8 +84,8 @@ func attach(_ body: String) -> String { #"{"type":"attachment","attachment":\#(b
         #expect(r.projects[1].items.map(\.kind) == ["Plugin · LSP"])
     }
 
-    /// Ek × ana adımlar × cache okuma ($0,20/M); alt ajan adımı sayılmaz.
-    @Test func bedelVeYazilar() {
+    /// Size × main steps × cache read ($0.20/M); subagent steps don't count.
+    @Test func costAndTexts() {
         let r = report
         #expect(abs(r.app[0].cost - 1000 * 3 * 0.2e-6) < 1e-12)
         #expect(abs(r.total - (1000 * 3 + 500 * 2 + 300 * 2 + 2 * 2 + 200 * 2 + 430 * 3 + 50 * 2) * 0.2e-6) < 1e-12)
@@ -95,7 +95,7 @@ func attach(_ body: String) -> String { #"{"type":"attachment","attachment":\#(b
         #expect(empty.isEmpty && empty.headline == "No add-ons loaded this week" && empty.subtitle == "Every step rereads their tool lists.")
     }
 
-    @Test func ayarlarOkunur() throws {
+    @Test func settingsAreRead() throws {
         let home = FileManager.default.temporaryDirectory.appending(path: "tg-home-\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         func put(_ rel: String, _ text: String) throws {

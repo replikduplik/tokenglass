@@ -1,13 +1,13 @@
 import SwiftUI
 import TokenglassCore
 
-/// Geniş Month sayfasının seçimi: ay tekerlekte, gün elle seçildiyse o ayla birlikte.
+/// Selection on the wide Month page: the month on the wheel, and a day picked by hand together with its month.
 @MainActor @Observable
 final class MonthState {
     let wheel = WheelState()
     private var picked: (month: Date, day: Int)?
     @ObservationIgnored private var starts: [Date] = []
-    /// Aylar okunmadan istenen ay.
+    /// The month asked for before the months were read.
     @ObservationIgnored private var wanted: Date?
 
     func sync(_ s: [Date]) {
@@ -17,7 +17,7 @@ final class MonthState {
         wanted = nil
     }
 
-    /// nil = bu ay.
+    /// nil = this month.
     func show(_ m: Date?) {
         picked = nil
         wanted = nil
@@ -25,19 +25,19 @@ final class MonthState {
         if let i = starts.firstIndex(of: m) { wheel.jump(to: Double(i)) } else { wanted = m }
     }
 
-    /// Ay değişince o ayın kendi gününe döner.
+    /// When the month changes, back to that month's own day.
     func day(in m: Date) -> Int? { picked.flatMap { $0.month == m ? $0.day : nil } }
 
     func pick(_ day: Int?, in m: Date) { picked = day.map { (m, $0) } }
 }
 
-/// Aylar tekerleği, seçili ayın takvimi ve seçili günün ayrıntısı.
+/// The wheel of months, the calendar of the selected month and the details of the selected day.
 struct MonthPage: View {
     let r: MonthReport
     let state: MonthState
-    /// İki araç birden sayılırken satırda hangisi olduğu.
+    /// Which tool a row belongs to, while both are counted.
     var icons = false
-    /// Görüntüye çizerken AppKit görünümü konmaz.
+    /// No AppKit view is placed when drawing an image.
     var interactive = true
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
@@ -47,7 +47,7 @@ struct MonthPage: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             WeekWheel(names: r.wheelNames, wheel: state.wheel, label: "Month", interactive: interactive).offset(y: -15)
-            // Takvim tekerlekle akamaz; ay ortaya gelince solarak değişir.
+            // The calendar can't roll with the wheel; it fades over when a month reaches the middle.
             ZStack(alignment: .topLeading) {
                 content(r.months[index]).id(r.months[index].start).transition(.opacity)
             }
@@ -79,7 +79,7 @@ struct MonthPage: View {
             }
             .padding(.top, 20)
         }
-        .frame(height: 524, alignment: .top) // sayfa 564, içerik 40 aşağıda: oturum listesi kalan yüksekliği bilsin
+        .frame(height: 524, alignment: .top) // page 564, content 40 lower: the session list has to know the height that is left
     }
 
     private func subtitle(_ m: MonthReport.Month) -> String {
@@ -112,7 +112,7 @@ struct MonthPage: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .allowsHitTesting(known) // `disabled` soluk rakamı bir kez daha karartıyor
+        .allowsHitTesting(known) // `disabled` dims the faint digit once more
         .accessibilityLabel(m.tip(for: d).title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -140,7 +140,7 @@ struct MonthPage: View {
                         chat(c)
                     }
                 }
-                // Alt kenar solar: liste kaydığı belli olsun.
+                // The bottom edge fades to show that the list scrolls.
                 let fade = LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
                                           startPoint: .top, endPoint: .bottom)
                 Group { if interactive { ScrollView { list } } else { Color.clear.overlay(alignment: .top) { list }.clipped() } }

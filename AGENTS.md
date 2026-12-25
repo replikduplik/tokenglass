@@ -13,7 +13,7 @@ macOS menu bar app that shows token usage from Claude Code and Codex logs. Swift
 - No `try!`, `@unchecked` or `nonisolated(unsafe)` in `Sources` (enforced by `scripts/verify.sh`).
 - Test with `Sandbox` and synthetic logs, never real usage data.
 - Set `TOKENGLASS_DIR` to a scratch folder when you run the app, so the real store is never touched.
-- Write new code in English: names, comments and test names. Older code is partly Turkish; do not translate it in unrelated changes.
+- Write code in English: names, comments and test names.
 - Use Conventional Commits for commits and PR titles: `feat:`, `fix:`, `chore:`.
 
 ## Product

@@ -1,9 +1,9 @@
 import Foundation
 
-/// Kullanıcının seçtiği klasörden log kökünü bulur.
+/// Finds the log root from the folder the user chose.
 public enum LogFolder {
-    /// Yapılandırma klasörü, onu içeren klasör ya da doğrudan `projects` seçilebilir. Log yoksa nil.
-    /// Yalnız ada bakılmaz: kod klasörleri de "Projects" adını taşır.
+    /// The config folder, a folder that contains it or `projects` itself can be chosen. nil if there are no logs.
+    /// The name alone isn't enough: code folders are called "Projects" too.
     public static func root(in chosen: URL) -> URL? {
         [chosen.appending(path: "projects"), chosen.appending(path: ".claude/projects"), chosen].first(where: hasLogs)
     }

@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 import TokenglassCore
 
-/// Çentiğin altındaki şerit: üstte seçilen iki bilgi, açılınca altında üçüncüsü.
-/// Menü çubuğuna dokunmaz (iki yana taşan kanatlar uygulama menülerini örtüyordu).
-/// Dinlenirken tıklama alttaki uygulamaya geçer, fare yaklaştıkça solar;
-/// çentiğe ya da ekranın üst kenarına itince açılır, açıkken tıklanınca paneli açar.
+/// The strip under the notch: two chosen values on top, a third below when it opens.
+/// It leaves the menu bar alone (wings on both sides covered the apps' menus).
+/// At rest, clicks go to the app below and the strip fades as the mouse comes near;
+/// pushing the mouse to the notch or the top edge opens it, and a click while it is open opens the panel.
 @MainActor
 final class NotchStrip {
     enum Mode { case rest, open }
@@ -18,18 +18,18 @@ final class NotchStrip {
     private var poll: Timer?
     private var hoverSince: Date?
     private var introduced = false
-    /// Gösterilen uyarılar. shortcut: yalnız bellekte; yeniden açılışta süren bir durum bir kez daha söylenir, sorun olursa ayarlara yaz.
+    /// Alerts already shown. shortcut: in memory only; something still going on after a relaunch is said once more, keep them in the settings if that becomes a problem.
     private var seen: Set<String> = []
     private var watching = false
     private static let introKey = "notchIntro", introTimes = 3
     private var top: CGFloat = 0, target = NSRect.zero, strip = NSRect.zero, whole = NSRect.zero
 
     static let row: CGFloat = 20
-    /// Şerit çentiğin arkasına bu kadar uzanır: çentiğin yuvarlak alt köşelerini doldurur, yanlar düz bağlanır (4 pt kavsi kapatmadı, fotoğrafla görüldü).
+    /// How far the strip reaches behind the notch: it fills the notch's round lower corners, so the sides meet in a straight line (4 pt didn't cover the curve, as a photo showed).
     static let tuck: CGFloat = 10
-    /// Çentiksiz ekranda şeridin genişliği (bir çentik kadar).
+    /// Width of the strip on a screen without a notch (about one notch).
     private static let plain: CGFloat = 160
-    /// Açma hedefi çentiğin iki yanına bu kadar taşar.
+    /// The target that opens it extends this far past both sides of the notch.
     private static let reach: CGFloat = 24
 
     init(model: PanelModel, click: @escaping () -> Void) {
@@ -43,7 +43,7 @@ final class NotchStrip {
         panel.ignoresMouseEvents = true
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
-        // fullScreenAuxiliary yok: tam ekranda şerit görünmez.
+        // No fullScreenAuxiliary: the strip isn't shown in full screen.
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.contentView = NSHostingView(rootView: StripView(model: model, state: state))
     }
@@ -60,7 +60,7 @@ final class NotchStrip {
         } else {
             (width, x) = (Self.plain, f.midX - Self.plain / 2)
         }
-        // Menü çubuğu kendini gizliyorsa çentik yüksekliği kadar in.
+        // If the menu bar hides itself, go down by the height of the notch.
         let bar = max(f.maxY - screen.visibleFrame.maxY, screen.safeAreaInsets.top)
         top = f.maxY
         target = NSRect(x: x - Self.reach, y: top - bar, width: width + 2 * Self.reach, height: bar)
@@ -73,7 +73,7 @@ final class NotchStrip {
         introduce()
     }
 
-    /// Her yenilemede (30 sn) uyarılara bakılır.
+    /// Alerts are checked at every refresh (30 s).
     private func watchData() {
         watching = true
         withObservationTracking { _ = model.data } onChange: { [weak self] in
@@ -84,16 +84,16 @@ final class NotchStrip {
         }
     }
 
-    /// Yeni bir uyarı varsa alt satır fare gelmeden açılır; aynı anda tek uyarı, her biri bir kez.
+    /// A new alert opens the lower line without the mouse; one alert at a time, each of them once.
     private func alert() {
         guard isVisible, model.notchAlerts, !state.hint, state.alert == nil, let d = model.data else { return }
         let limits = model.limits
         var all = NotchAlert.current(live: d.live, forecast: d.limit,
                                      calibration: limits.on ? limits.calibration : nil, lastLimit: d.lastLimit, now: .now)
-        // Geliştirme: `--uyari-dene` dört örneği sırayla gösterir (gerçek durum beklemeden görünüşe bakmak için).
-        if CommandLine.arguments.contains("--uyari-dene") {
+        // Development: `--try-alerts` shows four examples in turn (to judge the look without waiting for the real thing).
+        if CommandLine.arguments.contains("--try-alerts") {
             all = ["Limit full at 00:58", "150k cools in 2 min", "Limit reset", "Context 320k · /compact"].enumerated()
-                .map { NotchAlert(key: "dene:\($0.offset)", text: $0.element) } + all
+                .map { NotchAlert(key: "try:\($0.offset)", text: $0.element) } + all
         }
         guard let next = all.first(where: { !seen.contains($0.key) }) else { return }
         seen.insert(next.key)
@@ -110,7 +110,7 @@ final class NotchStrip {
         guard !introduced, seen < Self.introTimes else { return }
         introduced = true
         UserDefaults.standard.set(seen + 1, forKey: Self.introKey)
-        // Alt satır fare gelmeden açılır; tıklama yine alttaki uygulamaya geçer, fare yaklaşınca solar.
+        // The lower line opens without the mouse; clicks still go to the app below, and it fades as the mouse comes near.
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(0.8))
             guard let self, self.isVisible else { return }
@@ -136,7 +136,7 @@ final class NotchStrip {
         if let m = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.track() }
         }) { monitors.append(m) }
-        // Şerit yalnız açıkken tıklama alır; tıklama bize gelirse paneli aç.
+        // The strip takes clicks only while it is open; a click that reaches us opens the panel.
         if let m = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] event in
             let number = event.windowNumber
             let used = MainActor.assumeIsolated {
@@ -148,7 +148,7 @@ final class NotchStrip {
         }) { monitors.append(m) }
     }
 
-    /// Üst kenar dahil (NSRect.contains onu dışlar; üste itilen fare tam orada durur).
+    /// Includes the top edge (NSRect.contains leaves it out, and a mouse pushed to the top stops exactly there).
     private func inside(_ r: NSRect, _ p: NSPoint) -> Bool {
         p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY + 1
     }
@@ -159,7 +159,7 @@ final class NotchStrip {
         if state.mode == .open {
             next = inside(target, p) || inside(whole.insetBy(dx: -4, dy: -4), p) ? .open : .rest
         } else if inside(target, p) {
-            // Üst kenara itmek bilinçli: hemen aç. Çentikte durmak: kısa bekleme, geçerken açılmasın.
+            // Pushing to the top edge is deliberate: open at once. Resting on the notch: a short wait, so passing by doesn't open it.
             let since = hoverSince ?? .now
             hoverSince = since
             next = p.y >= top - 2 || Date.now.timeIntervalSince(since) > 0.12 ? .open : .rest
@@ -168,15 +168,15 @@ final class NotchStrip {
             next = .rest
         }
         set(next)
-        // Menü çubuğunun altında fare şeride yaklaştıkça şerit solar: arkası görünür, tıklanır.
-        // Menü çubuğunda solmaz (çentiğe giderken). 40 pt'den uzakta tam görünür.
+        // Below the menu bar the strip fades as the mouse comes near: what is behind it can be seen and clicked.
+        // It doesn't fade in the menu bar (on the way to the notch). Fully visible from 40 pt away.
         var fade = 1.0
         if next == .rest, p.y < strip.maxY {
             let dx = max(strip.minX - p.x, 0, p.x - strip.maxX), dy = max(strip.minY - p.y, 0)
             fade = 0.12 + 0.88 * min((dx * dx + dy * dy).squareRoot() / 40, 1)
         }
         if abs(fade - state.fade) > 0.02 || (fade == 1 && state.fade != 1) { state.fade = fade }
-        // Fare dururken olay gelmez; açıkken de olaylar bize gelir. Yalnız şeridin yakınında yokla.
+        // A resting mouse sends no events, and while the strip is open they come to us. Poll only near the strip.
         let near = next != .rest || hoverSince != nil
         if near, poll == nil {
             poll = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -214,12 +214,12 @@ private struct StripView: View {
         let open = state.mode == .open
         let shown = open || state.hint || state.alert != nil
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
-        // Gövde iki temada da siyah: çentik donanım, simsiyah. Tema yazıda ve kenarda.
+        // The body is black in both themes: the notch is hardware, pure black. The theme shows in the text and the edge.
         VStack(spacing: 0) {
             HStack(spacing: 10) { ForEach(top.indices, id: \.self) { Text(top[$0]) } }
                 .frame(height: NotchStrip.row)
             if shown {
-                // İmleç simgesi: açıkken şeride tıklanabilir (paneli açar).
+                // Cursor icon: the strip can be clicked while it is open (it opens the panel).
                 HStack(spacing: 5) {
                     if state.hint {
                         Text("Push up to open")
@@ -244,7 +244,7 @@ private struct StripView: View {
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
         .padding(.top, NotchStrip.tuck)
-        // Kenarın üst çizgisi çerçevenin dışına itilip kesilir: şerit çentikle tek parça görünür.
+        // The top line of the edge is pushed out of the frame and cut off: the strip looks like one piece with the notch.
         .background(shape.fill(.black).overlay(shape.strokeBorder(Style.neon ?? .clear, lineWidth: 1).padding(.top, -2)).clipped())
         .opacity(open ? 1 : state.fade)
         .animation(.linear(duration: 0.08), value: state.fade)
@@ -254,11 +254,11 @@ private struct StripView: View {
     }
 }
 
-/// Şeritte gösterilebilecek bilgiler. Ham değer ayarlarda saklanır, değiştirilmez.
+/// What the strip can show. The raw value is kept in the settings; don't change it.
 enum NotchItem: String, CaseIterable {
     case none, todayCost, todayTokens, weekCost, monthCost, pace, live, liveCold, reset, limit
 
-    /// Üstte iki, fare gelince altta bir.
+    /// Two on top, one below when the mouse comes.
     static let slots = [("Left", "notchLeft", todayCost), ("Right", "notchRight", todayTokens), ("On Hover", "notchHover", liveCold)]
 
     static func load() -> [NotchItem] {
@@ -284,7 +284,7 @@ enum NotchItem: String, CaseIterable {
         }
     }
 
-    /// Kısa tutulur: üst satıra iki tane sığmalı. Bilgi yoksa (hüküm saati gelmedi, açık pencere yok) nil.
+    /// Kept short: two have to fit in the top row. nil when there is nothing to say (before the verdict hour, no open window).
     @MainActor func text(_ d: PanelData, limits: LimitWarnings) -> String? {
         let today = d.today.today
         return switch self {
@@ -295,7 +295,7 @@ enum NotchItem: String, CaseIterable {
         case .monthCost: d.month.months.last(where: \.isCurrent).map { "mo " + Format.dollars($0.total.cost) }
         case .pace: d.today.pace.map { switch $0 { case .calm: "Quiet ↓"; case .usual: "On pace"; case .busy: "Busy ↑" } }
         case .live: d.today.resume.map { "\($0.live.count) live" }
-        // Uzun: üst satırda iki bilgiyle sığmaz, alt yuva için.
+        // Long: it doesn't fit beside another one in the top row, so it is meant for the lower slot.
         case .liveCold: d.today.resume.map { "\($0.live.count) live · \($0.cold.count) cold" }
         case .reset where !d.hasClaude: d.codexLimit?.short.map { "↻ " + Format.clock($0.reset) }
         case .reset: d.limit.map { "↻ " + Format.clock($0.reset) }

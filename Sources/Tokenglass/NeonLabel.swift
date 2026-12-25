@@ -1,19 +1,19 @@
 import AppKit
 
-/// Neon Coast'nin menü çubuğu etiketi. Zemini kendinden olduğu için her duvar kâğıdında okunur.
+/// Neon Coast's menu bar label. It brings its own background, so it can be read on every wallpaper.
 @MainActor
 enum NeonLabel {
     static func image(_ title: String, update: Bool) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         let text = NSMutableAttributedString(string: title, attributes: [.font: font])
         let n = text.length
-        // Renk, pembeden turuncuya harf harf akar.
+        // The color runs from pink to orange letter by letter.
         for i in 0..<n {
             let c = color(0xFF8AC2).blended(withFraction: CGFloat(i) / CGFloat(max(n - 1, 1)), of: color(0xFFB36B)) ?? .white
             text.addAttribute(.foregroundColor, value: c, range: NSRange(location: i, length: 1))
         }
         let line = text.size(), left: CGFloat = update ? 17 : 8, icon: CGFloat = 12
-        // Yazısız (şerit açıkken) simge ortada kalsın.
+        // Without text (while the strip is on) the icon stays centered.
         let size = NSSize(width: ceil(left + icon + (title.isEmpty ? 8 : 5 + line.width + 8)), height: 18)
         let image = NSImage(size: size, flipped: false) { box in
             let pill = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 8.5, yRadius: 8.5)
@@ -32,10 +32,10 @@ enum NeonLabel {
         return image
     }
 
-    /// Uzun kokteyl bardağı: gün batımı renginde içki, pipet ve kenarda portakal dilimi.
+    /// A tall cocktail glass: a sunset-colored drink, a straw and a slice of orange on the rim.
     nonisolated private static func cocktail(_ r: NSRect) {
         func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: r.minX + x, y: r.minY + y) }
-        // Dilim ve pipet bardağın arkasında kalır.
+        // The slice and the straw stay behind the glass.
         color(0xFFC65C).setFill()
         NSBezierPath(ovalIn: NSRect(x: r.minX + 6.6, y: r.minY + 7.2, width: 4.8, height: 4.8)).fill()
         let straw = NSBezierPath()

@@ -23,7 +23,7 @@ struct LogFolderTests {
         #expect(FileManager.default.fileExists(atPath: root!.appending(path: "-a/s.jsonl").path(percentEncoded: false)))
     }
 
-    /// Kod klasörü "Projects" adını taşısa da log kökü sayılmaz.
+    /// A code folder isn't a log root, even if it is called "Projects".
     @Test func rejectsCodeFolder() throws {
         let dir = try make(["Projects/app/main.swift"])
         defer { try? FileManager.default.removeItem(at: dir) }

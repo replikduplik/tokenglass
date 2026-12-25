@@ -20,8 +20,8 @@ import Testing
     }
     let now = "2026-11-25T12:00:00Z"
 
-    /// Sınırdaki mesajlar doğru haftaya; kapanmış hafta öncekinin tamamıyla kıyaslanır.
-    @Test func haftalaraBolme() {
+    /// Messages at the bounds go to the right week; a closed week is compared with all of the one before.
+    @Test func splitIntoWeeks() {
         let r = report([at("2026-11-01T21:00:00Z", 1), at("2026-11-08T20:59:59Z", 2), at("2026-11-08T21:00:00Z", 4),
                         at("2026-11-15T21:00:00Z", 8), at("2026-11-22T20:59:59.999Z", 16), at("2026-11-24T10:00:00Z", 32)], now)
         #expect(r.weeks.map(\.name) == ["Nov 2–8", "Nov 9–15", "Nov 16–22", "This week"])
@@ -32,7 +32,7 @@ import Testing
         #expect(!r.weeks[0].isPartial)
     }
 
-    @Test func eksikVeBosHafta() {
+    @Test func partialAndEmptyWeeks() {
         let r = report([at("2026-11-04T10:00:00Z", 5), at("2026-11-12T10:00:00Z", 9), at("2026-11-25T10:00:00Z", 1)], now)
         #expect(r.weeks.map(\.isPartial) == [true, false, false, false])
         #expect((0..<4).map { r.headline($0) } == ["Records started that week", "The week before is incomplete",
@@ -40,14 +40,14 @@ import Testing
         #expect((0..<4).map { r.isComparable($0) } == [false, false, true, false])
     }
 
-    @Test func tekHafta() {
+    @Test func aSingleWeek() {
         #expect(report([at("2026-11-24T10:00:00Z", 1)], now).headline(0) == "Records started this week")
         #expect(report([], now).headline(0) == "No usage this week")
         #expect(report([], now).weeks.count == 1)
         #expect(report([at("2026-11-18T10:00:00Z", 1)], now).headline(1) == "Last week is incomplete")
     }
 
-    @Test func mansetler() {
+    @Test func headlines() {
         let r = report([at("2026-11-01T21:00:00Z", 5), at("2026-11-09T10:00:00Z", 5), at("2026-11-16T10:00:00Z", 8),
                         at("2026-11-23T10:00:00Z", 2)], now)
         #expect((0..<4).map { r.headline($0) } == ["First recorded week", "Same as the week before",
@@ -55,8 +55,8 @@ import Testing
         #expect(r.headline(2, lead: -7) == "7 less than the week before")
     }
 
-    /// Panel cümlesi yarışla aynı sayı; kıyas yoksa "by now" eklenmez.
-    @Test func panelCumlesi() {
+    /// The panel's sentence has the same number as the race; without a comparison no "by now" is added.
+    @Test func panelSentence() {
         let old = at("2026-11-01T21:00:00Z", 5)
         #expect(report([old, at("2026-11-16T10:00:00Z", 8), at("2026-11-23T10:00:00Z", 2)], now).weekAnswer == "6 behind last week by now")
         #expect(report([old, at("2026-11-21T10:00:00Z", 8), at("2026-11-23T10:00:00Z", 2)], now).weekAnswer == "2 ahead of last week by now")
@@ -67,13 +67,13 @@ import Testing
         #expect(report([], now).weekAnswer == "No usage this week")
     }
 
-    @Test func varsayilanGun() {
+    @Test func defaultDay() {
         let r = report([at("2026-11-16T10:00:00Z", 1), at("2026-11-20T10:00:00Z", 9), at("2026-11-21T10:00:00Z", 9)], now)
         #expect(r.weeks[0].defaultDay == 4 && r.weeks[1].defaultDay == 2)
     }
 
-    /// 25 saatlik gün (Berlin, 25 Ekim) haftaları kaydırmaz; ay ve yıl sınırı adda.
-    @Test func saatVeAySinirlari() {
+    /// A 25-hour day (Berlin, October 25) doesn't shift the weeks; month and year bounds show in the name.
+    @Test func clockChangesAndMonthBounds() {
         let r = report([at("2026-10-19T00:00:00Z", 1), at("2026-10-25T22:59:59Z", 3), at("2026-10-25T23:00:00Z", 5)],
                        "2027-01-05T00:00:00Z", cal("Europe/Berlin"))
         #expect(r.weeks[0].race.this.tokens.total == 4 && r.weeks[1].race.this.tokens.total == 5)

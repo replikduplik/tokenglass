@@ -1,6 +1,6 @@
 import Foundation
 
-/// Bugün sekmesinin verisi. "Dün" her yerde dünün bu saatine kadar demektir.
+/// Data of the Today tab. "Yesterday" always means yesterday until this hour.
 public struct TodayReport: Equatable, Sendable {
     public enum Pace: Equatable, Sendable { case calm, usual, busy }
 
@@ -16,28 +16,28 @@ public struct TodayReport: Equatable, Sendable {
     public var today = Summary()
     public var yesterday = Summary()
     public var costs = CostParts()
-    /// Token'a göre büyükten küçüğe, hepsi.
+    /// By tokens, largest first, all of them.
     public var projects: [Project] = []
-    /// Son 24 saatin oturumları, proje adına göre; `PanelModel` doldurur (başlıklar orada).
+    /// Sessions of the last 24 hours by project name; `PanelModel` fills it in (the titles are there).
     public var heat: [String: [SessionHeat]] = [:]
     public var resume: ResumeReport?
     public var chatCount = 0
-    /// Bugünün makine payları; tek makineyse boş.
+    /// Today's shares per computer; empty if there is only one.
     public var machines: [MachinePart] = []
-    /// Önceki 7 günün bu saate kadarki token ortancası (boş günler dahil); kayıt yetmiyorsa nil.
+    /// Median tokens of the previous 7 days until this hour (empty days included); nil if the record is too short.
     public var usual: Int?
     private var hour: Int
 
     public static let usualDays = 7
-    /// Bu saatten önce hüküm kelimesi yok: sabah hiçbir dayanak gün sonunu tutturmuyor.
+    /// No verdict before this hour: in the morning no basis predicts the end of the day.
     public static let verdictHour = 15
 
-    /// `messages` en az 7 gün öncesinin başından; fazlası ayıklanır. `first`: kayıttaki ilk mesajın anı.
+    /// `messages` at least from the start of the day 7 days ago; the rest is filtered out. `first`: time of the first recorded message.
     public init(messages: [Message], first: Date?, now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
         self.now = now
         hour = calendar.component(.hour, from: now)
         let start = calendar.startOfDay(for: now)
-        // 24 saat çıkarmak yerine takvim: saat değişen günlerde de aynı duvar saati.
+        // The calendar instead of subtracting 24 hours: the same time on the clock even when the clocks change.
         let yesterdayNow = calendar.adding(days: -1, to: now)
         let yesterdayStart = calendar.startOfDay(for: yesterdayNow)
         var byProject: [String: Summary] = [:]
@@ -60,7 +60,7 @@ public struct TodayReport: Equatable, Sendable {
             let t = calendar.adding(days: -back, to: now)
             return (calendar.startOfDay(for: t), t)
         }
-        // İlk kayıt günü yarımdır; yedi günün hepsi ondan sonra olmalı.
+        // The first recorded day is partial; all seven days must come after it.
         if let first, calendar.startOfDay(for: first) < days.last!.from {
             var totals = [Int](repeating: 0, count: days.count)
             for m in messages where m.time >= days.last!.from && m.time < start {
@@ -72,7 +72,7 @@ public struct TodayReport: Equatable, Sendable {
             .sorted { ($1.summary.tokens.total, $0.name) < ($0.summary.tokens.total, $1.name) }
     }
 
-    /// Son 7 günün ortancasına göre ±%25 içi "aynı tempo". Geçmiş yetmiyorsa ya da gün erkense hüküm yok.
+    /// Within ±25% of the median of the last 7 days is "the same pace". No verdict if the history is too short or it is too early in the day.
     public var pace: Pace? {
         guard let usual, usual > 0, hour >= Self.verdictHour, today.tokens.total > 0 else { return nil }
         let r = Double(today.tokens.total) / Double(usual)
@@ -100,14 +100,14 @@ extension TodayReport {
         return "\(c) \(c.hasPrefix("↓") ? "below" : "above") \(name)"
     }
 
-    /// Hükmün dayanağı; hüküm ya da kıyas varken gösterilir.
+    /// What the verdict rests on; shown when there is a verdict or a comparison.
     public var basis: String? {
         usual.map { "Usual = median of your last \(Self.usualDays) days up to this time: \(Format.tokens($0)) tokens" }
     }
 
     static func comparison(_ t: Int, _ base: Int, _ name: String) -> String {
         let ratio = Double(t) / Double(base)
-        // Kullanım varken "100% below" yazılmaz.
+        // Never "100% below" while there is usage.
         let p = min(99, Int((abs(1 - ratio) * 100).rounded()))
         if ratio >= 1.995 { return (ratio < 10 ? String(format: "%.1f", ratio) : "\(Int(ratio.rounded()))") + "× \(name)" }
         return p == 0 ? "same as \(name)" : "\(p)% \(ratio < 1 ? "below" : "above") \(name)"
@@ -117,7 +117,7 @@ extension TodayReport {
 }
 
 public enum ProjectName {
-    /// Küçük harfle; karşılaştırma harf boyuna bakmaz.
+    /// Lowercase; the comparison ignores case.
     private static let containers: Set<String> = [
         "documents", "desktop", "downloads", "developer", "development", "projects", "code", "coding", "dev", "src", "source",
         "repos", "repositories", "git", "github", "gitlab", "work", "workspace", "workspaces", "sites",
@@ -125,7 +125,7 @@ public enum ProjectName {
 
     public static let temp = "Temp sessions"
 
-    /// Çalışma klasöründen görünen ad.
+    /// The display name from the working folder.
     public static func display(_ path: String?) -> String {
         guard let path, !path.isEmpty else { return "Unknown folder" }
         if path.hasPrefix("/private/tmp") || path.hasPrefix("/tmp") || path.hasPrefix("/private/var/folders") {
@@ -133,18 +133,18 @@ public enum ProjectName {
         }
         var parts = path.split(separator: "/").map(String.init)
         if parts.contains(where: { $0.hasPrefix("scratch-") }) { return temp }
-        // Worktree'ler ana projeye sayılır.
+        // Worktrees count toward the main project.
         if let i = parts.firstIndex(of: ".claude"), i > 0 { parts = Array(parts[..<i]) }
-        // Codex'inkiler ayrı bir yerde: ~/.codex/worktrees/<ad>/<proje>.
+        // Codex keeps its own elsewhere: ~/.codex/worktrees/<name>/<project>.
         if let i = parts.firstIndex(of: ".codex"), parts.count > i + 3, parts[i + 1] == "worktrees" { parts.removeSubrange(i...(i + 2)) }
-        // Harici diskte diskin adı, kullanıcı adının yerindedir.
-        // Linux ev klasörü /home altında.
+        // On an external disk the disk's name is in the user name's place.
+        // On Linux the home folder is under /home.
         guard let top = parts.first, top == "Users" || top == "Volumes" || top == "home", parts.count >= 2 else { return parts.last ?? path }
         if parts.count == 2 { return top == "Volumes" ? parts[1] : "Home folder" }
-        // iCloud Drive: klasörler ev klasöründeymiş gibi okunur.
+        // iCloud Drive: its folders are read as if they were in the home folder.
         let cloud = ["Library", "Mobile Documents", "com~apple~CloudDocs"]
         if parts.count > 5, Array(parts[2..<5]) == cloud { parts.removeSubrange(2..<5) }
-        // Proje = kap klasörlerin altındaki ilk klasör; onun alt klasörleri aynı projedir.
+        // The project is the first folder below the container folders; its subfolders are the same project.
         let inside = parts.dropFirst(2)
         return inside.first { !containers.contains($0.lowercased()) } ?? inside.last!
     }
@@ -154,7 +154,7 @@ public enum Format {
     /// 950 · 59k · 490k · 6.9M · 221M · 1.2B
     public static func tokens(_ n: Int) -> String {
         let v = Double(n)
-        // Eşikler yuvarlamadan sonra: 999.600 → "1,0M", "1000k" değil.
+        // Thresholds apply after rounding: 999,600 → "1.0M", not "1000k".
         if n < 1000 { return "\(n)" }
         if v < 999_500 { return "\(Int((v / 1e3).rounded()))k" }
         if v < 99_950_000 { return decimal(v / 1e6, 1) + "M" }
@@ -162,7 +162,7 @@ public enum Format {
         return decimal(v / 1e9, 1) + "B"
     }
 
-    /// Yerel saat, 24 saatlik: 09:05
+    /// Local time, 24-hour: 09:05
     public static func clock(_ d: Date, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.hour, .minute], from: d)
         return String(format: "%02d:%02d", c.hour!, c.minute!)

@@ -1,17 +1,17 @@
 import Foundation
 
-/// Oturum sekmesinin verisi: iki haftanın 5 saatlik oturumları, başladıkları güne göre.
+/// Data of the sessions tab: the five-hour sessions of two weeks, by the day they began.
 public struct SessionReport: Equatable, Sendable {
     public struct Session: Equatable, Sendable {
         public var start: Date
         public var end: Date
-        /// true: bitişi limit kaydından; false: ilk mesajdan tahmin.
+        /// true: the end comes from a limit record; false: estimated from the first message.
         public var confirmed: Bool
         public var summary: Summary
     }
 
     public struct Day: Equatable, Sendable, Identifiable {
-        /// 0 = pazartesi
+        /// 0 = Monday
         public var id: Int
         public var this: [Session] = []
         public var last: [Session] = []
@@ -22,12 +22,12 @@ public struct SessionReport: Equatable, Sendable {
 
     public var thisCount: Int { days.reduce(0) { $0 + $1.this.count } }
     public var lastCount: Int { days.reduce(0) { $0 + $1.last.count } }
-    /// Limite takılan oturumlar.
+    /// Sessions that hit the limit.
     public var thisLimited: Int { days.reduce(0) { $0 + $1.this.count(where: \.confirmed) } }
     public var lastLimited: Int { days.reduce(0) { $0 + $1.last.count(where: \.confirmed) } }
 
-    /// `messages` `Store.sessionAnchor` ile başlamalı: oturumlar zincirleme kurulur,
-    /// ortadan başlamak sınırları kaydırır.
+    /// `messages` must start at `Store.sessionAnchor`: sessions are built in a chain,
+    /// and starting in the middle would shift their bounds.
     public init(messages: [Message], limits: [LimitEvent], now: Date,
                 calendar: Calendar = .current, prices: PriceTable = .builtin) {
         let start = WeekReport.start(for: now, calendar: calendar)

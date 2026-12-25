@@ -17,20 +17,20 @@ To check parsing without the UI, `swift run tokenglass-probe <store.sqlite> [log
 
 ```sh
 TOKENGLASS_DIR=/path/to/scratch .build/Tokenglass.app/Contents/MacOS/Tokenglass \
-  --snapshot out.png 2026-12-24T12:00:00Z Week --pencere --kaynak codex
+  --snapshot out.png 2026-12-24T12:00:00Z Week --window --source codex
 ```
 
-The time and tab are optional, but a tab needs a time before it. The options have Turkish names:
+The time and tab are optional, but a tab needs a time before it.
 
 | Option | Effect |
 | --- | --- |
-| `--pencere` | Large window instead of the panel |
-| `--kaynak claude\|codex` | One tool instead of both |
-| `--tema neonCoast` | Neon Coast theme |
-| `--ay <n>` | The month `n` months back |
-| `--hafta <n>` | Large window: week `n`, where 0 is the first recorded |
-| `--gun <day>` | Large window: day of the month |
-| `--tum-gun` | Large window: whole day on Today |
-| `--devam`, `--eklenti` | Large window: resume or add-ons view on Why |
-| `--guncelleme <version>`, `--yenilik <version>` | Panel: update notice or what's new line |
+| `--window` | Large window instead of the panel |
+| `--source claude\|codex` | One tool instead of both |
+| `--theme neonCoast` | Neon Coast theme |
+| `--month <n>` | The month `n` months back |
+| `--week <n>` | Large window: week `n`, where 0 is the first recorded |
+| `--day <day>` | Large window: day of the month |
+| `--whole-day` | Large window: whole day on Today |
+| `--resume`, `--addons` | Large window: resume or add-ons view on Why |
+| `--update <version>`, `--news <version>` | Panel: update notice or what's new line |
 | `--limit invite\|low:<n>\|<dollars per 1%>` | Panel: limit card |

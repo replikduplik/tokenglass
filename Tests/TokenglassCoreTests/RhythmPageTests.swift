@@ -8,12 +8,12 @@ import Testing
         c.timeZone = TimeZone(identifier: tz)!
         return c
     }
-    /// Gün 0 = 29 Kasım 2026 pazar; `ago` gün önce.
+    /// Day 0 = Sunday, November 29, 2026; `ago` days earlier.
     func at(_ ago: Int, _ hour: Int, _ minute: Int = 0) -> Date {
         cal().date(from: DateComponents(year: 2026, month: 11, day: 29 - ago, hour: hour, minute: minute))!
     }
     func fill(_ ago: Int, _ a: Int, _ b: Int) -> [Date] { (a * 4..<b * 4).map { at(ago, $0 / 4, $0 % 4 * 15) } }
-    /// Her gün aynı saatler; haftanın günü 0 = pazartesi.
+    /// The same hours every day; day of the week 0 = Monday.
     func daily(_ hours: [Range<Int>], days: Int = 40, on: (Int) -> Bool = { _ in true }) -> [Date] {
         (0..<days).filter { on((6 - $0 % 7) % 7) }.flatMap { d in hours.flatMap { fill(d, $0.lowerBound, $0.upperBound) } }
     }
@@ -22,27 +22,27 @@ import Testing
     }
     func shown(_ hours: Range<Int>...) -> RhythmProfile? { report(daily(hours)).profile }
 
-    @Test func claudeAtWorkParalelBirKezSayilir() {
+    @Test func claudeAtWorkCountsParallelTurnsOnce() {
         let t = fill(0, 9, 10)
         let r = RhythmPageReport(times: t, first: t.min(), limited: [], turns: [
-            at(0, 9, 0)...at(0, 9, 30), at(0, 9, 20)...at(0, 9, 40), // üst üste: 40 dk
-            at(3, 10, 0)...at(3, 12, 5),                             // 2 sa 5 dk
-            at(7, 10, 0)...at(7, 11, 0),                             // yedi günün dışında
+            at(0, 9, 0)...at(0, 9, 30), at(0, 9, 20)...at(0, 9, 40), // overlapping: 40 min
+            at(3, 10, 0)...at(3, 12, 5),                             // 2 h 5 min
+            at(7, 10, 0)...at(7, 11, 0),                             // outside the seven days
         ], now: at(0, 23, 59), calendar: cal())
         #expect(r.claudeWork == "2h 45m")
         #expect(report(t).claudeWork == nil)
         #expect(RhythmPageReport.minutes(120) == "2h" && RhythmPageReport.minutes(5) == "5m")
     }
 
-    /// Havana'da 8 Mart 2026 pazar 01:00'de başlar; geriye sayılan günler yine gece yarısından başlamalı.
-    @Test func gunBasiSaatDegisiminde() {
+    /// In Havana, Sunday, March 8, 2026 starts at 01:00; days counted backward must still start at midnight.
+    @Test func dayStartWhenTheClocksChange() {
         let c = cal("America/Havana"), now = LogParser.date("2026-03-08T12:00:00Z")!
         for d in [RhythmPageReport.weekStart(now: now, calendar: c), RhythmPageReport.from(now: now, calendar: c)] {
             #expect(c.dateComponents([.hour, .minute], from: d) == DateComponents(hour: 0, minute: 0))
         }
     }
 
-    @Test func tekDonem() {
+    @Test func onePeriod() {
         #expect(shown(5..<8) == .dawnPatrol)
         #expect(shown(8..<12) == .coffeeCoder)
         #expect(shown(12..<14) == .lunchBreaker)
@@ -51,11 +51,11 @@ import Testing
         #expect(shown(22..<24, 0..<1) == .nightOwl)
         #expect(shown(2..<4) == .graveyardShift)
         #expect(shown(9..<16) == .officeHours)
-        #expect(shown(6..<17) == .marathoner) // sekiz saat kesintisiz, düzenden önce gelir
+        #expect(shown(6..<17) == .marathoner) // eight hours without a break, comes before regular hours
         #expect(shown(0..<24) == .roundTheClock)
     }
 
-    @Test func ikiDonem() {
+    @Test func twoPeriods() {
         #expect(shown(9..<12, 20..<23) == .doubleShift)
         #expect(shown(5..<7, 22..<24) == .bookends)
         #expect(shown(9..<12, 22..<24) == .splitPersonality)
@@ -65,7 +65,7 @@ import Testing
         #expect(shown(18..<20, 0..<3) == .vampireHours)
     }
 
-    @Test func haftaVeYogunluk() {
+    @Test func weekAndIntensity() {
         func week(_ d: Set<Int>) -> RhythmProfile? { report(daily([9..<12], on: d.contains)).profile }
         #expect(week([5, 6]) == .weekendWarrior)
         #expect(week([6]) == .sundayPanicker)
@@ -74,8 +74,8 @@ import Testing
         #expect(report([at(0, 9), at(39, 9)]).profile == .justVisiting)
     }
 
-    /// Tek saatlik boşluk birleşir, üç saat ayırır; küçük dönem dörtte birden azsa atılır.
-    @Test func donemKurallari() {
+    /// A gap of one hour is merged, three hours split; a small period under a quarter is dropped.
+    @Test func periodRules() {
         #expect(report(daily([9..<11, 12..<14])).periods == [9..<14])
         #expect(report(daily([9..<11, 14..<16])).periods == [9..<11, 14..<16])
         #expect(report(daily([9..<11, 13..<15])).periods == [9..<15])
@@ -83,13 +83,13 @@ import Testing
         #expect(report(daily([22..<24, 0..<2])).periods == [22..<26])
     }
 
-    /// Gece yarısını aşan dönem haritada iki parçadır.
-    @Test func parcalar() {
+    /// A period that crosses midnight is two pieces on the map.
+    @Test func piecesAcrossMidnight() {
         #expect(report(daily([22..<24, 0..<2])).marks == [0..<2, 22..<24])
         #expect(report(daily([0..<24])).marks == [0..<24])
     }
 
-    @Test func gecmisAz() {
+    @Test func tooLittleHistory() {
         let r = report(daily([9..<12], days: 13))
         #expect(r.profile == nil && r.headline == "Getting to know you" && r.why == nil && r.marks.isEmpty)
         #expect(r.line == "Your profile takes shape after 14 days. 13 so far.")
@@ -100,14 +100,14 @@ import Testing
         #expect(report([at(60, 9)]).headline == "No usage in the last 4 weeks")
     }
 
-    /// Bir günlük sapma profili değiştirmez; Usual ve kanıt gösterilen profilden gelir.
-    @Test func sakin() {
+    /// One odd day doesn't change the profile; Usual and the evidence come from the profile shown.
+    @Test func oneOddDayChangesNothing() {
         let t = daily([9..<12, 20..<23]) + fill(1, 0, 24)
         let r = report(t)
         #expect(r.profile == .doubleShift && r.periods == [9..<12, 20..<23])
     }
 
-    @Test func kanit() {
+    @Test func evidence() {
         let end = " Just for fun. It changes when your hours do."
         #expect(report(daily([9..<12, 20..<23])).why == Tip("Why Double Shift?", "Over the last 4 weeks you mostly start around 09:00, then come back around 20:00." + end))
         #expect(report(daily([18..<20, 0..<3])).why?.text == "Over the last 4 weeks you mostly start around 18:00, then come back around 00:00." + end)
@@ -118,10 +118,10 @@ import Testing
         #expect(report([at(0, 9), at(39, 9)]).why?.text == "Over the last 4 weeks you worked for 15m in total." + end)
     }
 
-    @Test func harita() {
+    @Test func hourMap() {
         let r = report([at(0, 9), at(0, 9, 14), at(0, 9, 15), at(7, 9), at(28, 9), at(27, 10)], first: at(60, 9))
         #expect(r.map[6][9] == 2 && r.map[0][10] == 1 && r.map.joined().reduce(0, +) == 3)
-        #expect(r.averages[6] == 1 && r.averages[0] == 0) // 3 çeyrek / 4 pazar
+        #expect(r.averages[6] == 1 && r.averages[0] == 0) // 3 quarters / 4 Sundays
         #expect(r.occurrences == [4, 4, 4, 4, 4, 4, 4])
         #expect(r.tip(day: 6, hour: 9) == Tip("Sun 09:00–10:00", "You were here on 2 Sundays in the last 4 weeks."))
         #expect(r.tip(day: 0, hour: 10).text == "You were here on 1 Monday in the last 4 weeks.")
@@ -135,13 +135,13 @@ import Testing
         #expect(report(daily([9..<12], days: 3)).tip(day: 0, hour: 9).text == "No Mondays recorded yet.")
     }
 
-    @Test func yediGun() {
+    @Test func lastSevenDays() {
         let full = daily([9..<11], days: 7), before = (7..<14).flatMap { fill($0, 9, 10) }
         let r = report(full + before)
         #expect(r.days[9] == 7 && r.days[10] == 7 && r.before?[9] == 7 && r.before?[10] == 0)
         #expect(r.weekHeadline == "Last 7 days: 14h, 7h more than the 7 days before")
         #expect(r.tip(hour: 10) == Tip("10:00–11:00", "You were here every day this past week. The week before: none."))
-        // Önceki yedi günün kaydı eksikse kıyas yok.
+        // No comparison if the seven days before aren't fully recorded.
         let short = report(full + fill(12, 9, 10))
         #expect(short.before == nil && short.weekHeadline == "Last 7 days: 14h" && short.tip(hour: 9).text == "You were here every day this past week.")
         #expect(short.tip(hour: 20).text == "Not once this past week.")
@@ -152,15 +152,15 @@ import Testing
         #expect(report(full + (7..<14).flatMap { fill($0, 9, 11) }).weekHeadline == "Last 7 days: 14h, same as the 7 days before")
     }
 
-    /// Önceki yedi gün aynı ana kadar sayılır.
-    @Test func ayniAn() {
+    /// The seven days before are counted up to the same moment.
+    @Test func theSameMoment() {
         let t = daily([9..<11], days: 14)
         let r = RhythmPageReport(times: t, first: t.min(), limited: [], now: at(0, 9, 20), calendar: cal())
         #expect(r.days[9] == 7 && r.days[10] == 6 && r.before?[10] == 6)
         #expect(r.weekHeadline == "Last 7 days: 12h 30m, same as the 7 days before")
     }
 
-    @Test func uzunVeGece() {
+    @Test func longestAndLate() {
         let r = report(fill(3, 22, 24) + fill(2, 0, 1) + fill(1, 12, 13))
         #expect(r.longest == "3h" && r.late == "3h, 75% of your time")
         #expect(r.longestTip?.text == "Thu 26 Nov 22:00 to Fri 27 Nov 01:00. A pause of up to 15 minutes doesn't end a stretch.")
@@ -176,8 +176,8 @@ import Testing
         #expect(report(daily([9..<12]), limits: [at(8, 9)]).limitText == nil)
     }
 
-    /// Berlin: yazdan kışa geçişte tekrarlanan 02:00 tek saat, gün sayısı kaymaz.
-    @Test func saatDegisimi() {
+    /// Berlin: when summer time ends, the repeated 02:00 is one hour and the number of days doesn't shift.
+    @Test func clockChange() {
         let c = cal("Europe/Berlin"), now = LogParser.date("2026-10-26T12:00:00Z")!
         let t = ["2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z", "2026-10-25T23:00:00Z"].map { LogParser.date($0)! }
         let r = RhythmPageReport(times: t, first: t.min(), limited: [], now: now, calendar: c)

@@ -2,12 +2,12 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Tekerleğin konumu (Week'te haftalar, Month'ta aylar): tam sayı = dönem, kesir = iki dönemin arası. Yaylanma kendi adımıyla
-/// yürür; çizim de aynı sayıdan beslendiği için grafik parmakla birlikte akar.
+/// The wheel's position (weeks on Week, months on Month): a whole number = a period, a fraction = between two. The spring
+/// advances by its own steps; drawing uses the same number, so the chart moves with the finger.
 @MainActor @Observable
 final class WheelState: NSObject {
     private(set) var pos = 0.0
-    /// En yakın hafta; yalnızca değişince yazılır ki sayfanın kalanı her karede çizilmesin.
+    /// The nearest week; written only when it changes, so the rest of the page isn't drawn on every frame.
     private(set) var nearest = 0
     @ObservationIgnored private var goal = 0
     @ObservationIgnored private var velocity = 0.0
@@ -20,7 +20,7 @@ final class WheelState: NSObject {
     private var last: Int { max(starts.count - 1, 0) }
     private var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    /// Yeni hafta başlayınca: bu haftadaysa yenisine geçer, eski haftadaysa orada kalır.
+    /// When a new week begins: moves on to it from the current week, stays put on an older one.
     func sync(_ new: [Date]) {
         guard new != starts else { return }
         let old = starts.indices.contains(goal) ? starts[goal] : nil
@@ -52,7 +52,7 @@ final class WheelState: NSObject {
         link?.add(to: .main, forMode: .common)
     }
 
-    /// Elle tutulunca yay durur, konum parmağa geçer.
+    /// When touched, the spring stops and the position follows the finger.
     func grab() { stop() }
 
     func drag(to p: Double) {
@@ -61,7 +61,7 @@ final class WheelState: NSObject {
         set(calm ? min(max(eased.rounded(), 0), end) : eased)
     }
 
-    /// Hızlı bırakış en çok bir hafta daha götürür.
+    /// A quick release carries it one more week at most.
     func release(velocity v: Double) {
         let v = min(max(v, -12), 12)
         go(Int((pos + min(max(v * 0.12, -1), 1)).rounded()), velocity: v)
@@ -95,7 +95,7 @@ final class WheelState: NSObject {
     }
 }
 
-/// Seçili dönem ortada; komşular silindirin arkasına doğru küçülüp solar.
+/// The selected period is in the middle; its neighbors shrink and fade toward the back of the cylinder.
 struct WeekWheel: View {
     let names: [String]
     let wheel: WheelState
@@ -147,7 +147,7 @@ final class WheelInputView: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    // Pencere arka planından taşınabiliyor; burada sürüklemek tekerleği çevirir.
+    // The window can be moved by its background; dragging here turns the wheel.
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
@@ -178,12 +178,12 @@ final class WheelInputView: NSView {
 
     override func scrollWheel(with e: NSEvent) {
         let d = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? e.scrollingDeltaX : e.scrollingDeltaY
-        // Çentikli fare: her çentik bir hafta.
+        // A mouse with a notched wheel: each notch is a week.
         if e.phase.isEmpty, e.momentumPhase.isEmpty {
             if !e.hasPreciseScrollingDeltas, d != 0 { wheel.step(d > 0 ? -1 : 1) }
             return
         }
-        // Sistemin savurması yerine kendi yayımız.
+        // Our own spring instead of the system's momentum.
         guard e.momentumPhase.isEmpty else { return }
         if e.phase.contains(.began) { wheel.grab(); scrolling = wheel.pos; trail = (0, e.timestamp, 0) }
         guard let p = scrolling else { return }
@@ -202,7 +202,7 @@ final class WheelInputView: NSView {
         trail = (x, t, -(x - trail.x) / WheelState.spacing / (t - trail.t))
     }
 
-    /// Durup bırakınca savurma yok.
+    /// No fling if the finger stopped before the release.
     private func speed(_ t: Double) -> Double { t - trail.t > 0.08 ? 0 : trail.v }
 
     private func hit(_ x: Double) -> Int {

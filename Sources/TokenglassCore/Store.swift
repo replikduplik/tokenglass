@@ -5,14 +5,14 @@ public struct Message: Equatable, Sendable {
     public var time: Date
     public var chatID: String
     public var isSubagent: Bool
-    /// Dosyanın ilk cwd'si. Görünen ada çevirmek arayüzün işi.
+    /// The file's first cwd. Turning it into a display name is the UI's job.
     public var project: String?
     public var model: String
     public var speed: String
     public var tokens: TokenCounts
-    /// Adım değil: loga yazılmayan çağrıların payı (`Unlogged`). Yalnız token ve tutara girer.
+    /// Not a step: the share of calls that aren't logged (`Unlogged`). Only counts toward tokens and cost.
     public var isExtra = false
-    /// Sohbetin çalıştığı makine; boş = bu Mac.
+    /// The computer the chat ran on; empty = this Mac.
     public var machine = ""
 }
 
@@ -25,7 +25,7 @@ public struct ToolCall: Equatable, Sendable {
     public var images: Int
 }
 
-/// Turu başlatan istem; `next`: aynı sohbetteki bir sonraki.
+/// The prompt that started a turn; `next`: the one after it in the same chat.
 public struct TurnStart: Equatable, Sendable {
     public var chatID: String
     public var time: Date
@@ -42,8 +42,8 @@ public struct LimitEvent: Codable, Equatable, Sendable {
     }
 }
 
-/// Kalıcı depo. Claude Code eski logları sildiği için log dosyası kaybolsa da mesajlar kalır.
-/// Konuşma metni saklanmaz; yalnızca sayılar, proje yolu, sohbet başlığı, araç ve MCP adları.
+/// The permanent store. Claude Code deletes old logs, so messages stay here even when the log file is gone.
+/// No conversation text is kept; only numbers, the project's path, the chat's title and the names of tools and MCPs.
 public final class Store: Sendable {
     let db: any DatabaseWriter
 
@@ -77,7 +77,7 @@ public final class Store: Sendable {
                     at REAL PRIMARY KEY, resetsAt REAL NOT NULL);
                 """)
         }
-        // Araç verisi. Loglar baştan okunur (cwd ve inode kalır); kayıtlar tekilleştiği için güvenli.
+        // Tool data. Logs are read again from the start (cwd and inode stay); safe, because records are deduplicated.
         m.registerMigration("v2") { db in
             try db.execute(sql: """
                 CREATE TABLE tool (
@@ -90,7 +90,7 @@ public final class Store: Sendable {
                 UPDATE file SET offset = 0;
                 """)
         }
-        // Loga yazılmayan çağrılar. Ayrı tablolar: önceki sürüm aynı depoyu açabilsin.
+        // Calls that aren't logged. Separate tables, so that the previous version can open the same store.
         m.registerMigration("v3") { db in
             try db.execute(sql: """
                 CREATE TABLE fileTime (path TEXT PRIMARY KEY, offset INTEGER NOT NULL, last TEXT);
@@ -110,11 +110,11 @@ public final class Store: Sendable {
                 UPDATE file SET offset = 0;
                 """)
         }
-        // Masaüstü uygulamasının SSH oturumları. Ayrı tablo: önceki sürüm aynı depoyu açabilsin.
+        // The desktop app's SSH sessions. A separate table, so that the previous version can open the same store.
         m.registerMigration("chatMachine") { db in
             try db.execute(sql: "CREATE TABLE chatMachine (chat TEXT PRIMARY KEY, machine TEXT NOT NULL)")
         }
-        // Eklentilerin sabit eki ve skill çağrıları. Loglar baştan okunur; kayıtlar tekilleştiği için güvenli.
+        // Fixed extras of add-ons, and skill calls. Logs are read again from the start; safe, because records are deduplicated.
         m.registerMigration("addons") { db in
             try db.execute(sql: """
                 CREATE TABLE addonLoad (
@@ -124,7 +124,7 @@ public final class Store: Sendable {
                 UPDATE file SET offset = 0;
                 """)
         }
-        // Turu başlatan mesajlar (Claude at work). Loglar baştan okunur; kayıtlar tekilleştiği için güvenli.
+        // Messages that start a turn (Claude at work). Logs are read again from the start; safe, because records are deduplicated.
         m.registerMigration("prompt") { db in
             try db.execute(sql: """
                 CREATE TABLE prompt (chat TEXT NOT NULL, time REAL NOT NULL, PRIMARY KEY (chat, time));
@@ -134,9 +134,9 @@ public final class Store: Sendable {
         return m
     }()
 
-    // MARK: Yazma
+    // MARK: Writing
 
-    /// `complete` değilse konumu önceki sürüm (v3 öncesi) ilerletmiştir: o satırların toplamları okunmadı.
+    /// If not `complete`, an earlier version (before v3) moved the position on: the totals in those lines weren't read.
     func position(of path: String) throws -> (inode: UInt64, offset: UInt64, cwd: String?, last: String?, complete: Bool)? {
         try db.read { db in
             try Row.fetchOne(db, sql: "SELECT f.*, t.last, t.offset IS f.offset AS complete FROM file f LEFT JOIN fileTime t USING (path) WHERE path = ?", arguments: [path])
@@ -144,7 +144,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// Eklenen yeni mesaj sayısını döndürür.
+    /// Returns the number of new messages added.
     func ingest(_ events: [LogEvent], file: LogFile, cwd: String?, offset: UInt64, last: String? = nil) throws -> Int {
         var file = file
         var chats: Set<String> = []
@@ -165,7 +165,7 @@ public final class Store: Sendable {
                     if u.endsTurn, !file.isSubagent {
                         try db.execute(sql: "INSERT OR IGNORE INTO turnEnd VALUES (?)", arguments: [u.key])
                     }
-                    // Çatışmada sahiplik birthtime'ı en eski dosyaya geçer; sayılar alan başına en büyük.
+                    // On a conflict the file with the oldest birthtime becomes the owner; each count keeps its largest value.
                     try db.execute(sql: """
                         INSERT INTO message VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
                         ON CONFLICT(key) DO UPDATE SET
@@ -182,7 +182,7 @@ public final class Store: Sendable {
                             file.birth.timeIntervalSince1970, u.model, u.speed,
                             u.tokens.input, u.tokens.output, u.tokens.write5m, u.tokens.write1h, u.tokens.cacheRead])
                 case .title(let t, let custom):
-                    // Elle verilen başlık otomatik olanla ezilmez.
+                    // A title given by hand isn't overwritten by an automatic one.
                     try db.execute(sql: """
                         INSERT INTO chat VALUES (?,?,?)
                         ON CONFLICT(id) DO UPDATE SET title = excluded.title, custom = excluded.custom
@@ -200,7 +200,7 @@ public final class Store: Sendable {
                         try db.execute(sql: "INSERT OR IGNORE INTO mcpLoaded VALUES (?,?)", arguments: [file.chatID, server])
                     }
                 case .addonLoaded(let name, let source, let tokens, let items):
-                    // Sıkıştırma ve yeniden başlatma eki tekrar yollar; en büyüğü kalır.
+                    // Compacting and restarting send the extra again; the largest stays.
                     guard !file.isSubagent else { break }
                     try db.execute(sql: """
                         INSERT INTO addonLoad VALUES (?,?,?,?,?)
@@ -222,7 +222,7 @@ public final class Store: Sendable {
                 }
             }
             if let machine = file.machine { try Self.label(db, chats, machine) }
-            // Mesaj cwd görülmeden geldiyse sonradan tamamlanır.
+            // If a message came before any cwd was seen, it is filled in later.
             if let cwd {
                 try db.execute(sql: """
                     UPDATE message SET project = ? WHERE chat = ? AND project IS NULL AND ownerBirth = ?
@@ -236,7 +236,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// Değişen sohbetlerin logsuz payını yeniden hesaplar.
+    /// Computes the unlogged share of changed chats again.
     func updateUnlogged() throws {
         guard try db.read({ try Bool.fetchOne($0, sql: "SELECT EXISTS (SELECT 1 FROM pending)")! }) else { return }
         try db.write { try Self.updateUnlogged($0) }
@@ -272,8 +272,8 @@ public final class Store: Sendable {
         TokenCounts(input: r["input"], output: r["output"], write5m: r["write5m"], write1h: r["write1h"], cacheRead: r["cacheRead"])
     }
 
-    /// Çağrı ve sonuç ayrı satırlarda, ayrı taramalarda gelebilir: gelen yarı diğerini tamamlar.
-    /// Kopyalanan satırda sahiplik, mesajdaki gibi, en eski dosyanındır.
+    /// A call and its result are on separate lines and can come in separate scans: the half that comes completes the other.
+    /// For a copied line the oldest file is the owner, as with messages.
     private func tool(_ db: Database, _ id: String, _ file: LogFile, time: Double? = nil, name: String? = nil,
                       chars: Int? = nil, images: Int? = nil, error: Bool? = nil) throws {
         try db.execute(sql: """
@@ -288,14 +288,14 @@ public final class Store: Sendable {
             """, arguments: [id, file.birth.timeIntervalSince1970, file.chatID, file.isSubagent, time, name, chars, images, error])
     }
 
-    // MARK: Okuma
+    // MARK: Reading
 
-    /// `only` nil ise bütün araçlar.
+    /// If `only` is nil, all tools.
     private static func filter(_ only: UsageSource?) -> String {
         only.map { "AND chat \($0 == .codex ? "" : "NOT ")GLOB '\(UsageSource.codexPrefix)*'" } ?? ""
     }
 
-    /// Sonucu gelmiş araç çağrıları.
+    /// Tool calls whose result has arrived.
     public func toolCalls(from: Date, to: Date) throws -> [ToolCall] {
         try db.read { db in
             try Row.fetchAll(db, sql: """
@@ -307,7 +307,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// Sohbet → yüklenen MCP sunucuları.
+    /// Chat → MCP servers loaded.
     public func mcpLoads() throws -> [String: Set<String>] {
         try db.read { db in
             try Row.fetchAll(db, sql: "SELECT chat, server FROM mcpLoaded")
@@ -315,7 +315,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// `from`dan beri ana adımı olan sohbetlerin eklentileri, parçaları toplanmış.
+    /// Add-ons of the chats with a main step since `from`, their pieces added up.
     public func addonLoads(from: Date) throws -> [AddonLoad] {
         try db.read { db in
             try Row.fetchAll(db, sql: """
@@ -328,7 +328,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// Sohbet → çağrılan skill eklentileri (`plugin:`, `skill:`). MCP çağrıları araç tablosunda.
+    /// Chat → skill add-ons called (`plugin:`, `skill:`). MCP calls are in the tool table.
     public func addonUses() throws -> [String: Set<String>] {
         try db.read { db in
             try Row.fetchAll(db, sql: "SELECT chat, name FROM addonUse")
@@ -336,7 +336,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// [from, to) aralığındaki adımlar, zaman sırasıyla; `extras` ile logsuz paylar da (`isExtra`), bağlı oldukları adımın anında.
+    /// Steps in [from, to), in order of time; with `extras` also the unlogged shares (`isExtra`), at the time of the step they belong to.
     public func messages(from: Date = .distantPast, to: Date = .distantFuture, extras: Bool = true, only: UsageSource? = nil) throws -> [Message] {
         try db.read { db in
             try Row.fetchAll(db, sql: """
@@ -358,7 +358,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// [from, to] aralığında kullanım olan çeyrek saatlerin başlangıçları; saat dilimleri çeyreğe oturduğundan yerel çeyrekle aynıdır.
+    /// Starts of the quarter hours with usage in [from, to]; time zones fall on quarters, so they match local quarters.
     public func usedQuarters(from: Date, to: Date, only: UsageSource? = nil) throws -> [Date] {
         try db.read {
             try Int.fetchAll($0, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) FROM message WHERE time >= ? AND time <= ? \(Self.filter(only))",
@@ -366,7 +366,7 @@ public final class Store: Sendable {
         }.map { Date(timeIntervalSince1970: Double($0) * 900) }
     }
 
-    /// Claude'un turları: istemden, aynı sohbette bir sonraki isteme kadarki son ana konuşma adımına. Adımsız tur yok.
+    /// Claude's turns: from a prompt to the last main-conversation step before the next prompt in the same chat. No turns without steps.
     public func turns(from: Date, to: Date) throws -> [ClosedRange<Date>] {
         try db.read {
             try Row.fetchAll($0, sql: """
@@ -390,12 +390,12 @@ public final class Store: Sendable {
                           next: ($0["next"] as Double?).map { Date(timeIntervalSince1970: $0) }) }
     }
 
-    /// Makinesi bilinen sohbetler.
+    /// Chats whose computer is known.
     func labelledChats() throws -> Set<String> {
         try db.read { try Set(String.fetchAll($0, sql: "SELECT chat FROM chatMachine")) }
     }
 
-    /// Sohbetlerin makinesini yazar; bir kez yazılan değişmez (uygulama oturumu silse de).
+    /// Writes the computer of each chat; once written it doesn't change (even if the app deletes the session).
     func label(chats: [String: String]) throws {
         guard !chats.isEmpty else { return }
         try db.write { db in
@@ -417,9 +417,9 @@ public final class Store: Sendable {
         }
     }
 
-    /// `date` ve öncesinde oturum zincirinin kesin koptuğu son mesajın anı; yoksa en baş.
-    /// Limitli bir oturum son mesajından en çok 10 saat sonra biter, o kadar boşluk zinciri sıfırlar.
-    /// Yalnız Claude: 5 saatlik pencere onun; Codex'in kullanımı zinciri uzatmamalı.
+    /// Time of the last message at or before `date` where the session chain is certainly broken; the very beginning if there is none.
+    /// A session with a limit ends at most 10 hours after its last message, so a gap of that length resets the chain.
+    /// Claude only: the five-hour window is its own, and Codex's usage must not extend the chain.
     public func sessionAnchor(before date: Date) throws -> Date {
         try db.read { db in
             let t = try Double.fetchOne(db, sql: """
@@ -430,7 +430,7 @@ public final class Store: Sendable {
         }
     }
 
-    /// Kullanım olan çeyrek saatler (başlangıçları), eskiden yeniye. Bütün saat dilimleri çeyreğe denk geldiği için günler şaşmaz.
+    /// Quarter hours with usage (their starts), oldest to newest. All time zones fall on quarters, so days come out right.
     public func activity(only: UsageSource? = nil) throws -> [Date] {
         try db.read { db in
             try Double.fetchAll(db, sql: "SELECT DISTINCT CAST(time / 900 AS INTEGER) * 900.0 AS t FROM message WHERE true \(Self.filter(only)) ORDER BY t")
@@ -438,12 +438,12 @@ public final class Store: Sendable {
         }
     }
 
-    /// İlk mesajın anı.
+    /// Time of the first message.
     public func firstMessage(only: UsageSource? = nil) throws -> Date? {
         try db.read { try Double.fetchOne($0, sql: "SELECT min(time) FROM message WHERE true \(Self.filter(only))") }.map { Date(timeIntervalSince1970: $0) }
     }
 
-    /// `date` öncesindeki mesajların özeti: değişmediyse kapanmış haftalar yeniden hesaplanmaz.
+    /// A digest of the messages before `date`: if it didn't change, closed weeks aren't computed again.
     public func fingerprint(before date: Date, only: UsageSource? = nil) throws -> String {
         try db.read { db in
             try Row.fetchOne(db, sql: """
@@ -459,7 +459,7 @@ public final class Store: Sendable {
         try db.read { try !(Bool.fetchOne($0, sql: "SELECT EXISTS (SELECT 1 FROM message)") ?? false) }
     }
 
-    /// Sohbetlerin ilk ana (alt ajan olmayan) mesajının anı.
+    /// Time of each chat's first main (not subagent) message.
     public func chatStarts() throws -> [String: Date] {
         try db.read { db in
             try Row.fetchAll(db, sql: "SELECT chat, min(time) AS t FROM message WHERE subagent = 0 GROUP BY chat")

@@ -1,44 +1,44 @@
 import Foundation
 import Synchronization
 
-/// Claude masaüstü uygulamasının SSH oturumları. Uygulama uzak logun kopyasını bu Mac'te
-/// `projects/ssh-<oturum>/` altında tutar; oturumun hangi makinede çalıştığını kendi kayıtlarına yazar.
+/// The Claude desktop app's SSH sessions. The app keeps a copy of the remote log on this Mac under
+/// `projects/ssh-<session>/` and writes which computer the session ran on to its own records.
 public final class SSHSessions: Sendable {
     /// `~/Library/Application Support/Claude`.
     public let dir: URL
 
     private struct Record {
         var stamp: [FileAttributeKey: AnyHashable]
-        /// nil: SSH oturumu değil ya da kayıt henüz eksik.
+        /// nil: not an SSH session, or the record is still incomplete.
         var session: (id: String, host: String)?
-        /// Aynı sohbetin uygulamanın geçtiği eski CLI oturumları; onlara artık yazılamaz.
+        /// Older CLI sessions of the same chat that the app moved on from; nothing can be written to them anymore.
         var prior: [String] = []
         var current: String?
     }
-    /// Kayıtlar dosya başına saklanır; yalnız değişen dosya yeniden ayrıştırılır.
+    /// Records are kept per file; only a changed file is parsed again.
     private let cache = Mutex<(records: [String: Record], parsed: Int)>(([:], 0))
 
     public init(dir: URL) { self.dir = dir }
 
     public static let standard = SSHSessions(dir: URL.applicationSupportDirectory.appending(path: "Claude"))
 
-    /// Bugüne kadar ayrıştırılan kayıt sayısı (test için).
+    /// Number of records parsed so far (for tests).
     var parsed: Int { cache.withLock { $0.parsed } }
 
-    /// Oturum kimliğinden makine adına. Bulunamayan kimlik her taramada yeniden aranır:
-    /// uygulama kaydı logdan sonra yazmış ya da sonradan tamamlamış olabilir.
+    /// From session id to computer name. An id that isn't found is looked up again at every scan:
+    /// the app may have written the record after the log, or completed it later.
     func machines(for ids: Set<String>) -> [String: String] {
         read().filter { ids.contains($0.key) }
     }
 
-    /// Uygulamanın sohbet içinde geride bıraktığı CLI oturumları. Bir kayıtta güncel olan hiç sayılmaz.
+    /// CLI sessions the app left behind within a chat. One that is current in any record never counts.
     public func superseded() -> Set<String> {
         let r = records()
         return Set(r.flatMap(\.prior)).subtracting(r.compactMap(\.current))
     }
 
-    /// Makine adı uygulamadaki bağlantının adıdır ("PC"); bağlantı silinmişse adres.
-    /// Etiket bir kez yazılıp değişmediği için bağlantı adları okunamıyorsa hiçbir ad verilmez.
+    /// The computer's name is the connection's name in the app ("PC"), or the address if the connection was deleted.
+    /// A label is written once and never changes, so if the connection names can't be read, no name is given.
     func read() -> [String: String] {
         guard let connections = connections() else { return [:] }
         let hosts = Dictionary(connections.map { ($0.host, $0.name) }) { a, _ in a }
@@ -55,7 +55,7 @@ public final class SSHSessions: Sendable {
         }
     }
 
-    /// Damga kilidin dışına çıkmaz (Sendable değil); yalnız ayrıştırılan alanlar döner.
+    /// The stamp doesn't leave the lock (it isn't Sendable); only the parsed fields are returned.
     private func records() -> [(session: (id: String, host: String)?, prior: [String], current: String?)] {
         cache.withLock { c in
             var seen: [String: Record] = [:]
@@ -78,7 +78,7 @@ public final class SSHSessions: Sendable {
         }
     }
 
-    /// claude-code-sessions/<hesap>/<kurulum>/local_<id>.json
+    /// claude-code-sessions/<account>/<installation>/local_<id>.json
     private func files() -> [URL] {
         func list(_ u: URL) -> [URL] { (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil)) ?? [] }
         return list(dir.appending(path: "claude-code-sessions")).flatMap(list).flatMap(list)

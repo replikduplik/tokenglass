@@ -1,10 +1,10 @@
 import SwiftUI
 import TokenglassCore
 
-/// Basılı kalan iki düğme: basılı aracın kullanımı sayılır, ikisi birden toplamdır. Son basılı düğme kalkmaz.
+/// Two buttons that stay pressed: a pressed tool's usage is counted, both together are the sum. The last pressed button doesn't come up.
 struct SourceKeys: View {
     let on: Set<UsageSource>
-    /// Büyük pencerenin alt çubuğu: yalnız düğmeler, sayfa sekmeleriyle aynı boyda.
+    /// For the bottom bar of the big window: buttons only, as tall as the page tabs.
     var bar = false
     let toggle: (UsageSource) -> Void
 
@@ -47,7 +47,7 @@ struct SourceKeys: View {
     }
 }
 
-/// Nötr simgeler: Anthropic ve OpenAI logoları izinsiz kullanılamıyor, soluklaştırılamıyor.
+/// Neutral symbols: the Anthropic and OpenAI logos can't be used without permission, nor dimmed.
 struct SourceIcon: View {
     let source: UsageSource
 

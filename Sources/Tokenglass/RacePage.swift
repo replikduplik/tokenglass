@@ -1,13 +1,13 @@
 import SwiftUI
 import TokenglassCore
 
-/// Haftalar tekerleği ve seçili haftanın bir öncekiyle yarışı.
+/// The wheel of weeks, and the selected week's race with the one before it.
 struct RacePage: View {
     let r: HistoryReport
     let wheel: WheelState
-    /// Görüntüye çizerken AppKit görünümü konmaz.
+    /// No AppKit view is placed when drawing an image.
     var interactive = true
-    /// Elle seçilen gün; hafta değişince o haftanın kendi gününe döner.
+    /// The day picked by hand; when the week changes, back to that week's own day.
     @Binding var selected: (week: Date, day: Int)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -42,7 +42,7 @@ struct RacePage: View {
                 Text(detail).font(.system(size: 16)).lineSpacing(3).lineLimit(2)
                     .frame(width: 880, height: 46, alignment: .topLeading).offset(y: 521)
             }
-            // "Hareketi azalt": kayma yok, haftalar solarak değişir.
+            // "Reduce motion": no sliding, weeks fade over.
             .id(reduceMotion ? index : -1)
             .transition(.opacity)
         }
@@ -58,7 +58,7 @@ struct RacePage: View {
         ChoiceChip(name: dayNames[d.id], color: d.state == .future ? Style.muted : RaceChart.blue.color, on: d.id == day) { select(d.id) }
     }
 
-    // MARK: Yazılar
+    // MARK: Text
 
     private var subtitle: String {
         func part(_ s: Summary) -> String { "\(Format.tokens(s.tokens.total)) ≈ \(Format.dollars(s.cost))" }
@@ -94,7 +94,7 @@ struct RacePage: View {
     }
 }
 
-/// Manşetteki fark tekerlekle birlikte akar.
+/// The difference in the headline rolls with the wheel.
 private struct RaceHeadline: View {
     let r: HistoryReport
     let wheel: WheelState
@@ -109,7 +109,7 @@ private struct RaceHeadline: View {
     }
 }
 
-/// Her haftanın rolü tekerleğin konumundan gelir: 0 = seçili (mavi), 1 = bir önceki (gri), dışı solar.
+/// Each week's role comes from the wheel's position: 0 = selected (blue), 1 = the one before (gray), the rest fade.
 private struct RaceChart: View {
     static var blue: RGB { Style.race }
     static var gray: RGB { Style.raceBefore }
@@ -126,7 +126,7 @@ private struct RaceChart: View {
 
     var body: some View {
         let p = min(max(wheel.pos, 0), Double(r.weeks.count - 1))
-        // Canvas'ın içindeki okuma izlenmez; tema değişince yeniden çizilsin.
+        // Reads inside the Canvas aren't tracked; this redraws it when the theme changes.
         let _ = ThemeState.shared.theme
         Canvas { ctx, _ in draw(&ctx, p) }
     }
@@ -150,7 +150,7 @@ private struct RaceChart: View {
         var labels: [(x: Double, y: Double, alpha: Double, name: String)] = []
         var plot = ctx
         plot.clip(to: Path(CGRect(x: Self.left - 6, y: 8, width: Self.width + 12, height: 324)))
-        // Önce gri, üstüne mavi.
+        // Gray first, blue on top.
         for (i, w) in r.weeks.enumerated() {
             let role = p - Double(i)
             guard role > -1, role < 2, let end = w.race.thisLine.last else { continue }
@@ -167,7 +167,7 @@ private struct RaceChart: View {
             }
             labels.append((x(end.day) + 12 + shift, min(y(end.tokens), Self.bottom - 10), alpha, w.name))
         }
-        // Yan yana biten çizgilerin adları üst üste binmesin.
+        // Keeps the names of lines that end side by side from overlapping.
         labels.sort { $0.y < $1.y }
         for i in labels.indices.dropFirst().reversed() where abs(labels[i].x - labels[i - 1].x) < 90 {
             labels[i - 1].y = min(labels[i - 1].y, labels[i].y - 19)
@@ -176,7 +176,7 @@ private struct RaceChart: View {
             var layer = ctx
             layer.opacity = l.alpha
             let label = layer.resolve(text(l.name, 15, Style.text)), size = label.measure(in: CGSize(width: 200, height: 30))
-            // Grafiğin içinde kalan ad çizgiye binmesin.
+            // A name inside the chart must not sit on a line.
             if l.x < Self.left + Self.width {
                 layer.fill(Path(roundedRect: CGRect(x: l.x - 3, y: l.y - size.height / 2, width: size.width + 6, height: size.height), cornerRadius: 4),
                            with: .color(Style.window.opacity(0.85)))

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Bardak sayfası: dün (bu saate kadar ya da bütün gün) ve bugün, proje katmanlarıyla.
+/// The glass page: yesterday (until this hour or the whole day) and today, in layers per project.
 public struct GlassReport: Equatable, Sendable {
     public struct Side: Equatable, Sendable {
         public var summary = Summary()
@@ -16,7 +16,7 @@ public struct GlassReport: Equatable, Sendable {
         public var today = Side()
         public var id: String { name }
         public var difference: Int { today.tokens - yesterday.tokens }
-        /// Birden çok küçük projenin toplamı.
+        /// The sum of several small projects.
         public var isRest = false
     }
 
@@ -27,12 +27,12 @@ public struct GlassReport: Equatable, Sendable {
 
     public var yesterday = Side()
     public var today = Side()
-    /// Dün büyükten küçüğe, sonra yalnızca bugün olanlar. En çok 5 proje, kalanı tek "Diğer" katmanı.
+    /// Yesterday's from large to small, then those only in today. At most 5 projects, the rest in one "Other projects" layer.
     public var projects: [Project] = []
-    /// "Diğer" katmanındaki projeler, iki günden büyük olanına göre büyükten küçüğe.
+    /// The projects in the "Other projects" layer, from large to small by the larger of the two days.
     public var rest: [Project] = []
     public var now: Date
-    /// Dün bu saatte kesilmez, gün sonuna kadar sayılır.
+    /// Yesterday isn't cut at this hour but counted to the end of the day.
     public var wholeYesterday: Bool
 
     public init(messages: [Message], now: Date, wholeYesterday: Bool = false, calendar: Calendar = .current, prices: PriceTable = .builtin) {
@@ -55,11 +55,11 @@ public struct GlassReport: Equatable, Sendable {
         let all = Set(old.keys).union(new.keys).map {
             Project(name: $0, yesterday: side(old[$0] ?? []), today: side(new[$0] ?? []))
         }
-        // Önem sırası: iki günden büyük olanı. Çizim sırası ayrı.
+        // Order of importance: the larger of the two days. The drawing order is separate.
         let ranked = all.sorted {
             (max($1.yesterday.tokens, $1.today.tokens), $0.name) < (max($0.yesterday.tokens, $0.today.tokens), $1.name)
         }
-        // Tek proje artacaksa "Diğer" demek yerine kendi adıyla gösterilir.
+        // If only one project would be left over, it is shown under its own name instead of "Other projects".
         let keep = ranked.count <= Self.maxProjects + 1 ? ranked.count : Self.maxProjects
         projects = ranked.prefix(keep).sorted {
             ($1.yesterday.tokens, $1.today.tokens, $0.name) < ($0.yesterday.tokens, $0.today.tokens, $1.name)
@@ -80,15 +80,15 @@ public struct GlassReport: Equatable, Sendable {
         return r < 0.15 ? .nearlyEmpty : r < 0.75 ? .behind : r <= 1.25 ? .same : .ahead
     }
 
-    /// Farkı en büyük proje; ilk açılışta seçili olan.
+    /// The project with the largest difference; selected on first open.
     public var biggestChange: Project? { projects.max { abs($0.difference) < abs($1.difference) } }
 
-    /// Etiketleri sırayı bozmadan, `spacing` aralıkla ve [low, high] içinde tutar.
-    /// `wanted` büyükten küçüğe (alttan üste) sıralıdır.
+    /// Keeps labels in order, `spacing` apart and within [low, high].
+    /// `wanted` is sorted from large to small (bottom to top).
     public static func spread(_ wanted: [Double], spacing: Double, low: Double, high: Double) -> [Double] {
         var out: [Double] = []
         for w in wanted { out.append(min(w, (out.last.map { $0 - spacing }) ?? high)) }
-        // Üstten taşanlar geri aşağı itilir.
+        // Those over the top are pushed back down.
         var floor = low
         for i in out.indices.reversed() {
             out[i] = max(out[i], floor)

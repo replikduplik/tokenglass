@@ -1,50 +1,50 @@
 import Foundation
 
-/// Büyük Rhythm sayfası: son dört haftanın saatleri, profil ve son yedi gün. Yalnız "ne zaman"; token büyüklüğü karışmaz.
+/// The big Rhythm page: the hours of the last four weeks, the profile and the last seven days. Only "when"; token amounts play no part.
 public struct RhythmPageReport: Equatable, Sendable {
-    /// nil = kayıt az ya da kullanım yok; `headline` ve `line` nedenini söyler.
+    /// nil = too few records or no usage; `headline` and `line` say why.
     public private(set) var profile: RhythmProfile?
     public private(set) var headline: String
     public private(set) var line: String
-    /// Profilin nedeni.
+    /// The reason for the profile.
     public private(set) var why: Tip?
     public private(set) var periods: [Range<Int>] = []
-    /// Kaydın son 28 günde kaç günü kapsadığı.
+    /// How many of the last 28 days are recorded.
     public private(set) var span = 0
-    /// [gün][saat]: son 28 günde o saatte kullanım olan gün. Gün 0 = pazartesi.
+    /// [day][hour]: days with usage in that hour over the last 28 days. Day 0 = Monday.
     public private(set) var map = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
-    /// Kayıtta haftanın o gününden kaç tane var.
+    /// How often that day of the week occurs in the record.
     public private(set) var occurrences = [Int](repeating: 0, count: 7)
-    /// O günün ortalama süresi, çeyrek saat.
+    /// The day's average time, in quarter hours.
     public private(set) var averages = [Int](repeating: 0, count: 7)
-    /// Saat başına, son yedi günde kullanım olan gün.
+    /// Per hour, the days with usage in the last seven days.
     public private(set) var days = [Int](repeating: 0, count: 24)
-    /// Aynı ana kadarki önceki yedi gün; kaydı tam değilse nil.
+    /// The seven days before, up to the same moment; nil if they aren't fully recorded.
     public private(set) var before: [Int]?
     public private(set) var weekHeadline: String
     public private(set) var longest: String?
     public private(set) var longestTip: Tip?
     public private(set) var late = "none"
     public private(set) var limitText: String?
-    /// Son yedi günde Claude'un çalıştığı süre; tur yoksa nil.
+    /// How long Claude worked in the last seven days; nil without turns.
     public private(set) var claudeWork: String?
 
     public var hasUsage: Bool { map.contains { $0.contains { $0 > 0 } } }
 
-    /// Gerekli en eski an: yedi günün her birinin kendi 28 günü vardır.
+    /// The earliest moment needed: each of the seven days has its own 28 days.
     public static func from(now: Date, calendar: Calendar = .current) -> Date {
         calendar.startOfDay(adding: -33, to: calendar.startOfDay(for: now))
     }
 
-    /// Son yedi günün başı (bugün dahil).
+    /// Start of the last seven days (including today).
     public static func weekStart(now: Date, calendar: Calendar = .current) -> Date {
         calendar.startOfDay(adding: -6, to: calendar.startOfDay(for: now))
     }
 
-    /// `times`: kullanım anları (sıra ve tekrar önemsiz). `limited`: limite takılan oturumların başlangıçları.
-    /// `turns`: Claude'un turları (`Store.turns`).
+    /// `times`: moments of usage (order and repeats don't matter). `limited`: starts of the sessions that hit the limit.
+    /// `turns`: Claude's turns (`Store.turns`).
     public init(times: [Date], first: Date?, limited: [Date], turns: [ClosedRange<Date>] = [], now: Date, calendar: Calendar = .current) {
-        // 1 Ocak 2001 pazartesidir: gün sıra no % 7 = haftanın günü.
+        // January 1, 2001 is a Monday: day number % 7 = day of the week.
         let monday = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1))!
         func number(_ d: Date) -> Int { calendar.dateComponents([.day], from: monday, to: calendar.startOfDay(for: d)).day! }
         func quarter(_ d: Date) -> Int {
@@ -93,7 +93,7 @@ public struct RhythmPageReport: Equatable, Sendable {
         if now7 > 0 {
             if lateCount > 0 { late = "\(Self.duration(lateCount)), \(TodayReport.share(Double(lateCount), of: Double(now7))) of your time" }
             let all = Stretch.all(slots, from: week, to: today), best = all.map(\.count).max()!
-            // Eşitlikte en yenisi.
+            // The latest one on a tie.
             let l = all.last { $0.count == best }!
             longest = Self.duration(l.count)
             func date(_ i: Int) -> String {
@@ -106,7 +106,7 @@ public struct RhythmPageReport: Equatable, Sendable {
         }
         let weekStart = Self.weekStart(now: now, calendar: calendar)
         let hits = limited.count { $0 >= weekStart && $0 <= now }
-        if hits > 0 { limitText = "Rate limited \(Format.count(hits, "time"))" } // bölüm başlığı zaten "Last 7 days"
+        if hits > 0 { limitText = "Rate limited \(Format.count(hits, "time"))" } // the section's title already says "Last 7 days"
         let work = Int(Self.covered(turns.filter { $0.lowerBound >= weekStart && $0.lowerBound <= now }
             .map { $0.lowerBound...min($0.upperBound, now) }) / 60)
         if work > 0 { claudeWork = Self.minutes(work) }
@@ -116,7 +116,7 @@ public struct RhythmPageReport: Equatable, Sendable {
             line = "Your hours appear here once there is usage."
             return
         }
-        // Gösterilen, son yedi günün en sık profili (eşitlikte en yenisi); durum saklanmaz.
+        // The one shown is the most frequent profile of the last seven days (the latest on a tie); no state is kept.
         let recent = (week...today).compactMap { ProfileBasis(slots, first: firstDay, day: $0) }
         let tally = Dictionary(recent.map { ($0.profile, 1) }, uniquingKeysWith: +)
         guard let top = tally.values.max(), let basis = recent.last(where: { tally[$0.profile] == top }) else {
@@ -132,7 +132,7 @@ public struct RhythmPageReport: Equatable, Sendable {
         why = Tip("Why \(headline)?", since + basis.evidence + " Just for fun. It changes when your hours do.")
     }
 
-    /// Haritanın üstündeki "Usual" çizgileri: gece yarısını aşan dönem iki parça.
+    /// The "Usual" lines above the map: a period that crosses midnight is two pieces.
     public var marks: [Range<Int>] {
         periods.flatMap { $0.upperBound > 24 ? [$0.lowerBound..<24, 0..<($0.upperBound - 24)] : [$0] }.sorted { $0.lowerBound < $1.lowerBound }
     }
@@ -144,7 +144,7 @@ public struct RhythmPageReport: Equatable, Sendable {
         return h == 0 ? "\(m)m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
     }
 
-    /// Aralıkların kapladığı süre: paralel oturumlar bir kez sayılır.
+    /// The time the ranges cover: parallel sessions count once.
     static func covered(_ ranges: [ClosedRange<Date>]) -> TimeInterval {
         var total = 0.0, end = Date.distantPast
         for r in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {

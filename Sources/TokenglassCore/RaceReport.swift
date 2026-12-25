@@ -1,22 +1,22 @@
 import Foundation
 
-/// Yarış sayfası: iki haftanın birikimli çizgisi ve gün ayrıntıları.
+/// The race page: the cumulative lines of two weeks and the details of each day.
 public struct RaceReport: Equatable, Sendable {
     public struct Point: Equatable, Sendable {
-        /// Pazartesi 00:00'dan beri gün (0–7).
+        /// Days since Monday 00:00 (0–7).
         public var day: Double
         public var tokens: Int
     }
 
     public struct Day: Equatable, Sendable, Identifiable {
         public enum State: Equatable, Sendable { case past, today, future }
-        /// 0 = pazartesi
+        /// 0 = Monday
         public var id: Int
         public var state: State
         public var this = Summary()
         public var last = Summary()
         public var chats = 0
-        /// Bu haftanın o günü, tutara göre büyükten küçüğe.
+        /// That day of this week, by cost, largest first.
         public var projects: [(name: String, cost: Double)] = []
 
         public static func == (a: Day, b: Day) -> Bool {
@@ -25,29 +25,29 @@ public struct RaceReport: Equatable, Sendable {
         }
     }
 
-    /// Günde 4 nokta (6 saatte bir).
+    /// 4 points a day (one every 6 hours).
     public static let perDay = 4
 
     public var now: Date
-    /// Geçen haftanın tamamı.
+    /// All of last week.
     public var lastLine: [Point] = []
-    /// Bu hafta, şu ana kadar; son nokta tam şu an.
+    /// This week until now; the last point is exactly now.
     public var thisLine: [Point] = []
     public var this = Summary()
     public var last = Summary()
-    /// Geçen haftanın tam bu anına kadarki toplamı. Yarış bununla yapılır.
+    /// Last week's total up to this very moment. The race is run against it.
     public var lastSoFar = 0
     public var days: [Day]
 
-    /// Artı: geçen haftanın önünde.
+    /// Positive: ahead of last week.
     public var lead: Int { this.tokens.total - lastSoFar }
 
-    /// `week`: yarışan haftanın pazartesisi; nil = `now` anındaki hafta. Bitmiş hafta bütünüyle, öncekinin tamamıyla yarışır.
+    /// `week`: Monday of the week that races; nil = the week of `now`. A finished week races as a whole against all of the one before.
     public init(messages: [Message], now: Date, week: Date? = nil, calendar: Calendar = .current, prices: PriceTable = .builtin) {
         self.now = now
         let start = week.map { calendar.adding(days: -7, to: $0) } ?? WeekReport.start(for: now, calendar: calendar)
         let bounds = calendar.dayBounds(from: start, count: 14)
-        /// Takvim gününe göre konum: saat değişen günde bile her gün 1 birim.
+        /// Position by calendar day: each day is 1 unit, even when the clocks change.
         func place(_ t: Date) -> Double? {
             guard let i = bounds.lastIndex(where: { $0 <= t }), i < 14 else { return nil }
             return Double(i) + t.timeIntervalSince(bounds[i]) / bounds[i + 1].timeIntervalSince(bounds[i])
@@ -91,7 +91,7 @@ public struct RaceReport: Equatable, Sendable {
         thisLine = line(thisAt, ticks.filter { $0 < here } + [here])
     }
 
-    /// Eksen çizgileri: 0'dan başlayan, en çok 5 yuvarlak değer.
+    /// Axis lines: at most 5 round values, starting at 0.
     public static func ticks(upTo top: Int) -> [Int] {
         guard top > 0 else { return [0] }
         var step = 1

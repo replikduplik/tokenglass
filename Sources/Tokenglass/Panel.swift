@@ -13,9 +13,9 @@ struct Panel: View {
     var news: WhatsNew?
     var limit: LimitCard?
     @State var tab: PanelTab = .today
-    /// Month'ta seçili ay; geniş sayfa aynı ayla açılır.
+    /// The month selected on Month; the wide page opens on the same one.
     @State var month: Date?
-    /// Basılı araçlar; nil ise düğme yok.
+    /// The pressed tools; nil means no buttons.
     var keys: Set<UsageSource>?
     var toggle: (UsageSource) -> Void = { _ in }
     var openWindow: (PanelTab, Date?) -> Void = { _, _ in }
@@ -36,7 +36,7 @@ struct Panel: View {
             if let keys { SourceKeys(on: keys, toggle: toggle).padding(EdgeInsets(top: 0, leading: 3, bottom: 10, trailing: 3)) }
             if data?.firstRun == nil { tabs }
             if let limit { LimitCardView(card: limit, calibrate: calibrate, dismiss: dismissLimit).padding(.top, 12) }
-            // İkisi birden çıkmaz: yeni sürüm varken eskisinin haberi bekler.
+            // Never both at once: while there is a new version, news about the old one waits.
             if let update {
                 UpdateStrip(version: update, install: installUpdate).padding(.top, data?.firstRun == nil ? 12 : 0)
             } else if let news, data?.firstRun == nil {
@@ -141,7 +141,7 @@ struct Panel: View {
         .padding(3)
         .frame(height: 44)
         .background(Style.tile, in: .rect(cornerRadius: 10))
-        // Animasyon yalnızca hapta: boy da animasyonlanırsa pencereyle ayrışır ve başlıklar kayar.
+        // Only the pill is animated: an animated height would drift from the window's and the titles would slide.
         .animation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.2), value: tab)
         .geometryGroup()
     }
@@ -153,7 +153,7 @@ struct Panel: View {
     }
 }
 
-/// Sekme içeriğinin girişi. Yalnızca saydamlık ve kayma; yerleşime dokunmaz.
+/// How a tab's content comes in. Only opacity and offset; the layout isn't touched.
 private struct SlideIn: ViewModifier {
     let from: CGFloat
     let enabled: Bool
@@ -162,7 +162,7 @@ private struct SlideIn: ViewModifier {
     init(from: CGFloat, enabled: Bool) {
         self.from = from
         self.enabled = enabled
-        // İlk açılışta (from == 0) ve hareket azaltmada doğrudan görünür.
+        // Shown at once on first open (from == 0) and with reduced motion.
         _shown = State(initialValue: !enabled || from == 0)
     }
 
@@ -174,7 +174,7 @@ private struct SlideIn: ViewModifier {
     }
 }
 
-/// Today, Week ve Month panellerinin başındaki token ve tutar.
+/// Tokens and cost at the top of the Today, Week and Month panels.
 struct PanelTotal: View {
     let summary: Summary
 

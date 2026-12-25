@@ -1,32 +1,32 @@
 import Foundation
 
-/// Neden sekmesinin verisi: bu haftanın tutarı neye gitti. Paylar yalnızca fiyatı bilinen mesajlardan.
+/// Data of the Why tab: what this week's cost went to. Shares come only from messages with a known price.
 public struct WhyReport: Equatable, Sendable {
     public struct Chat: Equatable, Sendable, Identifiable {
         public var id: String
-        /// nil: logda başlık yok.
+        /// nil: no title in the log.
         public var title: String?
         public var project: String
         public var cost: Double
     }
 
-    /// İstemi bunu aşan adım "uzun sohbet" adımıdır.
+    /// A step whose prompt is over this is a "long chat" step.
     public static let longContext = 200_000
 
     public var costs = CostParts()
-    /// Tutarın uzun adımlardan gelen payı (0–1); tutar yoksa nil.
+    /// The share of the cost from long steps (0–1); nil if there is no cost.
     public var longShare: Double?
     public var lastLongShare: Double?
-    /// Tutara göre büyükten küçüğe, hepsi.
+    /// By cost, largest first, all of them.
     public var chats: [Chat] = []
-    /// Bu hafta başlayan sohbetlerin ilk adımındaki istemin ortancası.
+    /// Median of the prompt at the first step of the chats that began this week.
     public var openingLoad: Int?
-    /// Bu hafta, cache süresi dolmuş Claude oturumuna dönüşler ve yeniden yazmanın ek bedeli.
+    /// This week's returns to Claude sessions whose cache had expired, and the extra cost of writing it again.
     public var coldRestarts = 0
     public var coldRestartCost = 0.0
     public var unpricedMessages = 0
 
-    /// `chatStarts`: sohbetin depodaki ilk ana mesajının anı. Eski sohbetin bu haftaki ilk adımı açılış sayılmaz.
+    /// `chatStarts`: time of the chat's first main message in the store. An older chat's first step this week isn't an opening.
     public init(messages: [Message], titles: [String: String], chatStarts: [String: Date], now: Date,
                 calendar: Calendar = .current, prices: PriceTable = .builtin) {
         let lastStart = WeekReport.start(for: now, calendar: calendar)
@@ -66,12 +66,12 @@ public struct WhyReport: Equatable, Sendable {
     }
 }
 
-/// Okudu / yazdı / hatırladı tutarları. Yalnızca fiyatı bilinen mesajlar.
+/// Costs of read / wrote / remembered. Only messages with a known price.
 public struct CostParts: Equatable, Sendable {
     public var read = 0.0, wrote = 0.0, remembered = 0.0
     public var total: Double { read + wrote + remembered }
 
-    /// Toplamı tam 100 olan yüzdeler (en büyük kalan yöntemi), sıra: hatırladı, okudu, yazdı.
+    /// Percentages that add up to exactly 100 (largest remainder method), in the order remembered, read, wrote.
     public var percents: [Int] {
         guard total > 0 else { return [0, 0, 0] }
         let exact = [remembered, read, wrote].map { $0 / total * 100 }

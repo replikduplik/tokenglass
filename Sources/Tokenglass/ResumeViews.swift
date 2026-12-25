@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenglassCore
 
-/// Today'in proje satırında, çubuğun altında: projenin son 24 saatteki oturumu.
+/// In Today's project rows, under the bar: the project's session from the last 24 hours.
 struct HeatLine: View {
     let heats: [SessionHeat]
     let now: Date
@@ -21,7 +21,7 @@ struct HeatLine: View {
         .padding(.top, 1)
     }
 
-    /// Diğer oturumlar: "2 cold", "1 live, 2 cold".
+    /// The other sessions: "2 cold", "1 live, 2 cold".
     private var rest: String {
         let others = heats.dropFirst(), live = others.filter { $0.isWarm(at: now) }.count, cold = others.count - live
         return [live > 0 ? "\(live) live" : nil, cold > 0 ? "\(cold) cold" : nil].compactMap { $0 }.joined(separator: ", ")
@@ -37,7 +37,7 @@ struct HeatLine: View {
         return m <= 5 ? "Live · \(k) · cools in \(m) min" : "Live · \(k) · warm \(m) min"
     }
 
-    /// Rengin yanında ikinci işaret: renkleri ayırt edemeyen de görsün. Sözcük ("Live", "Cold") anlamı taşır.
+    /// A second sign beside the color, for those who can't tell the colors apart. The word ("Live", "Cold") carries the meaning.
     @ViewBuilder static func mark(_ h: SessionHeat, _ now: Date) -> some View {
         if h.isWarm(at: now) && h.isBig {
             WarningMark()
@@ -48,7 +48,7 @@ struct HeatLine: View {
         }
     }
 
-    /// Satırın kendi ipucuna eklenir; iç içe ipucu açılmaz.
+    /// Added to the row's own tip; tips don't open inside tips.
     static func tip(_ base: Tip, _ heats: [SessionHeat]?, _ now: Date) -> Tip {
         guard let heats, let h = heats.first else { return base }
         var lines = heats.prefix(3).map { "\($0.title ?? "Untitled session")\($0.machine.isEmpty ? "" : " on \($0.machine)"): \(describe($0, now)), last step \(Format.clock($0.last))" }
@@ -67,7 +67,7 @@ struct WarningMark: View {
     }
 }
 
-/// Today'de proje listesinin üstünde: büyük penceredeki Resume görünümünü açar.
+/// Above Today's project list: opens the Resume view in the big window.
 struct ResumeLine: View {
     let r: ResumeReport
     let open: () -> Void
@@ -99,10 +99,10 @@ struct ResumeLine: View {
     }
 }
 
-/// Büyük pencerede Sessions sayfasının ikinci görünümü: canlı, soğuk, daha önce.
+/// Second view of the Sessions page in the big window: live, cold, earlier.
 struct ResumeView: View {
     let r: ResumeReport
-    /// Görüntü alırken (ImageRenderer) kaydırma alanı çizilmez: ilk dört kart ve "+n more".
+    /// A scroll area isn't drawn into images (ImageRenderer): the first four cards and "+n more".
     var interactive = true
 
     var body: some View {
@@ -114,7 +114,7 @@ struct ResumeView: View {
         }
     }
 
-    /// Pencere boyu dört kart taşır; fazlası kaydırılır, yarım görünen kart devamı belli eder. Kart 74 pt (ölçüldü).
+    /// The window has room for four cards; the rest scrolls, and a card cut in half shows it. A card is 74 pt (measured).
     static let columnHeight: CGFloat = 4 * 74 + 4 * 8 + 37
 
     static func subtitle(_ r: ResumeReport) -> String {
@@ -146,7 +146,7 @@ struct ResumeView: View {
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Style.card.opacity(0.5), in: .rect(cornerRadius: 12))
             } else if interactive {
-                // Pencere boyu dört kart taşır; fazlası kaydırılır, yarım görünen kart devamı belli eder.
+                // The window has room for four cards; the rest scrolls, and a card cut in half shows it.
                 ScrollView {
                     VStack(spacing: 8) { ForEach(list) { card($0, line: line($0)) } }
                 }
@@ -204,7 +204,7 @@ struct ResumeView: View {
             .foregroundStyle(Style.soft)
     }
 
-    /// Bugün ve dün sözle, bu hafta gün adıyla, daha eskisi "n days ago".
+    /// Today and yesterday in words, this week by day name, older ones "n days ago".
     private func when(_ d: Date) -> String {
         let cal = Calendar.current
         if cal.isDate(d, inSameDayAs: r.now) { return "today \(Format.clock(d))" }

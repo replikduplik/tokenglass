@@ -3,7 +3,7 @@ import TokenglassCore
 
 struct MonthPanel: View {
     let r: MonthReport
-    /// Seçili ayın başı; nil = bu ay. Konum değil tarih: ay dönünce seçim kaymaz.
+    /// Start of the selected month; nil = this month. A date, not a position: the selection doesn't shift when a new month begins.
     @Binding var selected: Date?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
@@ -30,7 +30,7 @@ struct MonthPanel: View {
                 }
                 .accessibilityHidden(true)
                 LazyVGrid(columns: columns, spacing: 4) {
-                    // Eksi kimlikler: gün numaralarıyla çakışmasın.
+                    // Negative ids, so they don't clash with day numbers.
                     ForEach(Array(-m.blanks..<0), id: \.self) { _ in Color.clear.frame(height: 34).accessibilityHidden(true) }
                     ForEach(m.days) { cell($0, m) }
                 }

@@ -1,10 +1,10 @@
 import SwiftUI
 import TokenglassCore
 
-/// Gün × saat haritası.
+/// Map of day × hour.
 struct RhythmPanel: View {
     let r: RhythmReport
-    /// 5 saatlik pencereler Claude'undur.
+    /// Five-hour windows are Claude's.
     var windows = true
     var codex: CodexLimit?
 
@@ -67,10 +67,10 @@ struct RhythmPanel: View {
     }
 }
 
-/// Limitli haftada öne çıkar; yoksa sessiz bir satır.
+/// Stands out in a week with a limit; otherwise a quiet line.
 struct WindowLine: View {
     let r: RhythmReport
-    /// Altında Codex'in satırı varken hangisinin olduğu yazılır.
+    /// Says whose it is when Codex's line is below it.
     var named = false
     var body: some View {
         Text((named ? "Claude: " : "") + r.windowText).fontWeight(r.limited > 0 ? .semibold : .regular)

@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenglassCore
 
-/// Yeni sürüm bulununca panelin üstünde; pencere kendiliğinden açılmaz.
+/// At the top of the panel when a new version is found; no window opens by itself.
 struct UpdateStrip: View {
     let version: String
     let install: () -> Void
@@ -24,7 +24,7 @@ struct UpdateStrip: View {
     }
 }
 
-/// Güncellemeden sonra, kapatılana kadar.
+/// After an update, until it is closed.
 struct WhatsNewStrip: View {
     let news: WhatsNew
     let close: () -> Void

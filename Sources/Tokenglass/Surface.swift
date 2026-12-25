@@ -1,15 +1,15 @@
 import Observation
 import SwiftUI
 
-/// Panelin ya da pencerenin gösterdiği veri. Gizliyken donar: yoksa her yenilemede kimsenin görmediği sayılar
-/// animasyonla yeniden çizilir.
+/// The data the panel or the window shows. It freezes while hidden: otherwise every refresh would redraw,
+/// with animation, numbers nobody sees.
 @MainActor @Observable
 final class Surface {
     private(set) var visible = false
     @ObservationIgnored private var data: PanelData?
     @ObservationIgnored private var error: String?
 
-    /// Açılırken son veriye animasyonsuz geçer; eski sayıdan kayarak gelmesin.
+    /// Moves to the latest data without animation on opening, so it doesn't slide in from an old number.
     func show() { set(true) }
     func hide() { set(false) }
 
@@ -20,7 +20,7 @@ final class Surface {
         withTransaction(t) { visible = on }
     }
 
-    /// Gizliyken model okunmaz, böylece izlenmez. İlk veri gizliyken de alınır: panel ilk açılışta gerçek boyunda gelir.
+    /// While hidden the model isn't read, so it isn't tracked. The first data is taken even then: the panel opens at its real height the first time.
     func current(_ model: PanelModel) -> (data: PanelData?, error: String?) {
         if visible || data == nil { (data, error) = (model.data, model.error) }
         return (data, error)

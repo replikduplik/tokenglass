@@ -1,17 +1,17 @@
 import Foundation
 
-/// Rhythm: bu hafta Claude **ne zaman** kullanıldı. Token büyüklüğü sonuca karışmaz.
+/// Rhythm: **when** Claude was used this week. Token amounts play no part.
 public struct RhythmReport: Equatable, Sendable {
     public struct Week: Equatable, Sendable {
-        /// [gün][saat]: o saatin kaç çeyreğinde kullanım var (0–4). Gün 0 = pazartesi, saat mesajın yerel saati.
+        /// [day][hour]: how many quarters of that hour have usage (0–4). Day 0 = Monday, the hour is the message's local hour.
         public var quarters = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
 
-        /// Saat başına kullanım olan gün.
+        /// Days with usage, per hour.
         public var days: [Int] { (0..<24).map { h in quarters.count { $0[h] > 0 } } }
-        /// Kullanım olan saat kutuları.
+        /// Hour slots with usage.
         public var slots: Int { quarters.reduce(0) { $0 + $1.count { $0 > 0 } } }
 
-        /// En az `minDays` günde kullanılan bitişik saatler; üst sınır hariç.
+        /// Adjacent hours used on at least `minDays` days; the upper bound is excluded.
         public var blocks: [Range<Int>] {
             var out: [Range<Int>] = []
             for (h, n) in days.enumerated() where n >= RhythmReport.minDays {
@@ -20,7 +20,7 @@ public struct RhythmReport: Equatable, Sendable {
             return out
         }
 
-        /// 9–13 and 20–22. Bloklar kullanımın yarısını kapsamıyorsa ya da üçten çoksa belli bir saat yoktur: nil.
+        /// 9–13 and 20–22. nil if the blocks don't cover half of the usage or there are more than three: then there are no set hours.
         public var usual: String? {
             let b = blocks, d = days
             let covered = b.reduce(0) { $0 + d[$1].reduce(0, +) }
@@ -33,11 +33,11 @@ public struct RhythmReport: Equatable, Sendable {
     public static let minDays = 3
 
     public var this = Week()
-    /// Geçen haftanın tamamı.
+    /// All of last week.
     public var last = Week()
-    /// Bugün; 0 = pazartesi.
+    /// Today; 0 = Monday.
     public var today: Int
-    /// Şu ana kadar başlayan saat kutuları.
+    /// Hour slots that have begun so far.
     public var elapsedSlots: Int
     public var windows: Int
     public var lastWindows: Int
@@ -64,7 +64,7 @@ public struct RhythmReport: Equatable, Sendable {
         }
     }
 
-    /// Üç gün dolmadan bu haftadan alışkanlık çıkmaz; o zamana kadar geçen hafta söylenir.
+    /// This week shows no habit before three days have passed; until then last week's is given.
     public var headline: String {
         if let u = this.usual { return "Mostly \(u)" }
         if today < Self.minDays {
@@ -74,7 +74,7 @@ public struct RhythmReport: Equatable, Sendable {
         return this.slots == 0 ? "No usage yet this week" : "No set hours"
     }
 
-    /// Manşet geçen haftayı anlatırken harita bu haftadır; panel haritayı ayrıca adlandırır.
+    /// While the headline is about last week, the map shows this week; the panel labels the map separately.
     public var headlineIsLastWeek: Bool { this.usual == nil && today < Self.minDays && last.slots > 0 }
 
     public var subtitle: String {

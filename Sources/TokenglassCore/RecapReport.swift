@@ -1,31 +1,31 @@
 import Foundation
 
-/// Kapanan haftanın özeti: geçen haftanın tamamı, önceki haftanın tamamıyla.
+/// Recap of the week that closed: all of last week against all of the week before.
 public struct RecapReport: Equatable, Sendable {
     public var now: Date
-    /// Geçen haftanın pazartesi ve pazar 00:00'ı.
+    /// Last week's Monday and Sunday at 00:00.
     public var start: Date
     public var end: Date
     public var last = Summary()
     public var before = Summary()
-    /// Pazartesiden pazara token.
+    /// Tokens from Monday to Sunday.
     public var days = [Int](repeating: 0, count: 7)
-    /// Tutara göre ilk proje; fiyatlı kullanım yoksa nil.
+    /// The top project by cost; nil if there is no priced usage.
     public var topProject: String?
     public var topCost = 0.0
-    /// Bugün (bugün boşsa dün) biten aralıksız aktif gün sayısı.
+    /// Number of active days in a row ending today (or yesterday, if today is empty).
     public var streak = 0
-    /// Zincir ilk kayda dayanıyor: gerçek sayı daha büyük olabilir.
+    /// The streak reaches back to the first record: the real number may be higher.
     public var streakIsMinimum = false
-    /// Bugün haftanın ilk günü: kart kendiliğinden açık gelir.
+    /// Today is the first day of the week: the card opens by itself.
     public var isMonday: Bool
-    /// Kayıt geçen hafta (ya da önceki hafta) başlamış: o hafta eksik.
+    /// Recording began last week (or the week before): that week is incomplete.
     public var lastIsPartial = false
     public var beforeIsPartial = false
 
     private let calendar: Calendar
 
-    /// `messages` en az `from(now:)` anından; `activity` her aktif anı temsil eden zamanlar, en eskiden.
+    /// `messages` at least from `from(now:)`; `activity`: times that stand for every active moment, from the very first.
     public init(messages: [Message], activity: [Date], now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
         self.now = now
         self.calendar = calendar
@@ -60,7 +60,7 @@ public struct RecapReport: Equatable, Sendable {
         }
     }
 
-    /// Mesajların okunacağı an: önceki haftanın pazartesisi.
+    /// The moment to read messages from: Monday of the week before last.
     public static func from(now: Date, calendar: Calendar = .current) -> Date {
         calendar.adding(days: -7, to: WeekReport.start(for: now, calendar: calendar))
     }
@@ -78,7 +78,7 @@ public struct RecapReport: Equatable, Sendable {
 
     public var activity: String {
         var s = "Active \(activeDays) of 7 days"
-        // Tek günlük zincir bilgi taşımaz.
+        // A streak of one day says nothing.
         if streak > 1 { s += " · \(streak)\(streakIsMinimum ? "+" : "") days in a row" }
         return s
     }
@@ -86,7 +86,7 @@ public struct RecapReport: Equatable, Sendable {
     /// Nov 23–29 · Nov 30–Dec 6
     public var range: String { HistoryReport.range(start, calendar) }
 
-    /// Açık/kapalı seçimi yalnız yapıldığı gün geçerli.
+    /// The choice to open or close it counts only on the day it was made.
     public var dayKey: String {
         let c = calendar.dateComponents([.year, .month, .day], from: now)
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)

@@ -1,11 +1,11 @@
 #!/bin/sh
-# Tek doğrulama kapısı: derleme (uyarı = hata), testler ve mimari kurallar.
-# Commit'ten önce çalışır; yeşil değilse iş bitmemiştir.
+# The one gate: build (warnings are errors), tests and architecture rules.
+# Run it before you commit; the work isn't done until it is green.
 set -eu
 cd "$(dirname "$0")/.."
 
 fail=0
-ban() { # ban <açıklama> <regex> <yol...>
+ban() { # ban <description> <regex> <path...>
     msg=$1 re=$2; shift 2
     if hits=$(grep -rnE "$re" "$@"); then
         printf '\n✗ %s\n%s\n' "$msg" "$hits"

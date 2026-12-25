@@ -1,6 +1,6 @@
 import Foundation
 
-/// Görünüm seçimi. Ham değer ayarlarda saklanır, değiştirilmez.
+/// The look the user picked. The raw value is kept in the settings; don't change it.
 public enum AppTheme: String, CaseIterable, Sendable {
     case standard = "default", neonCoast
 
@@ -13,7 +13,7 @@ public enum AppTheme: String, CaseIterable, Sendable {
         }
     }
 
-    /// Kayıt yoksa ya da tanınmıyorsa (ileri sürümden dönüş) varsayılan.
+    /// The default if nothing is saved or the value is unknown (back from a later version).
     public static func load(from defaults: UserDefaults) -> AppTheme {
         defaults.string(forKey: key).flatMap(AppTheme.init) ?? .standard
     }

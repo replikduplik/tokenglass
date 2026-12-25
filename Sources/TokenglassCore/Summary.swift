@@ -1,6 +1,6 @@
 import Foundation
 
-/// Bir mesaj kümesinin toplamı. Fiyatı bilinmeyen mesaj tutara sıfır olarak karışmaz, ayrı sayılır.
+/// The total of a set of messages. A message with an unknown price isn't added to the cost as zero but counted separately.
 public struct Summary: Equatable, Sendable {
     public var tokens = TokenCounts()
     public var cost = 0.0
@@ -21,17 +21,17 @@ extension Sequence where Element == Message {
         reduce(into: Summary()) { $0.add($1, prices) }
     }
 
-    /// Yerel takvim gününe göre (anahtar: gün başı).
+    /// By local calendar day (key: start of the day).
     public func byDay(_ prices: PriceTable = .builtin, calendar: Calendar = .current) -> [Date: Summary] {
         grouped(prices) { calendar.startOfDay(for: $0.time) }
     }
 
-    /// Etikete göre (`Message.machine`).
+    /// By label (`Message.machine`).
     public func byMachine(_ prices: PriceTable = .builtin) -> [String: Summary] {
         grouped(prices) { $0.machine }
     }
 
-    /// Makine payları, büyükten küçüğe. Tek makine varsa boş: kırılım gösterilmez.
+    /// Shares per computer, largest first. Empty if there is only one: no breakdown is shown.
     public func machineParts(_ prices: PriceTable = .builtin) -> [MachinePart] {
         let all = byMachine(prices)
         guard all.count > 1 else { return [] }
@@ -44,7 +44,7 @@ extension Sequence where Element == Message {
     }
 }
 
-/// Bir makinenin payı.
+/// One computer's share.
 public struct MachinePart: Equatable, Sendable, Identifiable {
     public var tag: String
     public var summary: Summary

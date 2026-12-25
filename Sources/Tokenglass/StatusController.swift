@@ -4,8 +4,8 @@ import SwiftUI
 import TokenglassCore
 import UserNotifications
 
-/// Menü çubuğu düğmesi ve paneli. MenuBarExtra yerine elle: onun penceresi içerik
-/// boyu değişince menü çubuğundan kopuyor ve konumuna karışılamıyor.
+/// The menu bar button and its panel. Done by hand instead of MenuBarExtra: its window comes loose
+/// from the menu bar when the content's height changes, and its position can't be controlled.
 @MainActor
 final class StatusController: NSObject, NSApplicationDelegate {
     let model = PanelModel()
@@ -20,7 +20,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
 
     static let width: CGFloat = 360
     private static let gap: CGFloat = 4
-    /// İçeriğin doğal boyu; ekrana sığmazsa pencere daha kısa olur ve içerik kayar.
+    /// The content's natural height; if it doesn't fit the screen, the window is shorter and the content scrolls.
     private var natural: CGFloat = 300
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -87,12 +87,12 @@ final class StatusController: NSObject, NSApplicationDelegate {
         return true
     }
 
-    // MARK: Aç / kapat
+    // MARK: Open and close
 
     @objc func toggle() { panel.isVisible ? close() : open() }
 
     func open() {
-        // Güncel veri ve boy, panel görünmeden.
+        // Current data and height before the panel appears.
         surface.show()
         panel.contentView?.layoutSubtreeIfNeeded()
         place()
@@ -101,14 +101,14 @@ final class StatusController: NSObject, NSApplicationDelegate {
         Task { await model.refresh() }
         outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated {
-                // Menü düğmesine tıklama toggle'a ait; burada da kapatılırsa panel hemen yeniden açılır.
+                // A click on the menu button belongs to toggle; closing here too would reopen the panel at once.
                 guard let self, self.anchor?.contains(NSEvent.mouseLocation) != true else { return }
                 self.close()
             }
         }
     }
 
-    /// `sessions`: Sessions sayfası bu görünümle açılır; sayfanın kendi düğmesi en pahalılarla.
+    /// `sessions`: the Sessions page opens on this view; the page's own button opens the most expensive ones.
     func openWindow(_ page: PanelTab, month: Date? = nil, sessions: SessionsView = .expensive) {
         bigState.page = page
         bigState.sessionsView = sessions
@@ -137,9 +137,9 @@ final class StatusController: NSObject, NSApplicationDelegate {
         if panel.isVisible, app != .current { close() }
     }
 
-    // MARK: Konum
+    // MARK: Position
 
-    /// Menü düğmesinin ekrandaki yeri.
+    /// Where the menu button is on the screen.
     var anchor: NSRect? { item.button?.window?.frame }
 
     private func setHeight(_ height: CGFloat) {
@@ -148,29 +148,29 @@ final class StatusController: NSObject, NSApplicationDelegate {
         place()
     }
 
-    /// Üst kenar her zaman menü çubuğuna bağlı; boy yalnızca aşağı doğru değişir.
+    /// The top edge always stays at the menu bar; the height only changes downward.
     private func place() {
         guard let anchor else { return }
         let screen = (item.button?.window?.screen ?? NSScreen.main)?.visibleFrame ?? .zero
         let height = min(natural, max(200, anchor.minY - Self.gap - screen.minY - 8))
-        // Menü yazısı uzayınca düğme kayar; panel açıkken yana sıçramasın.
+        // The button moves when the menu text grows; an open panel must not jump sideways.
         let x = panel.isVisible ? panel.frame.minX : min(max(anchor.minX, screen.minX + 8), screen.maxX - Self.width - 8)
         panel.setFrame(NSRect(x: x, y: anchor.minY - Self.gap - height, width: Self.width, height: height), display: true)
     }
 }
 
-/// Limit bildirimine tıklanınca panel açılır.
+/// Clicking the limit notification opens the panel.
 extension StatusController: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         await MainActor.run { if !panel.isVisible { open() } }
     }
 
-    /// Büyük pencere öndeyken de görünsün.
+    /// Shown even while the big window is in front.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions { [.banner, .sound] }
 }
 
-/// Panel içeriği. Doğal boyunu bildirir; pencere o boya getirilene kadar üste yaslı kalır.
+/// The panel's content. It reports its natural height and stays at the top until the window has that height.
 private struct PanelRoot: View {
     let model: PanelModel
     let surface: Surface
@@ -181,7 +181,7 @@ private struct PanelRoot: View {
     let installUpdate: () -> Void
     let resize: (CGFloat) -> Void
 
-    /// Görünen veri birkaç saniye eski olabilir: pencere girilen sıfırlanmaya hizalanıp oran taze tutarla kurulur.
+    /// The data shown may be a few seconds old: the window is lined up with the entered reset, and the ratio is set from a fresh cost.
     private func calibrate(_ percent: Int, _ reset: LimitEvent) {
         model.limits.setReset(reset)
         Task {
@@ -192,7 +192,7 @@ private struct PanelRoot: View {
 
     var body: some View {
         let now = surface.current(model)
-        // İçerik sığdığı sürece kaydırılmaz; kısa ekranda dişli ve Quit erişilebilir kalır.
+        // Doesn't scroll as long as the content fits; on a short screen the gear and Quit stay within reach.
         ScrollView {
             Panel(data: now.data, error: now.error, update: model.update, news: model.news, limit: model.limits.card(for: now.data),
                   keys: model.keys, toggle: model.toggle,
@@ -233,7 +233,7 @@ final class MenuPanel: NSPanel {
         blur.layer?.cornerCurve = .continuous
         blur.layer?.masksToBounds = true
         let host = NSHostingView(rootView: content)
-        host.sizingOptions = [] // boyu biz veriyoruz
+        host.sizingOptions = [] // we set the size
         host.autoresizingMask = [.width, .height]
         host.frame = blur.bounds
         blur.addSubview(host)

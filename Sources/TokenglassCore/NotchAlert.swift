@@ -1,9 +1,9 @@
 import Foundation
 
-/// Çentik şeridinin kendiliğinden gösterdiği uyarı: o an bir şey yapmayı gerektiren durum.
-/// Şerit ekran paylaşımında görünür: proje ve oturum adı yok, yalnız sayılar.
+/// An alert the notch strip shows by itself: something that needs an action right now.
+/// The strip is visible while sharing the screen: no project or session names, only numbers.
 public struct NotchAlert: Equatable, Sendable {
-    /// Aynı durum bir kez gösterilir; anahtar durumu tanımlar.
+    /// The same situation is shown once; the key identifies it.
     public var key: String
     public var text: String
 
@@ -12,13 +12,13 @@ public struct NotchAlert: Equatable, Sendable {
         self.text = text
     }
 
-    /// Soğumaya bu kadar dakika kala uyarılır.
+    /// Warns this many minutes before a session goes cold.
     static let coolingMinutes = 3
-    /// Limit sıfırlandıktan sonra bu süre içinde görülürse söylenir; sonrası bayat.
+    /// Said if seen within this time after the limit reset; after that it is stale.
     static let resetFresh: TimeInterval = 10 * 60
 
-    /// Önem sırasıyla: limit dolacak, oturum soğuyor, limit geri geldi, context büyüdü.
-    /// `live`: sıcak oturumlar. `calibration` yoksa (ya da limit uyarıları kapalıysa) dolma uyarısı yok.
+    /// In order of importance: the limit is about to fill, a session is going cold, the limit is back, the context grew.
+    /// `live`: warm sessions. Without a `calibration` (or with limit warnings off) there is no warning about filling up.
     public static func current(live: [SessionHeat], forecast: LimitForecast?, calibration: LimitCalibration?,
                                lastLimit: LimitEvent?, now: Date) -> [NotchAlert] {
         var out: [NotchAlert] = []
@@ -27,7 +27,7 @@ public struct NotchAlert: Equatable, Sendable {
         }
         let warm = live.filter { $0.isWarm(at: now) }
         for h in warm where h.context >= SessionHeat.coldFloor && h.minutesLeft(at: now) <= coolingMinutes {
-            // Her yeni adım süreyi uzatır: yeniden soğumaya yaklaşınca yeniden söylenir.
+            // Each new step extends the time: it is said again when the session is about to go cold again.
             out.append(NotchAlert(key: "cool:\(h.id):\(h.warmUntil.timeIntervalSince1970)",
                                   text: "\(Format.tokens(h.context)) cools in \(h.minutesLeft(at: now)) min"))
         }

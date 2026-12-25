@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenglassCore
 
-/// Saatlerin son dört haftası, profil ve son yedi gün.
+/// The hours of the last four weeks, the profile and the last seven days.
 struct RhythmPage: View {
     let r: RhythmPageReport
 
@@ -82,7 +82,7 @@ struct RhythmPage: View {
 
     private var legend: some View {
         HStack(spacing: 5) {
-            // Dönem burada: haritanın üstünde 00'daki "Usual" ile çakışıyordu.
+            // The period is here: above the map it overlapped the "Usual" at 00.
             Text(r.span == 28 ? "Days you used that hour, last 4 weeks:" : "Days you used that hour, last \(Format.count(r.span, "day")):")
             ForEach(1..<5, id: \.self) { n in
                 RoundedRectangle(cornerRadius: 3).fill(Style.accent.opacity(shades[n])).frame(width: 14, height: 14).padding(.leading, 6)

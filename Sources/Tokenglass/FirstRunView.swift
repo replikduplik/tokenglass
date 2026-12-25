@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Hiç kayıt yokken panel: ne beklendiği ve neyin okunduğu. Sıfırlarla dolu sekmeler gösterilmez.
+/// The panel while nothing is recorded: what it waits for and what it reads. Tabs full of zeros are not shown.
 struct FirstRunView: View {
     let state: FirstRun
 

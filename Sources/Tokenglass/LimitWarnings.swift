@@ -3,16 +3,16 @@ import Observation
 import TokenglassCore
 import UserNotifications
 
-/// Panelde uyarının yerinde ne durur.
+/// What stands in the warning's place in the panel.
 enum LimitCard: Equatable {
     case warning(LimitForecast.Warning)
-    /// Oran yok: yüzdeyi sorar.
+    /// No ratio: asks for the percentage.
     case invite
-    /// %10 altında girildi: uyarı açık, yeniden sorar.
+    /// Entered below 10%: the warning is on, and the card asks again.
     case low(Int)
 }
 
-/// Limit uyarısının ayarları ve bildirimi. Değerler ayarlarda; pencereler başlangıç anıyla tanınır.
+/// Settings and notification of the limit warning. Values are kept in the settings; windows are recognized by their start.
 @MainActor @Observable
 final class LimitWarnings {
     private let defaults = UserDefaults.standard
@@ -20,7 +20,7 @@ final class LimitWarnings {
 
     var on: Bool { didSet { defaults.set(on, forKey: Self.onKey) } }
     private(set) var calibration: LimitCalibration?
-    /// × ile o pencere için gizlenen kart.
+    /// The card hidden with × for that window.
     private var dismissed: Double { didSet { defaults.set(dismissed, forKey: Self.dismissedKey) } }
 
     init() {
@@ -37,15 +37,15 @@ final class LimitWarnings {
         return c.provisional && !hidden ? .low(c.percent) : nil
     }
 
-    /// Sıfırlanma önce kaydedilir: panel yeniden okununca pencere ona hizalanır, yüzde o pencerenin tutarıyla eşlenir.
+    /// The reset is saved first: when the panel is read again the window lines up with it, and the percentage is matched to that window's cost.
     func setReset(_ e: LimitEvent) { e.save(to: defaults) }
 
-    /// Yüzde, o anki pencerenin tutarıyla eşlenir; tutar yoksa (fiyatı bilinmeyen adımlar) kaydedilmez.
+    /// The percentage is matched to the cost of the current window; without a cost (steps with an unknown price) it isn't saved.
     func calibrate(_ percent: Int, with f: LimitForecast?) {
         guard let f, let c = LimitCalibration(percent: percent, windowCost: f.cost, at: f.now) else { return }
         c.save(to: defaults)
         calibration = c
-        // Kullanıcı az önce istedi: izin sorusu tam yerinde.
+        // The user just asked for it: the right moment for the permission question.
         center?.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
@@ -61,7 +61,7 @@ final class LimitWarnings {
         dismissed = 0
     }
 
-    /// Pencere başına bir bildirim; dolunca yok (Claude Code söyler).
+    /// One notification per window; none once it is full (Claude Code says so).
     func notify(_ f: LimitForecast?) {
         guard on, let f, let c = calibration, let w = f.warning(c), let center,
               defaults.double(forKey: Self.notifiedKey) != f.start.timeIntervalSince1970 else { return }
@@ -72,6 +72,6 @@ final class LimitWarnings {
         center.add(UNNotificationRequest(identifier: "limit", content: content, trigger: nil))
     }
 
-    /// Paketsiz çalışmada (swift run, görüntü) bildirim merkezi çöker.
+    /// Without a bundle (swift run, images) the notification center crashes.
     private var center: UNUserNotificationCenter? { Bundle.main.bundleIdentifier == nil ? nil : .current() }
 }

@@ -1,9 +1,9 @@
 import SwiftUI
 import TokenglassCore
 
-/// Büyük sayfaların manşeti.
+/// Headline of the big pages.
 struct PageTitle: View {
-    /// Tekerlekli sayfalarda manşet küçüktür.
+    /// The headline is smaller on pages with a wheel.
     static let underWheel = 34.0
     let text: String
     var size = 38.0
@@ -21,7 +21,7 @@ struct PageSubtitle: View {
     }
 }
 
-/// Manşet ve altındaki satır. Week ikisini ayrı koyar: manşeti tekerlekle birlikte akar.
+/// The headline and the line under it. Week places them apart: its headline rolls with the wheel.
 struct PageHeader: View {
     let title: String
     let subtitle: String
@@ -36,12 +36,12 @@ struct PageHeader: View {
             }
             PageSubtitle(text: subtitle)
         }
-        // Dar yerde yazı küçülmesin diye boyu pazarlıksız.
+        // Its height isn't negotiable, so the text doesn't shrink where space is tight.
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// Renk noktalı seçim düğmesi: Today'de proje, Week'te gün.
+/// Choice button with a colored dot: projects on Today, days on Week.
 struct ChoiceChip: View {
     let name: String
     let color: Color

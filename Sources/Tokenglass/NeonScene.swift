@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Neon Coast zemini: gece, gün batımı, deniz ve palmiyeler. Düzene dokunmaz; alt kenara bağlıdır.
+/// Neon Coast background: night, sunset, sea and palms. It doesn't affect the layout and is tied to the bottom edge.
 struct NeonScene: View {
     struct Palm { var x, height, lean, scale: Double }
-    /// Ufkun alt kenara uzaklığı.
+    /// Distance of the horizon from the bottom edge.
     var sea: Double
     var sun: (x: Double, radius: Double)
     var palms: [Palm]
@@ -45,7 +45,7 @@ struct NeonScene: View {
             disc.fill(box(sun.x - r, horizon - r * (0.62 - 0.16 * Double(k)), 2 * r, t), with: .color(c(0x4A1548)))
         }
 
-        // Alçak sahil binaları.
+        // Low buildings on the shore.
         var x = 0.0, i = 0
         while x < w {
             let bw = [26.0, 18, 34, 22, 30, 16][i % 6], bh = [16.0, 28, 12, 22, 9, 32][(i * 5 + 2) % 6]
@@ -64,7 +64,7 @@ struct NeonScene: View {
         for p in palms { ctx.fill(Self.path(p, ground: horizon + 10), with: .color(c(0x120724))) }
     }
 
-    /// Eğik gövde ve sarkan yedi yaprak.
+    /// A leaning trunk and seven drooping leaves.
     private static func path(_ p: Palm, ground y: Double) -> Path {
         let s = p.scale, tip = CGPoint(x: p.x + p.lean, y: y - p.height)
         func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }

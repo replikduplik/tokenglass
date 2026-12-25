@@ -2,14 +2,14 @@ import AppKit
 import os
 import Sparkle
 
-/// Güncelleme denetimi. Yalnız dağıtılan sürümde: `app.sh` yerel sürümden `SUFeedURL`'yi çıkarır,
-/// yoksa yerel derleme yayınlanan sürümle değiştirilirdi.
+/// Checks for updates. Only in the released version: `app.sh` removes `SUFeedURL` from local builds,
+/// otherwise a local build would be replaced by the released version.
 @MainActor
 final class Updater {
     private let controller: SPUStandardUpdaterController
-    private let delegate: UpdateDelegate // Sparkle zayıf tutar
+    private let delegate: UpdateDelegate // Sparkle holds it weakly
 
-    /// `onChange`: bulunan sürüm; güncelse ya da sürüm atlandıysa nil.
+    /// `onChange`: the version found; nil if up to date or if that version was skipped.
     init?(onChange: @escaping @MainActor (String?) -> Void) {
         guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return nil }
         delegate = UpdateDelegate(onChange: onChange)
@@ -18,7 +18,7 @@ final class Updater {
 
     var canCheck: Bool { controller.updater.canCheckForUpdates }
 
-    /// Arka planda bulunmuş güncelleme varsa onun penceresini öne getirir.
+    /// If an update was found in the background, brings its window to the front.
     func check() {
         NSApp.activate()
         controller.checkForUpdates(nil)
@@ -43,11 +43,11 @@ private final class UpdateDelegate: NSObject, SPUUpdaterDelegate, @preconcurrenc
         if choice == .skip { publish(nil) }
     }
 
-    // Arka planda bulunan güncelleme pencere açmaz; menü çubuğundaki nokta ve paneldeki yazı haber verir.
+    // An update found in the background opens no window; the dot in the menu bar and the line in the panel announce it.
     var supportsGentleScheduledUpdateReminders: Bool { true }
     func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus focus: Bool) -> Bool { false }
     func standardUserDriverWillHandleShowingUpdate(_ handled: Bool, forUpdate item: SUAppcastItem, state: SPUUserUpdateState) {
-        // false: Sparkle pencere göstermiyor, haber vermek bize ait.
+        // false: Sparkle shows no window, so announcing it is up to us.
         if !handled { publish(item.displayVersionString) }
     }
 }

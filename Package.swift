@@ -1,7 +1,7 @@
 // swift-tools-version: 6.3
 import PackageDescription
 
-// Uyarı da hatadır: ajanın bıraktığı uyarı derlemeyi kırar. Bağımlılıklara uygulanmaz.
+// Warnings are errors, so one left behind by an agent breaks the build. Doesn't apply to dependencies.
 let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
 
 let package = Package(
@@ -15,7 +15,7 @@ let package = Package(
         .executableTarget(name: "Tokenglass",
                           dependencies: ["TokenglassCore", .product(name: "Sparkle", package: "Sparkle")],
                           swiftSettings: strict,
-                          // Paketlenmiş uygulamada Sparkle.framework buradan yüklenir.
+                          // The packaged app loads Sparkle.framework from here.
                           linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         .executableTarget(name: "tokenglass-probe", dependencies: ["TokenglassCore"], swiftSettings: strict),
         .testTarget(name: "TokenglassCoreTests",

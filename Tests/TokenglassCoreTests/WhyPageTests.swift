@@ -14,15 +14,15 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
     let s = Sandbox()
     func calls() throws -> [ToolCall] { try s.store.toolCalls(from: .distantPast, to: .distantFuture) }
 
-    @Test func metinVeGorselAyriSayilir() throws {
+    @Test func textAndImagesAreCountedSeparately() throws {
         try s.write("p/s1.jsonl", use("a", "Bash") + result("a", #""çğ👍🏽x""#) + use("b", "Read")
             + result("b", #"[{"type":"text","text":"abc"},{"type":"image","source":{}},{"type":"text","text":"de"}]"#))
         try s.scan()
         #expect(try calls().map(\.chars) == [5, 5] && calls().map(\.images) == [0, 1])
     }
 
-    /// Çağrı ve sonuç ayrı taramalarda; sonucu gelmeyen çağrı listeye girmez.
-    @Test func sonucSonradanGelir() throws {
+    /// A call and its result in separate scans; a call without a result isn't listed.
+    @Test func theResultComesLater() throws {
         try s.write("p/s1.jsonl", use("a", "Bash"))
         try s.scan()
         #expect(try calls().isEmpty)
@@ -31,15 +31,15 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         #expect(try calls().map(\.name) == ["Bash"])
     }
 
-    @Test func kopyaTekSayilirVeEskiyeYazilir() throws {
-        try s.write("p/yeni.jsonl", use("a", "Bash") + result("a", #""abcd""#), birth: 2000)
+    @Test func aCopyCountsOnceForTheOlderChat() throws {
+        try s.write("p/new.jsonl", use("a", "Bash") + result("a", #""abcd""#), birth: 2000)
         try s.scan()
-        try s.write("p/eski.jsonl", use("a", "Bash") + result("a", #""abcd""#), birth: 1000)
+        try s.write("p/old.jsonl", use("a", "Bash") + result("a", #""abcd""#), birth: 1000)
         try s.scan()
-        #expect(try calls().map(\.chatID) == ["eski"] && calls()[0].chars == 4)
+        #expect(try calls().map(\.chatID) == ["old"] && calls()[0].chars == 4)
     }
 
-    @Test func mcpYukleriAnaSohbetten() throws {
+    @Test func mcpLoadsComeFromTheMainChat() throws {
         let d = #"{"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__x__a","mcp__x__b","mcp__y_z__c","Cron"]}}"# + "\n"
         try s.write("p/s1.jsonl", d)
         try s.write("p/s1/subagents/agent.jsonl", d.replacing("mcp__x", with: "mcp__alt"))
@@ -47,7 +47,7 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         #expect(try s.store.mcpLoads() == ["s1": ["x", "y_z"]])
     }
 
-    @Test func bozukAracSatirlariAtlanir() throws {
+    @Test func brokenToolLinesAreSkipped() throws {
         try s.write("p/s1.jsonl", #"{"type":"user","message":{"content":"tool_result"}}"# + "\n"
             + #"{"type":"user","message":{"content":[{"type":"tool_result"}]}}"# + "\n" + use("a", "Bash") + result("a", "null"))
         try s.scan()
@@ -55,13 +55,13 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
     }
 
     @Test(arguments: [("mcp__a__b", "a"), ("mcp__a_b__c__d", "a_b"), ("Bash", nil), ("mcp____x", nil), ("mcp__a", nil)] as [(String, String?)])
-    func sunucuAdi(name: String, server: String?) { #expect(ToolName.server(name) == server) }
+    func serverName(name: String, server: String?) { #expect(ToolName.server(name) == server) }
 
-    /// v1 deposu: logu silinmiş mesaj kalır, duran dosya baştan okunur, hiçbir sayı değişmez.
-    @Test func v1denGecis() throws {
+    /// A v1 store: a message whose log was deleted stays, an existing file is read from the start, and no number changes.
+    @Test func migrationFromV1() throws {
         let path = FileManager.default.temporaryDirectory.appending(path: "tg-\(UUID()).sqlite").path
         defer { for x in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + x) } }
-        try s.write("p/silinen.jsonl", msg("eski"))
+        try s.write("p/deleted.jsonl", msg("old"))
         try s.write("p/s1.jsonl", msg("a", out: 5) + use("t", "Bash") + result("t", #""abcd""#))
         let before: [Message]
         do {
@@ -69,11 +69,11 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
             try LogScanner(root: s.root, store: store, sessions: nil).scan()
             before = try store.messages()
         }
-        do { // v1 hâline geri al
+        do { // back to the v1 state
             let q = try DatabaseQueue(path: path)
             try q.write { try $0.execute(sql: "DROP TABLE tool; DROP TABLE mcpLoaded; DELETE FROM grdb_migrations WHERE identifier = 'v2'") }
         }
-        try FileManager.default.removeItem(at: s.root.appending(path: "p/silinen.jsonl"))
+        try FileManager.default.removeItem(at: s.root.appending(path: "p/deleted.jsonl"))
         let store = try Store(path: path)
         let r = try LogScanner(root: s.root, store: store, sessions: nil).scan()
         #expect(r.newMessages == 0 && r.changedFiles == 1)
@@ -101,30 +101,30 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         WhyPageReport(messages: m, titles: [:], tools: tools, prompts: prompts, now: now, calendar: cal)
     }
 
-    @Test func enPahaliBes() {
-        let r = report((1...7).map { m("c\($0)", TokenCounts(output: $0 * 1000)) } + [m("x", TokenCounts(output: 9_000_000), model: "claude-yeni-9")])
+    @Test func theFiveMostExpensive() {
+        let r = report((1...7).map { m("c\($0)", TokenCounts(output: $0 * 1000)) } + [m("x", TokenCounts(output: 9_000_000), model: "claude-new-9")])
         #expect(r.sessions.map(\.id) == ["c7", "c6", "c5", "c4", "c3"] && r.sessionCount == 7 && r.unpricedMessages == 1)
         #expect(r.headline == "89% of this week went to 5 sessions")
         #expect(report([m("a", TokenCounts(output: 1))]).headline == "All of this week, session by session")
         #expect(report([]).headline == "No priced usage yet this week")
     }
 
-    /// Alt ajan: tutara ve adıma girer; context'e ve araç boyuna girmez.
-    @Test func altAjan() {
+    /// Subagents count toward cost and steps, not toward context and tool sizes.
+    @Test func subagent() {
         let s = report([m("a", TokenCounts(input: 100)), m("a", TokenCounts(input: 900), sub: true, plus: 1)],
                        [call("Bash", 400), call("WebFetch", 99_999, sub: true, images: 3)]).sessions[0]
         #expect(s.steps == 2 && s.context == [100] && abs(s.costs.total - 0.004) < 1e-12)
         #expect(s.tools == [.init(name: "Bash", tokens: 181)] && s.images == 0)
     }
 
-    /// Kartta bütün adımlar, büyüme cümlesinde yalnız ana adımlar.
-    @Test func altAjanliBuyumeCumlesi() {
+    /// All steps on the card, only main steps in the growth sentence.
+    @Test func growthSentenceWithSubagents() {
         let s = report([m("a", TokenCounts(cacheRead: 60_000)), m("a", TokenCounts(cacheRead: 240_000), plus: 1),
                         m("a", TokenCounts(cacheRead: 10_000), sub: true, plus: 2)]).sessions[0]
         #expect(s.steps == 3 && s.why == "Context grew from 60k to 240k over 2 main steps. 100% of the cost was cache reads.")
     }
 
-    @Test func araclarUcVeDiger() {
+    @Test func threeToolsAndOther() {
         let s = report([m("a", TokenCounts(input: 1))], [
             call("Bash", 400), call("mcp__x__b", 200), call("mcp__x__c", 600, images: 2), call("Read", 300), call("Edit", 80),
             call("Write", 40), call("Skill", 2), call("Bash", 9999, days: -3), call("Bash", 9999, chat: "b")]).sessions[0]
@@ -132,7 +132,7 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
                             .init(name: "Read", tokens: 136), .init(name: "Other", tokens: 54)] && s.images == 2)
     }
 
-    @Test func enPahaliTur() {
+    @Test func theMostExpensiveTurn() {
         let msgs = [m("a", TokenCounts(input: 400_000)), m("a", TokenCounts(input: 1_000_000), sub: true, plus: 60), // $5.60
                     m("a", TokenCounts(input: 1_000_000), plus: 400), m("b", TokenCounts(input: 1_200_000))]
         let r = report(msgs, prompts: [TurnStart(chatID: "a", time: t, next: t + 300), TurnStart(chatID: "a", time: t + 300, next: nil),
@@ -144,7 +144,7 @@ func result(_ id: String, _ content: String, error: Bool = false) -> String {
         #expect(report(msgs).topTurn == nil)
     }
 
-    @Test func nedenCumleleri() {
+    @Test func whySentences() {
         func why(_ x: [TokenCounts]) -> String { report(x.enumerated().map { m("a", $1, plus: Double($0)) }).sessions[0].why }
         #expect(why([TokenCounts(cacheRead: 60_000), TokenCounts(cacheRead: 240_000)])
             == "Context grew from 60k to 240k over 2 steps. 100% of the cost was cache reads.")

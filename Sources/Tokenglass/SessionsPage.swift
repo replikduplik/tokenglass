@@ -5,9 +5,9 @@ struct SessionsPage: View {
     let r: WhyPageReport
     var resume: ResumeReport?
     @Binding var selected: String?
-    /// Yalnız Claude Code'un; Codex tek başına seçiliyken nil.
+    /// Claude Code's only; nil while Codex alone is selected.
     let addons: AddonsReport?
-    /// İki araç birden sayılırken satırda hangisi olduğu.
+    /// Which tool a row belongs to, while both are counted.
     var icons = false
     @Binding var view: SessionsView
     var interactive = true
@@ -15,7 +15,7 @@ struct SessionsPage: View {
     private var toolColors: [Color] { Style.tools }
     private var kinds: [(String, Color)] { Array(zip(["Cache read", "Input", "Output"], Style.kinds)) }
 
-    /// Seçili görünümün verisi yoksa en pahalılar.
+    /// The most expensive ones if the selected view has no data.
     private var shown: SessionsView {
         switch view {
         case .resume where resume == nil, .addons where addons == nil: .expensive
@@ -43,7 +43,7 @@ struct SessionsPage: View {
         }
     }
 
-    /// Çipler alt satırda: manşet tam genişlikte kalsın, küçülmesin.
+    /// The chips are on the lower line, so the headline keeps its full width and doesn't shrink.
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -66,14 +66,14 @@ struct SessionsPage: View {
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
-                    // Tek seçenek kalınca düğme gerekmez.
+                    // A single choice needs no button.
                     if resume != nil || addons != nil { ChoiceChip(name: "Most expensive", color: Style.accent, on: shown == .expensive) { view = .expensive } }
                     if resume != nil { ChoiceChip(name: "Resume", color: Style.accent, on: shown == .resume) { view = .resume } }
                     if addons != nil { ChoiceChip(name: "Add-ons", color: Style.accent, on: shown == .addons) { view = .addons } }
                 }
                 .fixedSize()
             }
-            .frame(minHeight: 44) // çipler yokken de aynı yer: araç değişince sayfa zıplamasın
+            .frame(minHeight: 44) // the same place without chips: the page doesn't jump when the tool changes
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -113,11 +113,11 @@ struct SessionsPage: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// Tur listedeki bir sohbetteyse tıklayınca o seçilir.
+    /// If the turn is in a listed chat, a click selects that chat.
     private func turn(_ t: WhyPageReport.Turn) -> some View {
         let listed = r.sessions.contains { $0.id == t.chatID }
         return HStack(spacing: 6) {
-            // Codex istemlerin yerini yazmaz; ikisi birden sayılırken satır yalnız Claude'u anlatır.
+            // Codex doesn't record where prompts are; while both are counted the line is about Claude alone.
             Text(icons ? "Most expensive Claude turn" : "Most expensive turn").foregroundStyle(Style.soft)
             Text(Format.dollars(t.cost)).bold()
             Text("in").foregroundStyle(Style.soft)
@@ -159,13 +159,13 @@ struct SessionsPage: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            // Codex araçların çıktısını ayrı yazmaz.
+            // Codex doesn't record tool output separately.
             if UsageSource(chat: s.id) == .claude { tools(s) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    /// Beş sohbet aynı ölçekte: eğriler birbiriyle kıyaslanabilir.
+    /// Five chats on one scale, so the curves can be compared.
     private var top: Int { max(r.sessions.map(\.peak).max() ?? 0, 1) }
 
     private func curve(_ s: WhyPageReport.Session) -> some View {
@@ -192,7 +192,7 @@ struct SessionsPage: View {
                 Text("peak \(Format.tokens(s.peak))").font(.system(size: 13)).foregroundStyle(Style.text)
                     .frame(width: 90, height: 16).offset(x: min(max(x(at) - 45, left), w - 90), y: y(s.peak) - 24)
             }
-            // Her adıma dar bir şerit; uzun sohbette adımlar seyreltilir.
+            // A narrow band per step; in a long chat the steps are thinned out.
             let marks = s.marks(), band = (w - left - 4) / Double(max(marks.count - 1, 1))
             ForEach(marks, id: \.self) { i in
                 Color.clear.frame(width: band, height: height).tip(s.tip(step: i)).offset(x: x(i) - band / 2, y: bottom - height)
@@ -247,7 +247,7 @@ struct SessionsPage: View {
         }
     }
 
-    /// "Other" her zaman gri.
+    /// "Other" is always gray.
     private func color(_ s: WhyPageReport.Session, _ i: Int) -> Int { s.tools[i].name == "Other" ? 3 : i }
 
     private func toolNote(_ s: WhyPageReport.Session) -> String {

@@ -1,17 +1,17 @@
 import Foundation
 
-/// Kullanıcının bir kez girdiği 5 saatlik yüzde ile o anki pencerenin API karşılığı tutarı: %1 kaç dolar.
-/// Plan limiti loglarda yok; oran kullanıcı başına (Pro ile Max 5x arasında ~3 kat fark ölçüldü).
+/// The five-hour percentage the user entered once and the API-equivalent cost of the window at that moment: how many dollars 1% is.
+/// The plan's limit isn't in the logs; the ratio is per user (a ~3× difference was measured between Pro and Max 5x).
 public struct LimitCalibration: Codable, Equatable, Sendable {
     public static let key = "limitCalibration"
     public var perPoint: Double
     public var percent: Int
     public var at: Date
 
-    /// Yüzde tam sayı gelir; %10 altında ±0,5 puan oranı ±%5'ten fazla oynatır. Kart yeniden sorar.
+    /// The percentage is a whole number; below 10%, ±0.5 points move the ratio by more than ±5%. The card asks again.
     public var provisional: Bool { percent < 10 }
 
-    /// shortcut: düz oran; loglarda görünmeyen ~1,4 puanlık sabit pay (claude.ai?) ayrılmıyor, çok okumalı uyum gerekirse yükselt.
+    /// shortcut: a plain ratio; a constant share of ~1.4 points that isn't in the logs (claude.ai?) isn't separated, upgrade to a fit over several readings if needed.
     public init?(percent: Int, windowCost: Double, at: Date) {
         guard (1...99).contains(percent), windowCost > 0 else { return nil }
         perPoint = windowCost / Double(percent)
@@ -28,12 +28,12 @@ public struct LimitCalibration: Codable, Equatable, Sendable {
     }
 }
 
-/// Kullanıcının Claude → Settings → Usage'dan girdiği sıfırlanma saati. Loglarda görünmeyen kullanım (claude.ai, başka cihaz)
-/// sunucunun penceresini kaydırır; bu kayıt limit olayı gibi o anki pencereyi sunucununkine hizalar, sonrakiler ondan zincirlenir.
+/// The reset time the user entered from Claude → Settings → Usage. Usage that isn't in the logs (claude.ai, another device)
+/// shifts the server's window; like a limit event, this record lines up the current window with the server's, and later ones chain from it.
 extension LimitEvent {
     public static let userKey = "limitReset"
 
-    /// "11:10 PM", "11:10p", "23:10", "11:10" (öğleden önce/sonra, hangisi önümüzdeki 5 saatteyse). Saat 5 saatten uzaksa nil.
+    /// "11:10 PM", "11:10p", "23:10", "11:10" (AM or PM, whichever is within the next five hours). nil if the time is more than five hours away.
     public init?(reset text: String, now: Date, calendar: Calendar = .current) {
         let t = text.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ".", with: "")
         guard let m = t.wholeMatch(of: /(\d{1,2})(?::(\d{2}))?(?:(a|p)m?)?/), let h = Int(m.1) else { return nil }
@@ -50,8 +50,8 @@ extension LimitEvent {
         self.init(at: now, resetsAt: reset)
     }
 
-    /// Yazarken biçimler: rakamlar saate (1220 → 12:20), ardından gelen a/p harfi AM/PM'e; gerisini kullanıcı yazar.
-    /// İki nokta elle yazılmaz, silinince rakamlar yeniden dizilir (122 → 1:22).
+    /// Formats while typing: digits become a time (1220 → 12:20), and an a or p after them becomes AM or PM; the user types the rest.
+    /// The colon isn't typed by hand; after a deletion the digits are lined up again (122 → 1:22).
     public static func formatReset(_ text: String) -> String {
         let digits = String(text.filter(\.isNumber).prefix(4))
         let time = digits.count > 2 ? "\(digits.dropLast(2)):\(digits.suffix(2))" : digits
@@ -69,7 +69,7 @@ extension LimitEvent {
     }
 }
 
-/// Açık 5 saatlik pencerenin harcaması ve hızı.
+/// Spending and pace of the open five-hour window.
 public struct LimitForecast: Equatable, Sendable {
     public struct Warning: Equatable, Sendable {
         public var used: Int
@@ -81,13 +81,13 @@ public struct LimitForecast: Equatable, Sendable {
     public var start: Date
     public var reset: Date
     public var cost: Double
-    /// $/sn: son saat, pencere daha gençse başından beri.
+    /// $/s: over the last hour, or since the start if the window is younger.
     public var rate: Double
 
     static let sample: TimeInterval = 3600
 
-    /// `messages` `Store.sessionAnchor` ile başlamalı (pencereler zincirleme kurulur). Açık pencere yoksa nil.
-    /// shortcut: fiyatı bilinmeyen adımlar (tabloda olmayan model) sayılmaz; tahmin o kadar geç kalır.
+    /// `messages` must start at `Store.sessionAnchor` (windows are built in a chain). nil if no window is open.
+    /// shortcut: steps with an unknown price (a model not in the table) aren't counted; the estimate is late by that much.
     public init?(messages: [Message], limits: [LimitEvent], now: Date, prices: PriceTable = .builtin) {
         let seen = messages.filter { $0.time <= now }
         guard let w = UsageWindow.build(seen, limits: limits.filter { $0.at <= now }).last, w.end > now else { return nil }
@@ -97,13 +97,13 @@ public struct LimitForecast: Equatable, Sendable {
         reset = w.end
         cost = w.messages.reduce(0) { $0 + (prices.cost(of: $1) ?? 0) }
         let recent = w.messages.filter { $0.time >= from }.reduce(0) { $0 + (prices.cost(of: $1) ?? 0) }
-        // Pencerenin ilk dakikalarında tek adım hızı uçurur: en az 15 dakikaya yayılır.
+        // In a window's first minutes a single step sends the pace through the roof: spread it over at least 15 minutes.
         rate = recent / max(now.timeIntervalSince(from), 15 * 60)
     }
 
     public func used(_ c: LimitCalibration) -> Double { cost / c.perPoint }
 
-    /// Bu hızla limit sıfırlanmadan dolacaksa; dolmuşsa yok (Claude Code söyler).
+    /// If the limit fills up before the reset at this pace; none once it is full (Claude Code says so).
     public func warning(_ c: LimitCalibration) -> Warning? {
         let used = used(c)
         guard used < 100, rate > 0 else { return nil }
@@ -114,7 +114,7 @@ public struct LimitForecast: Equatable, Sendable {
 }
 
 extension LimitForecast.Warning {
-    /// Dönen başlıklar; gövde düz bilgi.
+    /// Titles that take turns; the body is plain information.
     public static let titles = ["Whoa, slow down bruh.", "Easy there, speed racer.", "Claude needs a breather.",
                                 "Pace yourself, champ.", "Bruh. The limit."]
 

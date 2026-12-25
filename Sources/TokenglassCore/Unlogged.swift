@@ -1,9 +1,9 @@
 import Foundation
 
-/// Claude Code'un sohbet toplamı (`cost-state`) loga adım olarak yazılmayan çağrıları da sayar.
-/// Aradaki fark tur sonlarına dağıtılır: sohbet toplamı kesin, gün dağılımı tahmindir.
+/// Claude Code's chat total (`cost-state`) also includes calls that aren't logged as steps.
+/// The difference is spread over the ends of turns: the chat's total is exact, the split per day is an estimate.
 enum Unlogged {
-    /// Sohbetin o ana kadarki toplamı, modele göre (ad sadeleşmiş).
+    /// The chat's total up to that point, per model (simplified names).
     struct State { var at: Double; var totals: [String: TokenCounts] }
 
     struct Step {
@@ -13,7 +13,7 @@ enum Unlogged {
         var tokens: TokenCounts
         var isSubagent: Bool
         var endsTurn: Bool
-        /// Başka (daha eski) bir sohbetten kopyalanmış: payı o sohbetin hesabındadır.
+        /// Copied from another (older) chat: its share is counted there.
         var isCopy: Bool
     }
 
@@ -33,13 +33,13 @@ enum Unlogged {
                 let before = given[model] ?? TokenCounts()
                 let gap = total.map(logged) { $0 - $1 }.map(before) { max(0, $0 - $1) }
                 guard gap.total > 0 else { continue }
-                // Önce aynı modelin tur sonları, sonra bütün tur sonları, sonra herhangi bir adım.
+                // First the turn ends of the same model, then all turn ends, then any step.
                 let all = span.isEmpty ? Array(until.filter { !$0.isSubagent }.suffix(1)) : span
                 let ends = all.filter(\.endsTurn), same = ends.filter { PriceTable.normalize($0.model) == model }
                 let places = same.isEmpty ? (ends.isEmpty ? all : ends) : same
                 guard !places.isEmpty else { continue }
                 given[model] = before.map(gap) { $0 + $1 }
-                // Birikimli yuvarlama: payların toplamı farkın kendisidir.
+                // Cumulative rounding: the shares add up to the difference itself.
                 let whole = places.reduce(0.0) { $0 + Double(max(1, $1.tokens.prompt)) }
                 var sum = 0.0, done = TokenCounts()
                 for (i, p) in places.enumerated() {

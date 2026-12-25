@@ -15,7 +15,7 @@ struct ThemeTests {
         }
     }
 
-    /// Saklanan değerler sürümler arasında sabit.
+    /// Saved values stay the same across versions.
     @Test func storedValuesAreStable() {
         #expect(AppTheme.allCases.map(\.rawValue) == ["default", "neonCoast"])
     }

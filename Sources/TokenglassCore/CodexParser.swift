@@ -1,12 +1,12 @@
 import Foundation
 
-/// Codex'in oturum kayıtlarını (`rollout-*.jsonl`) ve başlık listesini (`session_index.jsonl`) olaylara çevirir.
-/// Biçim resmî API değil: tanımadığı satırı sessizce atlar.
+/// Turns Codex's session records (`rollout-*.jsonl`) and title list (`session_index.jsonl`) into events.
+/// The format is not an official API: a line it doesn't know is skipped silently.
 ///
-/// Yalnız `token_usage_record` sayılır. `token_count` satırları, Codex'in içe aktardığı Claude Code sohbetlerinde de
-/// vardır; onlar sayılsa aynı iş iki kez görünürdü.
-// shortcut: bu kaydı yazmayan eski Codex sürümleri sayılmaz; öyle bir log görülürse `token_count` farklarından hesapla.
-// shortcut: hızlı katman (`service_tier`) okunmaz, standart fiyattan sayılır; kullanan çıkarsa `thread_settings_applied`'dan al.
+/// Only `token_usage_record` counts. `token_count` lines are also in the Claude Code chats that
+/// Codex imports; counting them would show the same work twice.
+// shortcut: older Codex versions that don't write this record aren't counted; if such a log turns up, compute it from the `token_count` differences.
+// shortcut: the fast tier (`service_tier`) isn't read and counts at the standard price; take it from `thread_settings_applied` if someone uses it.
 enum CodexParser {
     private static let usage = Data("\"token_usage_record\"".utf8)
     private static let meta = Data("\"session_meta\"".utf8)
@@ -27,10 +27,10 @@ enum CodexParser {
                   let thread = p["thread_id"] as? String else { return [] }
             func n(_ k: String) -> Int { max(0, (u[k] as? NSNumber)?.intValue ?? 0) }
             let read = n("cached_input_tokens"), written = n("cache_write_input_tokens")
-            // Girdi, cache'ten okunanı ve cache'e yazılanı da içerir; çıktı düşünmeyi de.
+            // Input includes what was read from and written to the cache; output includes thinking.
             let tokens = TokenCounts(input: max(0, n("input_tokens") - read - written), output: n("output_tokens"),
                                      write5m: written, cacheRead: read)
-            // Alt ajanlar kendi dosyasına yazar, ana sohbetin kimliğini taşır.
+            // Subagents write to their own file and carry the main chat's id.
             let chat = p["session_id"] as? String ?? thread
             return [.chat(UsageSource.codexPrefix + chat, isSubagent: chat != thread),
                     .usage(UsageRecord(key: UsageSource.codexPrefix + id, time: time, model: model, speed: "standard", tokens: tokens))]

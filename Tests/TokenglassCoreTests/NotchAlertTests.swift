@@ -9,18 +9,18 @@ import Testing
                 model: "claude-opus-5-5", speed: "standard", tokens: t)
     }
 
-    /// 5 dk önbellek: 3 dk önce yazılan 2 dk içinde soğur; küçük oturum ve henüz sıcak olan uyarı vermez.
-    @Test func soguyanVeBuyuk() {
-        let live = SessionHeat.sessions([step(3, "soguyan", TokenCounts(write5m: 150_000)),
-                                         step(3, "kucuk", TokenCounts(write5m: 20_000)),
-                                         step(1, "buyuk", TokenCounts(write5m: 320_000))], now: now)
+    /// 5-minute cache: one written 3 minutes ago goes cold within 2; a small session and one that is still warm give no alert.
+    @Test func coolingAndBig() {
+        let live = SessionHeat.sessions([step(3, "cooling", TokenCounts(write5m: 150_000)),
+                                         step(3, "small", TokenCounts(write5m: 20_000)),
+                                         step(1, "big", TokenCounts(write5m: 320_000))], now: now)
         let a = NotchAlert.current(live: live, forecast: nil, calibration: nil, lastLimit: nil, now: now)
         #expect(a.map(\.text) == ["150k cools in 2 min", "Context 320k · /compact"])
-        #expect(a[0].key.hasPrefix("cool:soguyan:") && a[1].key == "big:buyuk")
+        #expect(a[0].key.hasPrefix("cool:cooling:") && a[1].key == "big:big")
     }
 
-    /// Sıfırlanma yalnız taze iken söylenir.
-    @Test func limitGeriGeldi() {
+    /// A reset is only told while it is fresh.
+    @Test func theLimitIsBack() {
         let fresh = LimitEvent(at: now - 3 * 3600, resetsAt: now - 120)
         let stale = LimitEvent(at: now - 3 * 3600, resetsAt: now - 3600)
         let ahead = LimitEvent(at: now - 3600, resetsAt: now + 600)

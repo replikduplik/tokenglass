@@ -27,7 +27,7 @@ struct LineReader {
     init?(_ file: LogFile, store: Store, source: UsageSource, chunk: Int) throws {
         guard file.size > 0 else { return nil }
         let saved = try store.position(of: file.path)
-        // Dosya değiştirildiyse ya da kısaldıysa baştan; kayıtlar tekilleştiği için güvenli.
+        // From the start if the file was replaced or got shorter; safe, because records are deduplicated.
         let kept = saved.flatMap { $0.complete && $0.inode == file.inode && $0.offset <= file.size ? $0 : nil }
         if let kept, kept.offset == file.size { return nil }
         self.file = file
@@ -45,7 +45,7 @@ struct LineReader {
         if buffer.count - searched >= chunk { try flush() }
     }
 
-    /// Yazılmakta olan son satır bir sonraki taramaya kalır.
+    /// A last line still being written is left for the next scan.
     mutating func finish() throws { try flush() }
 
     private mutating func flush() throws {
@@ -72,7 +72,7 @@ struct LineReader {
         }
         let used = buffer.distance(from: buffer.startIndex, to: end) + 1
         offset += UInt64(used)
-        // Konum ve kayıtlar tek işlemde: yarıda kesilen tarama veri kaçırmaz.
+        // Position and records in one transaction: an interrupted scan misses nothing.
         new += try store.ingest(events, file: file, cwd: cwd, offset: offset, last: last)
         buffer = Data(buffer.dropFirst(used))
         searched = buffer.count

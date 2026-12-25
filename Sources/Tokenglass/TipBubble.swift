@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenglassCore
 
-/// Açık ipucu ve hedefinin yeri. Metin her çizimde yeniden gelir: sayılar açıkken yenilenirse balon da yenilenir.
+/// The open tip and where its target is. The text comes anew with every draw: if the numbers refresh while it is open, so does the bubble.
 struct TipKey: PreferenceKey {
     struct Shown { var tip: Tip; var wide: Bool; var anchor: Anchor<CGRect> }
     static var defaultValue: Shown? { nil }
@@ -9,10 +9,10 @@ struct TipKey: PreferenceKey {
 }
 
 extension View {
-    /// `wide`: balon geniş ve hedefin sağında; altındaki yazıları örtmez.
+    /// `wide`: the bubble is wide and to the right of its target, so it doesn't cover the text below.
     func tip(_ tip: Tip, wide: Bool = false) -> some View { modifier(TipTarget(tip: tip, wide: wide)) }
 
-    /// "i" sağ kenar boşluğunda durur: satırdan yer alsaydı cümle alta iner, sayı küçülürdü.
+    /// The "i" sits in the right margin: inside the row it would push the sentence down a line and shrink the number.
     @ViewBuilder func infoMark(_ tip: Tip?) -> some View {
         if let tip {
             overlay(alignment: .trailingFirstTextBaseline) { InfoMark(tip: tip).offset(x: 16) }
@@ -21,7 +21,7 @@ extension View {
         }
     }
 
-    /// Balonların çizildiği yer: kırpılmasın diye en dış görünüm.
+    /// Where bubbles are drawn: the outermost view, so they aren't clipped.
     func tipLayer() -> some View {
         overlayPreferenceValue(TipKey.self) { value in
             GeometryReader { g in
@@ -44,12 +44,12 @@ private struct TipTarget: ViewModifier {
             .onHover { $0 ? arm() : hide() }
             .anchorPreference(key: TipKey.self, value: .bounds) { shown ? TipKey.Shown(tip: tip, wide: wide, anchor: $0) : nil }
             .accessibilityHint(tip.text)
-            // Panel fare üstündeyken kapanırsa çıkış olayı gelmeyebilir.
+            // If the panel closes while the mouse is on it, the exit event may not come.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in hide() }
             .onDisappear(perform: hide)
     }
 
-    /// Fare geçerken balonlar yanıp sönmesin.
+    /// Keeps bubbles from flashing as the mouse passes by.
     private func arm() {
         wait?.cancel()
         wait = Task {
@@ -64,7 +64,7 @@ private struct TipTarget: ViewModifier {
     }
 }
 
-/// Kavramı açıklayan işaret.
+/// A mark that explains a term.
 struct InfoMark: View {
     let tip: Tip
     var size = 12.0
@@ -91,9 +91,9 @@ private struct TipBubble: View {
     private static let margin: CGFloat = 12, gap: CGFloat = 6
 
     var body: some View {
-        // Hedef alt yarıdaysa balon üstte: panelin dışına taşmaz.
+        // If the target is in the lower half the bubble goes above it, so it stays inside the panel.
         let above = target.midY > space.height / 2
-        // Yüksek hedefte balon yanda durur; altta ya da üstte başka yazıları örterdi.
+        // Beside a tall target: above or below, it would cover other text.
         let beside = wide || (target.height > 120 && space.width > 600)
         let left = target.maxX + Self.gap + width + Self.margin > space.width
         let x = min(max(target.midX - width / 2, Self.margin), max(Self.margin, space.width - Self.margin - width))

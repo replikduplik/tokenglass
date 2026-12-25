@@ -1,19 +1,19 @@
 import Foundation
 import GRDB
 
-/// Dışa aktarılan geçmiş dosyası: deponun log konumları olmayan, sıkıştırılmış kopyası (SQLite).
+/// The exported history file: a compressed copy of the store without the log positions (SQLite).
 public enum HistoryFile {
     public static let ext = "tokenglass"
     public static let notice = "The file includes project names, folder paths, session titles and SSH connection names. It doesn't include your conversations."
 
     public enum Failure: Error, Equatable { case notHistory, newer }
 
-    /// "TKGL": başka bir SQLite dosyası geçmiş sanılmasın.
+    /// "TKGL": keeps another SQLite file from being taken for a history.
     static let id = 0x544B_474C
-    /// Codex adımı taşıyan dosyanın göçlerine yazılır: Codex'i bilmeyen sürüm (1.1.1 ve öncesi) onu Claude'a katmasın, "newer" desin.
+    /// Written to the migrations of a file with Codex steps: a version that doesn't know Codex (1.1.1 and earlier) then says "newer" instead of adding them to Claude.
     static let codexMark = "codex"
 
-    /// Dosyadaki ilk ve son kullanımın anı; boşsa nil. Geçmiş dosyası değilse `Failure` atar.
+    /// Time of the first and last usage in the file; nil if it is empty. Throws `Failure` if it isn't a history file.
     public static func range(of url: URL) throws -> ClosedRange<Date>? {
         try withChecked(url) { copy in
             try copy.read { db in
@@ -24,7 +24,7 @@ public enum HistoryFile {
         }
     }
 
-    /// Kullanıcının dosyası hiç açılmaz: geçici kopyası denetlenir ve okunur.
+    /// The user's file is never opened: a temporary copy is checked and read.
     static func withChecked<T>(_ url: URL, _ body: (DatabaseQueue) throws -> T) throws -> T {
         try withTemporary { copy in
             try FileManager.default.copyItem(at: url, to: copy)
@@ -32,7 +32,7 @@ public enum HistoryFile {
             do {
                 q = try DatabaseQueue(path: copy.path(percentEncoded: false))
                 try q.read(checkSchema)
-                // Eski sürümün dosyası: şeması o sürümünkiyle birebir aynı bulundu, bugünküne taşınır.
+                // A file from an older version: its schema was found identical to that version's, so it is migrated to today's.
                 try Store.migrator.migrate(q)
                 try q.read(checkValues)
             } catch is DatabaseError { throw Failure.notHistory }
@@ -47,7 +47,7 @@ public enum HistoryFile {
         return try body(dir.appending(path: "history.sqlite"))
     }
 
-    /// Dosya dışarıdan gelir: şema onu yazan sürümünkiyle birebir aynı olmalı (tetik, görünüm yok).
+    /// The file comes from outside: its schema must match that of the version that wrote it exactly (no triggers, no views).
     private static func checkSchema(_ db: Database) throws {
         guard try Int.fetchOne(db, sql: "PRAGMA application_id") == id else { throw Failure.notHistory }
         guard try String.fetchOne(db, sql: "PRAGMA quick_check") == "ok" else { throw Failure.notHistory }
@@ -60,7 +60,7 @@ public enum HistoryFile {
               try schema(db) == Store.schema(upTo: last) else { throw Failure.notHistory }
     }
 
-    /// Her değer beklenen türde ve aralıkta mı?
+    /// Is every value of the expected type and in range?
     private static func checkValues(_ db: Database) throws {
         for table in Store.historyTables {
             for c in try Row.fetchAll(db, sql: "PRAGMA table_info(\(table))") {
@@ -78,14 +78,14 @@ public enum HistoryFile {
         }
     }
 
-    /// Nesneler ve tanımları; girinti farkı sayılmaz.
+    /// Objects and their definitions; differences in indentation don't count.
     static func schema(_ db: Database) throws -> Set<String> {
         try Set(Row.fetchAll(db, sql: "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'").map {
             "\($0["type"] as String) \($0["name"] as String) \(($0["sql"] as String).split(whereSeparator: \.isWhitespace).joined(separator: " "))"
         })
     }
 
-    // MARK: Metinler
+    // MARK: Text
 
     public static func name(for date: Date, timeZone: TimeZone = .current) -> String {
         "Tokenglass \(date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())).\(ext)"
@@ -111,12 +111,12 @@ public enum HistoryFile {
 
 public struct HistoryImport: Equatable, Sendable {
     public var changed: Bool
-    /// Daha önce hiç kullanım kaydı olmayan günler.
+    /// Days that had no recorded usage before.
     public var daysAdded: Int
-    /// Birleşen geçmişin başı.
+    /// Start of the merged history.
     public var start: Date?
 
-    /// Dosya boş.
+    /// The file is empty.
     public static let nothing = HistoryImport(changed: false, daysAdded: 0)
 
     public var title: String { changed ? "History imported" : "Nothing new to import" }
@@ -129,11 +129,11 @@ public struct HistoryImport: Equatable, Sendable {
 }
 
 extension Store {
-    /// `file` ve `fileTime` dışında hepsi: log konumları başka Mac'te satır atlatır.
+    /// Everything except `file` and `fileTime`: log positions would make another Mac skip lines.
     static let historyTables = ["message", "chat", "limitEvent", "tool", "mcpLoaded", "turnEnd", "copied", "costState", "extra", "chatMachine",
                                 "addonLoad", "addonUse", "prompt"]
 
-    /// Son göçü `last` olan sürümün şeması.
+    /// Schema of the version whose last migration is `last`.
     static func schema(upTo last: String) throws -> Set<String> {
         let q = try DatabaseQueue()
         try migrator.migrate(q, upTo: last)
@@ -145,7 +145,7 @@ extension Store {
             try db.writeWithoutTransaction { try $0.execute(sql: "VACUUM INTO ?", arguments: [copy.path(percentEncoded: false)]) }
             let q = try DatabaseQueue(path: copy.path(percentEncoded: false))
             try q.writeWithoutTransaction {
-                // Son VACUUM silinen yolları dosyadan da çıkarır.
+                // The final VACUUM also removes the deleted paths from the file.
                 try $0.execute(sql: """
                     DELETE FROM file; DELETE FROM fileTime; DELETE FROM pending;
                     INSERT INTO grdb_migrations SELECT '\(HistoryFile.codexMark)' WHERE EXISTS (SELECT 1 FROM message WHERE chat GLOB 'codex:*');
@@ -158,7 +158,7 @@ extension Store {
         }
     }
 
-    /// Dosyadaki geçmişi depoya katar: aynı kayıt bir kez sayılır. Tek işlem: hata olursa hiçbir şey değişmez.
+    /// Adds the history in the file to the store: the same record counts once. A single transaction: on an error nothing changes.
     public func importHistory(from url: URL, calendar: Calendar = .current) throws -> HistoryImport {
         try HistoryFile.withChecked(url) { source in
             let path = source.path
@@ -168,7 +168,7 @@ extension Store {
                 defer { try? db.execute(sql: "DETACH DATABASE imported") }
                 var result = HistoryImport(changed: false, daysAdded: 0)
                 try db.inTransaction {
-                    // Bekleyen hesap içe aktarmanın değişikliği sayılmasın.
+                    // Work that was still pending must not count as a change made by the import.
                     try Self.updateUnlogged(db)
                     let state = try Self.state(db), days = try Self.days(db, calendar)
                     try Self.merge(db)
@@ -184,9 +184,9 @@ extension Store {
         }
     }
 
-    /// Çatışma kuralları `ingest` ile aynı; logsuz pay taşınmaz, yeniden hesaplanır.
+    /// Conflict rules as in `ingest`; the unlogged share isn't carried over but computed again.
     private static func merge(_ db: Database) throws {
-        // Adım iki depoda farklı sohbete yazılmışsa ikisi de onu görür (bkz. `ingest`). Birleşmeden önce: sahip değişir.
+        // If a step was written to different chats in the two stores, both see it (see `ingest`). Before the merge, because the owner changes.
         try db.execute(sql: """
             INSERT OR IGNORE INTO main.copied
                 SELECT i.chat, i.key FROM imported.message i JOIN main.message m USING (key) WHERE i.chat != m.chat

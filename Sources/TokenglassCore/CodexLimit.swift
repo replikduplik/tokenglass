@@ -1,21 +1,21 @@
 import Foundation
 
-/// Codex'in her adımda log'a yazdığı kendi limit yüzdesi; Claude'daki gibi tahmin gerekmez.
+/// The limit percentage Codex itself writes to the log at every step; no estimate is needed, unlike for Claude.
 public struct CodexLimit: Codable, Equatable, Sendable {
     public struct Window: Codable, Equatable, Sendable {
         public var used: Int
         public var reset: Date
     }
 
-    /// 5 saatlik ve haftalık pencere; sıfırlanma anı geçtiyse nil.
+    /// The five-hour and weekly windows; nil once the reset has passed.
     public var short, week: Window?
     /// When Codex wrote it.
     public var at: Date
 
-    /// Pencerelerden biri dolmak üzere.
+    /// One of the windows is about to fill up.
     public var isLow: Bool { max(short?.used ?? 0, week?.used ?? 0) >= 90 }
 
-    /// "Codex limit: 17% used, resets 14:20 · weekly 8%"; yalnız haftalık varsa "Codex weekly limit: 8% used, resets Mon"
+    /// "Codex limit: 17% used, resets 14:20 · weekly 8%"; with only the weekly one "Codex weekly limit: 8% used, resets Mon"
     public func text(now: Date, calendar: Calendar = .current) -> String {
         if let short {
             return "Codex limit: \(short.used)% used, resets \(Format.clock(short.reset, calendar: calendar))" + (week.map { " · weekly \($0.used)%" } ?? "")
@@ -26,7 +26,7 @@ public struct CodexLimit: Codable, Equatable, Sendable {
         return "Codex weekly limit: \(week.used)% used, resets \(reset)"
     }
 
-    /// Tek satırdan; limit yazmıyorsa ya da bütün pencereler kapandıysa nil.
+    /// From a single line; nil if it has no limit or all its windows have closed.
     init?(line: Data, now: Date) {
         guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let at = (o["timestamp"] as? String).flatMap(LogParser.date), at <= now,
@@ -36,7 +36,7 @@ public struct CodexLimit: Codable, Equatable, Sendable {
             guard let w = r[k] as? [String: Any], let used = w["used_percent"] as? NSNumber,
                   let reset = w["resets_at"] as? NSNumber, reset.doubleValue > now.timeIntervalSince1970 else { continue }
             let window = Window(used: Int(used.doubleValue.rounded()), reset: Date(timeIntervalSince1970: reset.doubleValue))
-            // Hangi pencere olduğunu yeri değil uzunluğu söyler.
+            // The length says which window it is, not the position.
             switch (w["window_minutes"] as? NSNumber)?.intValue {
             case 300: short = window
             case 10080: week = window
@@ -57,8 +57,8 @@ public struct CodexLimit: Codable, Equatable, Sendable {
         .max { $0.at < $1.at }
     }
 
-    /// En son yazılan oturumların sonuna bakar; depoda saklanmaz.
-    // shortcut: son 5 dosyanın son 256 KB'ı; aynı anda daha çok alt ajan çalışır ve satır görünmezse sayıyı artır.
+    /// Looks at the end of the sessions written last; not kept in the store.
+    // shortcut: the last 256 KB of the last 5 files; raise the number if more subagents run at once and the line isn't found.
     public static func read(root: URL = LogScanner.codexRoot, now: Date) -> CodexLimit? {
         let dir = root.appending(path: "sessions")
         guard let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return nil }

@@ -2,7 +2,7 @@
 .DS_Store
 .vscode/
 .claude/settings.local.json
-# Gerçek kullanım verisi ve proje adları içerir
+# Contains real usage data and project names
 tasarim/
 taslak/
 *.sqlite*
@@ -12,10 +12,10 @@ data.json
 /DEVAM.md
 /araclar/
 /.claude/
-# Dağıtım çıktıları
+# Release output
 /build/
 /dist/
-# Yayın betikleri yalnız yerelde
+# Release scripts stay local
 /scripts/release-dmg-notarized.sh
 /scripts/make-dmg-background.swift
 /scripts/update-cask.sh

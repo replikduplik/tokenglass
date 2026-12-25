@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenglassCore
 
-/// Makine payları: birden çok makinede kullanım varsa Bugün ve Hafta sekmelerinde.
+/// Shares per computer, on the Today and Week tabs when more than one was used.
 struct MachineRows: View {
     let parts: [MachinePart]
 

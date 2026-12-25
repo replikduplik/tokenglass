@@ -1,6 +1,6 @@
 import Foundation
 
-/// Menü çubuğunda ne gösterileceği. Ham değer ayarlarda saklanır, değiştirilmez.
+/// What the menu bar shows. The raw value is kept in the settings; don't change it.
 public enum MenuDisplay: String, CaseIterable, Sendable {
     case both, tokens, cost
 
@@ -15,7 +15,7 @@ public enum MenuDisplay: String, CaseIterable, Sendable {
     }
 
     /// 16.4M · $8.30 · 16.4M · $8.30
-    /// `partial`: fiyatı bilinmeyen adım var, tutar en az bu kadar: $8.30+
+    /// `partial`: some steps have an unknown price, so the cost is at least this much: $8.30+
     public func text(tokens: Int, cost: Double, partial: Bool = false) -> String {
         let dollars = Format.dollars(cost) + (partial ? "+" : "")
         return switch self {
@@ -25,7 +25,7 @@ public enum MenuDisplay: String, CaseIterable, Sendable {
         }
     }
 
-    /// Kayıt yoksa ya da tanınmıyorsa (ileri sürümden dönüş) ikisi birden.
+    /// Both if nothing is saved or the value is unknown (back from a later version).
     public static func load(from defaults: UserDefaults) -> MenuDisplay {
         defaults.string(forKey: key).flatMap(MenuDisplay.init) ?? .both
     }

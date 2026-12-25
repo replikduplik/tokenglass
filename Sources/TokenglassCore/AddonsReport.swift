@@ -2,7 +2,7 @@ import Foundation
 
 public struct AddonLoad: Equatable, Sendable {
     public var chat: String
-    /// `mcp:<sunucu>`, `plugin:<ad>`, `skill:<ad>`.
+    /// `mcp:<server>`, `plugin:<name>`, `skill:<name>`.
     public var name: String
     public var tokens: Int
     public var items: Int
@@ -16,19 +16,19 @@ public struct AddonLoad: Equatable, Sendable {
 }
 
 public enum Addon {
-    /// `tasarim:inceleme` → `plugin:tasarim`; öneksiz skill kendi adıyla.
+    /// `design:review` → `plugin:design`; a skill without a prefix keeps its own name.
     public static func skillKey(_ skill: String) -> String {
         if let i = skill.firstIndex(of: ":"), i > skill.startIndex { return "plugin:" + skill[..<i] }
         return "skill:" + skill
     }
 }
 
-/// Kullanıcının kurdukları; geri kalan her şey Claude uygulamasından ya da hesaptan gelir.
+/// What the user installed; everything else comes from the Claude app or the account.
 public struct AddonConfig: Sendable {
     public struct Plugin: Sendable, Equatable {
-        /// Boş = bütün projeler (user scope).
+        /// Empty = all projects (user scope).
         public var projects: Set<String>
-        /// Çağrı izi bırakmadan çalışan: "hook", "LSP".
+        /// What works without leaving a trace of calls: "hook", "LSP".
         public var background: String?
         public init(projects: Set<String> = [], background: String? = nil) {
             self.projects = projects
@@ -37,10 +37,10 @@ public struct AddonConfig: Sendable {
     }
 
     public var userMCPs: Set<String> = []
-    /// `~/.claude.json` içindeki proje kaydı: kendi sunucuları ve onaylanmış `.mcp.json` sunucuları.
+    /// The project entries in `~/.claude.json`: their own servers and the approved ones from `.mcp.json`.
     public var projectMCPs: [String: Set<String>] = [:]
     public var userSkills: Set<String> = []
-    /// Ad (`@pazar` olmadan) → kurulum.
+    /// Name (without `@marketplace`) → installation.
     public var plugins: [String: Plugin] = [:]
 
     public init(userMCPs: Set<String> = [], projectMCPs: [String: Set<String>] = [:], userSkills: Set<String> = [],
@@ -51,9 +51,9 @@ public struct AddonConfig: Sendable {
         self.plugins = plugins
     }
 
-    /// Yalnız okur, yalnız `~/.claude.json` ve `~/.claude`: proje klasörlerine (Masaüstü, Belgeler) dokunmaz,
-    /// macOS izin sormasın. Dosya yoksa ya da biçim değiştiyse o kısım boş kalır.
-    // shortcut: projenin kendi `.claude/skills`'i ve onaysız (enableAllProjectMcpServers) `.mcp.json` sunucuları uygulamanın sayılır.
+    /// Only reads, and only `~/.claude.json` and `~/.claude`: it stays out of project folders (Desktop, Documents),
+    /// so that macOS doesn't ask for permission. If a file is missing or its format changed, that part stays empty.
+    // shortcut: a project's own `.claude/skills` and unapproved (enableAllProjectMcpServers) `.mcp.json` servers count as the app's.
     public static func read(projects: Set<String>, home custom: URL? = nil) -> AddonConfig {
         let fm = FileManager.default
         let home = custom ?? fm.homeDirectoryForCurrentUser
@@ -93,17 +93,17 @@ public struct AddonConfig: Sendable {
     }
 }
 
-/// Büyük pencerede Sessions sayfasının Add-ons görünümü: her adımda giden sabit ekler, bu hafta.
+/// The Add-ons view of the Sessions page in the big window: fixed extras sent with every step, this week.
 public struct AddonsReport: Sendable {
     public enum Status: Equatable, Sendable { case used(Int, of: Int), never(Int), background }
 
     public struct Item: Identifiable, Equatable, Sendable {
         public var name: String
         public var kind: String
-        /// Yüklendiği oturum başına ortalama; iz bırakmayan eklentide nil.
+        /// Average per session that loaded it; nil for an add-on that leaves no trace.
         public var tokens: Int?
         public var status: Status
-        /// Taşımanın tahmini bedeli: ek × her ana adımda modelin cache okuma fiyatı.
+        /// Estimated cost of carrying it: its size × the model's cache-read price at every main step.
         public var cost: Double
         public var id: String { name }
     }
@@ -153,7 +153,7 @@ public struct AddonsReport: Sendable {
             if let s = ToolName.server(t.name) { used[t.chatID, default: []].insert("mcp:" + s) }
         }
 
-        // Uygulamanın skill'leri tek kalemde: tek tek kaldırılamazlar.
+        // The app's skills as one item: they can't be removed one by one.
         let skillList = "Skill list"
         var acc: [Group: [String: Acc]] = [:]
         for l in loads {
@@ -167,14 +167,14 @@ public struct AddonsReport: Sendable {
             a.cost += Double(l.tokens) * rate
             acc[group, default: [:]][name] = a
         }
-        // Skill listesinin sayısı: oturum başına skill sayısının en büyüğü.
+        // The skill list's count: the largest number of skills in a session.
         var listCount: [String: Int] = [:]
         for l in loads where read[l.chat] != nil && Self.place(l.name, project: project[l.chat] ?? "", config: config).1 == skillList {
             listCount[l.chat, default: 0] += l.items
         }
         if acc[.app]?[skillList] != nil { acc[.app]![skillList]!.items = listCount.values.max() ?? 0 }
 
-        // Kurulu ama logda izi olmayanlar (LSP): o projede bu hafta oturum varsa.
+        // Installed but without a trace in the logs (LSP): if that project had a session this week.
         for (name, plugin) in config.plugins where plugin.background != nil {
             for p in plugin.projects {
                 let chats = project.filter { $0.value == p }.map(\.key)
@@ -206,7 +206,7 @@ public struct AddonsReport: Sendable {
         let name = key.drop(while: { $0 != ":" }).dropFirst()
         switch key.prefix(while: { $0 != ":" }) {
         case "mcp":
-            // Ayarlarda yoksa uygulama ya da hesap getirmiştir (computer-use, eklenti araçları).
+            // If it isn't in the settings, the app or the account brought it (computer-use, plugin tools).
             let s = String(name)
             if config.userMCPs.contains(s) { return (.user, key) }
             if config.projectMCPs[project]?.contains(s) == true { return (.project(project), key) }

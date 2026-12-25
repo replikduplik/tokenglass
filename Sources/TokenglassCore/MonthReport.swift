@@ -1,25 +1,25 @@
 import Foundation
 
-/// Ay sekmesi: ilk kayıttan bu aya bütün aylar, takvim düzeninde.
+/// The Month tab: every month from the first record to this one, laid out as calendars.
 public struct MonthReport: Equatable, Sendable {
     public struct Day: Equatable, Sendable, Identifiable {
-        /// `past` kullanımı sıfır da olabilir; `unrecorded` ilk kayıttan öncesi, sıfır değil veri yok.
+        /// `past` can also have zero usage; `unrecorded` is before the first record: no data, not zero.
         public enum State: Equatable, Sendable { case unrecorded, past, today, future }
-        /// Ayın günü, 1'den.
+        /// Day of the month, from 1.
         public var id: Int
         public var state: State
         public var summary = Summary()
-        /// Token'a göre büyükten küçüğe, hepsi.
+        /// By tokens, largest first, all of them.
         public var projects: [TodayReport.Project] = []
-        /// Tutara göre büyükten küçüğe, hepsi.
+        /// By cost, largest first, all of them.
         public var chats: [Chat] = []
     }
 
-    /// Sohbetin yalnız o güne düşen kısmı. Başlık `titles`'ta: kapanmış aylar saklanırken başlık değişebilir.
+    /// Only the part of the chat on that day. Its title is in `titles`: closed months are kept while a title can change.
     public struct Chat: Equatable, Sendable, Identifiable {
         public var id: String
         public var project: String
-        /// O günkü ilk mesajın anı.
+        /// Time of the chat's first message that day.
         public var start: Date
         public var summary = Summary()
         public static let tip = Tip("Sessions on this day", "Cost and steps on this day only. A session that ran past midnight also counts on the next day.")
@@ -35,19 +35,19 @@ public struct MonthReport: Equatable, Sendable {
         /// November 2026
         public var name: String
         public var isCurrent: Bool
-        /// Kayıt bu ay başlamış ve ayın birini kapsamıyor.
+        /// Recording began in this month and doesn't cover the first.
         public var isPartial: Bool
         public var total = Summary()
-        /// Ayın 1'inden önceki boş hücreler (hafta pazartesi başlar).
+        /// Empty cells before the 1st (weeks start on Monday).
         public var blanks: Int
         public var days: [Day]
-        /// Token'a göre büyükten küçüğe, hepsi.
+        /// By tokens, largest first, all of them.
         public var projects: [TodayReport.Project] = []
-        /// Tutara göre büyükten küçüğe; fiyatlı kullanımı olmayan model girmez.
+        /// By cost, largest first; a model without priced usage isn't listed.
         public var models: [Share] = []
         public var answer = ""
 
-        /// Geniş sayfada kendiliğinden seçili gün: bu ayda bugün, kapanmış ayda en yoğun gün.
+        /// The day selected by itself on the wide page: today in this month, the busiest day in a closed one.
         public var defaultDay: Int {
             if let t = days.first(where: { $0.state == .today }) { return t.id }
             let top = peak
@@ -68,12 +68,12 @@ public struct MonthReport: Equatable, Sendable {
 
         public var peak: Int { days.map(\.summary.tokens.total).max() ?? 0 }
 
-        /// Hücrenin parlaklığı, 0–1. Karekök: düz ölçekte tek yoğun gün bütün ayı söndürür.
+        /// Brightness of a cell, 0–1. A square root: on a linear scale one busy day would darken the whole month.
         public func level(_ d: Day) -> Double {
             peak == 0 ? 0 : (Double(d.summary.tokens.total) / Double(peak)).squareRoot()
         }
 
-        /// Opus 90% · Fable 7% · Sonnet 3% of cost. Yüzde 1'e yuvarlanmayan pay yazılmaz.
+        /// Opus 90% · Fable 7% · Sonnet 3% of cost. A share that doesn't round to 1 percent is left out.
         public var modelLine: String? {
             let shown = models.filter { $0.cost / total.cost >= 0.005 }
             guard !shown.isEmpty else { return nil }
@@ -99,13 +99,13 @@ public struct MonthReport: Equatable, Sendable {
         }
     }
 
-    /// Eskiden yeniye; sonuncusu bu ay.
+    /// Oldest to newest; the last one is this month.
     public var months: [Month]
-    /// Aboneliğin liste fiyatıyla kıyas için; bilinmiyorsa nil.
+    /// For a comparison with the subscription's list price; nil if unknown.
     public var plan: Plan?
     public var titles: [String: String]
 
-    /// Tekerlekteki adlar: This month · November · Nov 2025.
+    /// Names on the wheel: This month · November · Nov 2025.
     public var wheelNames: [String] {
         let year = months.last?.name.suffix(4)
         return months.map { m in
@@ -116,7 +116,7 @@ public struct MonthReport: Equatable, Sendable {
     static let names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     static func index(_ name: String) -> Int { names.firstIndex { name.hasPrefix($0) } ?? 0 }
 
-    /// `messages` en az `from(now:first:)` anından itibaren, zaman sırasıyla.
+    /// `messages` at least from `from(now:closed:)`, in order of time.
     public init(closed: [Month], messages: [Message], first: Date, now: Date,
                 titles: [String: String] = [:], calendar: Calendar = .current, prices: PriceTable = .builtin) {
         self.titles = titles
@@ -126,7 +126,7 @@ public struct MonthReport: Equatable, Sendable {
         let previous = closed.last
         var before = 0
         if let previous {
-            // Önceki ayın aynı günü ve saati; o ay daha kısaysa tamamı.
+            // The same day and time in the previous month; all of it if that month is shorter.
             let same = calendar.adding(months: 1, to: calendar.adding(months: -1, to: now)) == now
             let end = same ? calendar.adding(months: -1, to: now) : start
             before = messages.lazy.filter { $0.time >= previous.start && $0.time < start && $0.time <= end }.reduce(0) { $0 + $1.tokens.total }
@@ -135,7 +135,7 @@ public struct MonthReport: Equatable, Sendable {
         months = closed + [m]
     }
 
-    /// Boş aylar atlanmaz.
+    /// Empty months aren't skipped.
     public static func closedMonths(messages: [Message], first: Date, now: Date, calendar: Calendar = .current,
                                     prices: PriceTable = .builtin) -> [Month] {
         let current = start(of: now, calendar: calendar)
@@ -158,7 +158,7 @@ public struct MonthReport: Equatable, Sendable {
         calendar.date(from: calendar.dateComponents([.era, .year, .month], from: date))!
     }
 
-    /// Bu ay için okunacak ilk an: kıyas yapılacaksa önceki ayın, yoksa bu ayın başı.
+    /// The earliest moment to read for this month: the start of the previous month if there is a comparison, otherwise of this one.
     public static func from(now: Date, closed: [Month], calendar: Calendar = .current) -> Date {
         let s = start(of: now, calendar: calendar)
         guard let p = closed.last, !p.isPartial, p.total.tokens.total > 0 else { return s }
@@ -209,7 +209,7 @@ public struct MonthReport: Equatable, Sendable {
         return model
     }
 
-    /// Kıyas yalnız iki ay da baştan kayıtlıysa; yüzde ve ay sonu tahmini yazılmaz.
+    /// Compares only if both months were recorded from the start; no percentage and no end-of-month estimate.
     private static func answer(_ m: Month, _ previous: Month?, before: Int, _ calendar: Calendar) -> String {
         if m.isPartial, let d = m.days.first(where: { $0.state != .unrecorded }) {
             return "Records started \(names[index(m.name)].prefix(3)) \(d.id)"

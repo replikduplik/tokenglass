@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 import TokenglassCore
 
-/// Seçili tema. Görünümler renkleri buradan okuduğu için seçim açık panele ve pencereye hemen yansır.
+/// The selected theme. Views read their colors from it, so a choice shows at once in an open panel and window.
 @MainActor @Observable
 final class ThemeState {
     static let shared = ThemeState()
@@ -14,19 +14,19 @@ final class ThemeState {
     }
 }
 
-/// Bir temanın bütün renkleri.
+/// All colors of a theme.
 struct Palette: Sendable {
     var text, soft, gear, link, warning, accent, muted, rest, card, selected: Color
-    /// Panelin zemini, büyük pencerenin zemini, küçük sütunların boş yeri.
+    /// Background of the panel, background of the big window, empty part of the small columns.
     var ground, window, well: Color
-    /// Panelde kutular, sekme hapı, ritim haritasının boş ve gelecek saatleri.
+    /// In the panel: boxes, the tab pill, empty and future hours of the rhythm map.
     var tile, pill, cell, future: Color
     var grid, edge, outline, leader, ring: Color
     var projects, tools, kinds, panelKinds: [Color]
     var line, area: Color
-    /// Yarışta geçen hafta ve ritimde geçen hafta işareti.
+    /// Last week in the race, and last week's mark in the rhythm.
     var race: RGB, raceBefore: RGB
-    /// Bardakta seçili olmayan katman ve katmanlar arası pay (eksi = boşluk).
+    /// Opacity of the glass layers that aren't selected, and the overlap between layers (negative = a gap).
     var dim, overlap: Double
     var hero, bar: [Color]
     var neon: Color?
@@ -55,7 +55,7 @@ struct Palette: Sendable {
         dim: 0.5, overlap: 0.5,
         hero: [Color(red: 0.953, green: 0.965, blue: 0.976)], bar: [Color(red: 0.427, green: 0.694, blue: 0.969)], neon: nil)
 
-    /// Grafik renkleri renk körlüğü benzetimiyle seçildi; değiştirilirse yeniden ölçülmeli.
+    /// The chart colors were chosen with a color blindness simulation; measure again if you change them.
     private static let neonCoast = Palette(
         text: Color(hex: 0xFBF4FF), soft: Color(hex: 0xE8DBF5), gear: Color(hex: 0xFF8AC2),
         link: Color(hex: 0x8FF3EC), warning: Color(hex: 0xFFC65C), accent: Color(hex: 0xFF8AC2),
@@ -80,13 +80,13 @@ struct RGB: Sendable {
     func mix(_ o: RGB, _ t: Double) -> RGB { RGB(r: r + (o.r - r) * t, g: g + (o.g - g) * t, b: b + (o.b - b) * t) }
 }
 
-/// Seçili temanın renkleri; `Style.text` gibi.
+/// The selected theme's colors, like `Style.text`.
 @MainActor @dynamicMemberLookup
 enum Style {
     static var palette: Palette { .of(ThemeState.shared.theme) }
     static subscript<T>(dynamicMember path: KeyPath<Palette, T>) -> T { palette[keyPath: path] }
 
-    /// Takvim hücresinde siyah mı beyaz mı rakam? Eşik ölçüldü: iki temada da kontrast en az 4,5 (Neon 0,57'de).
+    /// Black or white digits in a calendar cell? The threshold was measured: contrast is at least 4.5 in both themes (in Neon at 0.57).
     static func darkText(on level: Double) -> Bool { level > 0.57 }
 
     static var hero: AnyShapeStyle { fill(palette.hero) }
@@ -103,7 +103,7 @@ extension Color {
 }
 
 extension View {
-    /// Neon ışıma; temada neon yoksa görünüm olduğu gibi kalır.
+    /// Neon glow; if the theme has no neon the view stays as it is.
     @ViewBuilder func glow(_ color: Color?) -> some View {
         if let color { shadow(color: color.opacity(0.8), radius: 5) } else { self }
     }

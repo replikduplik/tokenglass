@@ -1,10 +1,10 @@
 import SwiftUI
 import TokenglassCore
 
-/// Büyük pencerede Sessions sayfasının üçüncü görünümü: uygulamadan gelen, bütün projelerde ve projeye özel eklentiler.
+/// Third view of the Sessions page in the big window: add-ons from the app, for all projects and for single projects.
 struct AddonsView: View {
     let r: AddonsReport
-    /// Görüntü alırken (ImageRenderer) kaydırma alanı çizilmez: sütun başına dört kart ve "+n more".
+    /// A scroll area isn't drawn into images (ImageRenderer): four cards a column and "+n more".
     var interactive = true
 
     private let cards = 4
@@ -63,7 +63,7 @@ struct AddonsView: View {
         }
     }
 
-    /// Resume sütunlarıyla aynı boy: dört kart ve devamını belli eden yarım kart.
+    /// As tall as the Resume columns: four cards, and half a card that shows there is more.
     private func scroll(@ViewBuilder _ content: () -> some View) -> some View {
         ScrollView { VStack(alignment: .leading, spacing: 8) { content() } }.frame(maxHeight: ResumeView.columnHeight)
     }
@@ -83,7 +83,7 @@ struct AddonsView: View {
             .background(Style.card.opacity(0.5), in: .rect(cornerRadius: 12))
     }
 
-    /// İlk projeden sonrakiler tek satır.
+    /// Projects after the first take one line.
     private func otherProject(_ p: AddonsReport.Project) -> some View {
         let never = p.items.filter { if case .never = $0.status { true } else { false } }
         let all = !p.items.isEmpty && never.count == p.items.count
@@ -95,7 +95,7 @@ struct AddonsView: View {
         .font(.system(size: 13)).lineLimit(1).padding(.leading, 4)
     }
 
-    /// Hiç çağrılmayan ve oturum başına 1k'dan büyük: uyarı rengi.
+    /// Never called and over 1k a session: warning color.
     private static func loud(_ i: AddonsReport.Item) -> Bool {
         if case .never = i.status { return (i.tokens ?? 0) >= 1_000 }
         return false

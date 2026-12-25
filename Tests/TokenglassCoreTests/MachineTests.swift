@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct MachineTests {
     let s = Sandbox()
-    /// Sahte masaüstü uygulaması kaydı: `PC` adlı bağlantı ve iki SSH oturumu.
+    /// Fake records of the desktop app: a connection named `PC` and two SSH sessions.
     private let folder = TempFolder()
     var app: URL { folder.url }
 
@@ -25,18 +25,18 @@ import Testing
         try LogScanner(root: s.root, store: s.store, sessions: sessions).scan()
     }
 
-    /// Bir kayıtta eski olan, başka kayıtta güncelse geride kalmış sayılmaz.
-    @Test func gerideKalanOturumlar() throws {
+    /// A session that is old in one record but current in another doesn't count as left behind.
+    @Test func sessionsLeftBehind() throws {
         try json("claude-code-sessions/acct/inst/local_e.json", #"{"cliSessionId":"c6","priorCliSessionIds":["c4","c5","c1"]}"#)
         #expect(SSHSessions(dir: app).superseded() == ["c4", "c5"])
     }
 
-    @Test func oturumKayitlariMakineAdinaCevrilir() {
+    @Test func sessionRecordsGiveTheComputerName() {
         #expect(SSHSessions(dir: app).read() == ["c1": "PC", "c2": "box.lan"])
-        #expect(SSHSessions(dir: app.appending(path: "yok")).read().isEmpty)
+        #expect(SSHSessions(dir: app.appending(path: "missing")).read().isEmpty)
     }
 
-    @Test func sshKopyasiUzakMakineyeSayilir() throws {
+    @Test func sshCopiesCountForTheOtherComputer() throws {
         try s.write("-Users-u-p/l1.jsonl", msg("a", t: "2026-11-10T10:00:00.000Z"))
         try s.write("ssh-c1/c1.jsonl", msg("b", t: "2026-11-10T11:00:00.000Z"))
         try s.write("ssh-c1/c1/subagents/agent-1.jsonl", msg("c", t: "2026-11-10T11:30:00.000Z"))
@@ -46,7 +46,7 @@ import Testing
         #expect(try s.store.messages().map(\.machine) == ["", "PC", "PC", "box.lan", ""])
     }
 
-    @Test func dahaOnceOkunmusGecmisDeEtiketlenir() throws {
+    @Test func historyReadBeforeIsLabelledToo() throws {
         try s.write("ssh-c1/c1.jsonl", msg("a"))
         try LogScanner(root: s.root, store: s.store, sessions: nil).scan()
         #expect(try s.store.messages().map(\.machine) == [""])
@@ -54,7 +54,7 @@ import Testing
         #expect(try s.store.messages().map(\.machine) == ["PC"])
     }
 
-    @Test func uygulamaOturumuSilseDeEtiketKalir() throws {
+    @Test func theLabelStaysWhenTheAppDeletesTheSession() throws {
         try s.write("ssh-c1/c1.jsonl", msg("a"))
         try scan(SSHSessions(dir: app))
         try FileManager.default.removeItem(at: app)
@@ -62,7 +62,7 @@ import Testing
         #expect(try s.store.messages().map(\.machine) == ["PC"])
     }
 
-    @Test func yeniOturumIcinKayitlarYenidenOkunur() throws {
+    @Test func recordsAreReadAgainForANewSession() throws {
         let sessions = SSHSessions(dir: app)
         try s.write("ssh-c1/c1.jsonl", msg("a"))
         try scan(sessions)
@@ -72,8 +72,8 @@ import Testing
         #expect(try s.store.messages().map(\.machine) == ["PC", "PC"])
     }
 
-    /// Kayıt logdan sonra yazılırsa oturum, uygulama yeniden başlamadan etiketlenir.
-    @Test func gecGelenKayitYenidenDenenir() throws {
+    /// If the record is written after the log, the session is labelled without restarting the app.
+    @Test func aLateRecordIsTriedAgain() throws {
         let sessions = SSHSessions(dir: app)
         try s.write("ssh-c4/c4.jsonl", msg("a"))
         try scan(sessions)
@@ -81,14 +81,14 @@ import Testing
         try json("claude-code-sessions/acct/inst/local_d.json", #"{"cliSessionId":"c4"}"#)
         try scan(sessions)
         #expect(try s.store.messages().map(\.machine) == [""])
-        // Aynı dosya sonradan tamamlanır.
+        // The same file is completed later.
         try json("claude-code-sessions/acct/inst/local_d.json", #"{"cliSessionId":"c4","sshConfig":{"sshHost":"10.0.0.5"}}"#)
         try scan(sessions)
         #expect(try s.store.messages().map(\.machine) == ["PC"])
     }
 
-    /// Etiket bir kez yazılır: bağlantı adları okunamıyorken adres yazılmaz, beklenir.
-    @Test(arguments: [nil, "{\"configs\":[{\"na", "{}"]) func adlarOkunamazsaEtiketYazilmaz(broken: String?) throws {
+    /// A label is written once: while the connection names can't be read, no address is written; it waits.
+    @Test(arguments: [nil, "{\"configs\":[{\"na", "{}"]) func noLabelWithoutConnectionNames(broken: String?) throws {
         let good = try Data(contentsOf: app.appending(path: "ssh_configs.json"))
         let sessions = SSHSessions(dir: app)
         try s.write("ssh-c1/c1.jsonl", msg("a"))
@@ -101,8 +101,8 @@ import Testing
         #expect(Set(try s.store.messages().map(\.machine)) == ["PC", "box.lan"])
     }
 
-    /// Değişmeyen kayıt yeniden ayrıştırılmaz, silinen kayıt bellekte kalmaz.
-    @Test func yalnizDegisenKayitOkunur() throws {
+    /// An unchanged record isn't parsed again, and a deleted one doesn't stay in memory.
+    @Test func onlyChangedRecordsAreParsed() throws {
         let sessions = SSHSessions(dir: app)
         _ = sessions.read()
         #expect(sessions.parsed == 3)
@@ -114,7 +114,7 @@ import Testing
         #expect(sessions.read()["c3"] == nil)
     }
 
-    @Test func tekMakinedeKirilimYok() {
+    @Test func noBreakdownForASingleComputer() {
         let m = Message(time: .now, chatID: "c", isSubagent: false, model: "claude-opus-5-5", speed: "standard",
                         tokens: TokenCounts(input: 0, output: 10, write5m: 0, write1h: 0, cacheRead: 0))
         #expect([m, m].machineParts().isEmpty)
@@ -126,7 +126,7 @@ import Testing
         #expect(parts.map(\.summary.tokens.output) == [60, 10])
     }
 
-    @Test func linuxEvKlasoru() {
+    @Test func linuxHomeFolder() {
         #expect(ProjectName.display("/home/trau/Projects/tokenglass") == "tokenglass")
         #expect(ProjectName.display("/home/trau") == "Home folder")
     }

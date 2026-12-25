@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import TokenglassCore
 
-/// Depoda hiç mesaj yokken gösterilen ekran.
+/// The screen shown while the store has no messages.
 enum FirstRun: Sendable { case noFolder(String), noUsage(String) }
 
 struct PanelData: Sendable {
@@ -12,7 +12,7 @@ struct PanelData: Sendable {
     var recap: RecapReport
     var why: WhyReport
     var glass: GlassReport
-    /// Bardak sayfasının "Whole day" görünümü.
+    /// The glass page's "Whole day" view.
     var glassWhole: GlassReport
     var race: HistoryReport
     var month: MonthReport
@@ -20,38 +20,38 @@ struct PanelData: Sendable {
     var rhythmPage: RhythmPageReport
     var whyPage: WhyPageReport
     var addons: AddonsReport
-    /// Açık 5 saatlik pencere; yoksa nil.
+    /// The open five-hour window; nil if there is none.
     var limit: LimitForecast?
-    /// Son limite takılma; şerit sıfırlanınca söyler.
+    /// The last time the limit was hit; the strip says when it has reset.
     var lastLimit: LimitEvent?
-    /// Kullanımı olan araçlar ve sayılara girenler.
+    /// The tools that have usage, and those counted in the numbers.
     var available: Set<UsageSource>
     var sources: Set<UsageSource>
-    /// Sıcak Claude oturumları; çentik uyarısı seçimden bağımsız çalışır.
+    /// Warm Claude sessions; the notch alert works whatever is selected.
     var live: [SessionHeat] = []
-    /// Yalnız Codex sayılırken.
+    /// Only while Codex alone is counted.
     var codexLimit: CodexLimit?
 
     var hasClaude: Bool { sources.contains(.claude) }
 }
 
-/// Taramayı arka planda yapar, son raporu ana iş parçacığında tutar.
+/// Scans in the background and keeps the latest report on the main thread.
 @MainActor @Observable
 final class PanelModel {
     private(set) var data: PanelData?
     private(set) var error: String?
-    /// Bulunan yeni sürüm.
+    /// The new version that was found.
     var update: String?
-    /// Güncellemeden sonraki satır; kapatılınca nil.
+    /// The line after an update; nil once closed.
     var news: WhatsNew?
     let limits = LimitWarnings()
     private let reader = Reader()
     let others: OtherMachines
     private var loop: Task<Void, Never>?
-    /// Süren tarama; bitmesini beklemek isteyen ona `await` eder.
+    /// The scan in progress; whoever wants to wait for its end `await`s it.
     private var running: Task<Void, Never>?
 
-    /// Kullanıcının seçtiği araçlar; tek seçim panelde, pencerede, menü çubuğunda ve şeritte geçerli.
+    /// The tools the user picked; one selection for the panel, window, menu bar and strip.
     private(set) var picked: Set<UsageSource>
 
     init(picked: Set<UsageSource> = UsageSource.load(from: .standard)) {
@@ -59,7 +59,7 @@ final class PanelModel {
         others = OtherMachines(reader: reader)
     }
 
-    /// Düğmelerin gösterdiği seçim; iki araç da kullanılmıyorsa nil, düğme yok.
+    /// The selection the buttons show; nil, so no buttons, unless both tools are in use.
     var keys: Set<UsageSource>? {
         guard let all = data?.available, all.count > 1 else { return nil }
         return UsageSource.shown(picked, of: all)
@@ -91,7 +91,7 @@ final class PanelModel {
         }
     }
 
-    /// Taramadan önce çağrılır: tarama depoyu oluşturur.
+    /// Called before the scan: the scan creates the store.
     func loadNews() {
         let d = UserDefaults.standard, seen = d.string(forKey: WhatsNew.key)
         guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return }
@@ -107,7 +107,7 @@ final class PanelModel {
 
     func refresh(at now: Date? = nil) async {
         guard running == nil else { return }
-        // running görev bitmeden boşalır: bekleyen biri bitmiş göreve yeniden takılmaz.
+        // running is cleared before the task ends: a waiter doesn't get stuck on a finished one again.
         let task = Task { await load(at: now); running = nil }
         running = task
         await task.value
@@ -124,19 +124,19 @@ final class PanelModel {
         }
     }
 
-    /// Seçilen klasör varsayılanın yerine geçmez, onunla birlikte okunur.
+    /// The chosen folder doesn't replace the default; both are read.
     func use(extraRoot: URL) async {
         UserDefaults.standard.set(extraRoot.path(percentEncoded: false), forKey: Reader.extraRootKey)
         await refreshAgain()
     }
 
-    /// Süren tarama yeni klasörü ya da içe aktarılanı görmemiş olabilir.
+    /// A scan in progress may have missed the new folder or what was imported.
     func refreshAgain() async {
         while let running { await running.value }
         await refresh()
     }
 
-    /// Dışa aktarılacak bir şey var mı.
+    /// Whether there is anything to export.
     var hasHistory: Bool { data != nil && data?.firstRun == nil }
 
     func exportHistory(to url: URL) async throws { try await reader.exportHistory(to: url) }
@@ -157,27 +157,27 @@ final class PanelModel {
         case .busy: " ↑"
         case .usual, nil: ""
         }
-        // İki araç da kullanılıyorken tek araç sayılıyorsa hangisi olduğu: yoksa "0 · $0.00" bozuk sanılır.
+        // Which tool it is, when both are in use but only one is counted: otherwise "0 · $0.00" looks broken.
         let tool = data.map { $0.available.count > 1 && $0.sources.count == 1 ? ($0.hasClaude ? "Claude " : "Codex ") : "" } ?? ""
         return tool + menuDisplay.text(tokens: r.today.tokens.total, cost: r.today.cost, partial: r.today.unpricedMessages > 0) + arrow
     }
 
-    /// Menü çubuğunda ne gösterileceği; değişince başlık hemen yenilenir.
+    /// What the menu bar shows; the title is refreshed at once when it changes.
     var menuDisplay = MenuDisplay.load(from: .standard) {
         didSet { menuDisplay.save(to: .standard) }
     }
 
-    /// Sayılar menü çubuğu yerine çentiğin altındaki şeritte; menü çubuğunda yalnız simge kalır.
+    /// The numbers are in the strip under the notch instead of the menu bar, which keeps only the icon.
     var notch = UserDefaults.standard.bool(forKey: "notch") {
         didSet { UserDefaults.standard.set(notch, forKey: "notch") }
     }
 
-    /// Önemli anda şeridin alt satırı kendiliğinden açılır.
+    /// At important moments the strip's lower line opens by itself.
     var notchAlerts = UserDefaults.standard.object(forKey: "notchAlerts") as? Bool ?? true {
         didSet { UserDefaults.standard.set(notchAlerts, forKey: "notchAlerts") }
     }
 
-    /// Şeridin yuvaları: sol, sağ, fare gelince alt.
+    /// The strip's slots: left, right, and below when the mouse comes.
     var notchItems = NotchItem.load() {
         didSet { NotchItem.save(notchItems) }
     }
@@ -185,11 +185,11 @@ final class PanelModel {
 
 actor Reader {
     static let extraRootKey = "extraLogRoot"
-    /// Geliştirme: TOKENGLASS_DIR ile gerçek depoya dokunmadan kopyada çalışılır.
+    /// Development: with TOKENGLASS_DIR the app works on a copy and leaves the real store alone.
     static let storeURL = (ProcessInfo.processInfo.environment["TOKENGLASS_DIR"].map { URL(filePath: $0) }
         ?? URL.applicationSupportDirectory.appending(path: "Tokenglass")).appending(path: "tokenglass.sqlite")
     private var scanner: (Store, LogScanner)?
-    /// Kapanmış haftalar, seçime göre; anahtar değişmedikçe yeniden hesaplanmaz.
+    /// Closed weeks per selection; not computed again until the key changes.
     private var closed: [Set<UsageSource>: (key: String, weeks: [HistoryReport.Week])] = [:]
     private var closedMonths: [Set<UsageSource>: (key: String, months: [MonthReport.Month])] = [:]
 
@@ -210,7 +210,7 @@ actor Reader {
     func historyRange(of url: URL) throws -> ClosedRange<Date>? { try HistoryFile.range(of: url) }
 
     func importHistory(from url: URL) throws -> HistoryImport {
-        // Parmak izi makine etiketini ve başlıkları görmez.
+        // The fingerprint doesn't see computer labels and titles.
         defer { closed = [:]; closedMonths = [:] }
         return try open().0.importHistory(from: url)
     }
@@ -224,14 +224,14 @@ actor Reader {
         let now = date ?? Date()
         let firsts = try UsageSource.allCases.reduce(into: [UsageSource: Date]()) { $0[$1] = try store.firstMessage(only: $1) }
         let available = Set(firsts.keys), on = UsageSource.shown(picked, of: available)
-        // Hepsi seçiliyken süzgeç yok.
+        // No filter when everything is selected.
         let only = on == available ? nil : on.first
-        // Geçen haftanın başı her zaman dünden öncedir; oturum zinciri için biraz daha geriden başlanır.
+        // The start of last week is always before yesterday; the session chain starts a little earlier still.
         let anchor = try store.sessionAnchor(before: WeekReport.start(for: now))
-        // Özet bir hafta daha geriye bakar; tek okuma ikisine de yeter.
+        // The recap looks one more week back; one read serves both.
         let wide = try store.messages(from: min(anchor, RecapReport.from(now: now)), only: only)
         let messages = Array(wide.drop { $0.time < anchor })
-        // 5 saatlik pencere, limit ve cache ısısı Claude'undur: seçim ne olursa olsun yalnız onun adımlarından.
+        // The five-hour window, the limit and cache heat are Claude's: only from its steps, whatever is selected.
         let claude = on.contains(.claude) ? messages.filter { $0.source == .claude } : try store.messages(from: anchor, only: .claude)
         let titles = try store.titles(), first = on.compactMap { firsts[$0] }.min()
         let limits = try store.limitEvents()
@@ -245,7 +245,7 @@ actor Reader {
         // Other computers' add-ons are set up in their own settings, which aren't read: here they'd look like this Mac's.
         let own = claude.filter { $0.machine.isEmpty }
         let tools = try store.toolCalls(from: WeekReport.start(for: now), to: now)
-        // Günlük olağan, seçilen araçların hepsinin yedi günü dolunca söylenir: yeni başlanan araç "olağanın üstü" gösterirdi.
+        // The daily usual is given only once every selected tool has seven full days: a tool just started would show "above usual".
         var data = PanelData(firstRun: firstRun,
                              today: TodayReport(messages: messages, first: on.compactMap { firsts[$0] }.max(), now: now),
                              week: WeekReport(messages: messages, now: now),
@@ -277,10 +277,10 @@ actor Reader {
             data.today.resume = ResumeReport(heats, now: now, newStart: why.openingLoad)
         }
         if on.contains(.codex) { data.codexLimit = CodexLimit.newest([CodexLimit.read(now: now)].compactMap { $0 } + OtherMachine.load(from: .standard).compactMap(\.codexLimit), now: now) }
-        // Kullanıcının girdiği sıfırlanma yalnız uyarıyı hizalar; oturumlar ve "limite takıldı" işaretleri loglardan kalır.
+        // The reset the user entered only lines up the warning; sessions and the "rate limited" marks still come from the logs.
         data.limit = LimitForecast(messages: claude, limits: limits + [LimitEvent.load(from: .standard)].compactMap { $0 }, now: now)
         data.lastLimit = limits.last
-        // Claude aboneliğinin fiyatı Codex'in tutarıyla kıyaslanmaz.
+        // The price of the Claude subscription isn't compared with Codex's cost.
         data.month.plan = on == [.claude] ? Plan.read() : nil
         return (data, failed)
     }

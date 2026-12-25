@@ -1,25 +1,25 @@
 import Foundation
 
-/// Hafta sekmesinin verisi: pazartesiden bugüne bu hafta, yanında geçen haftanın tamamı.
+/// Data of the Week tab: this week from Monday to today, beside all of last week.
 public struct WeekReport: Equatable, Sendable {
     public struct Day: Equatable, Sendable, Identifiable {
-        /// 0 = pazartesi
+        /// 0 = Monday
         public var id: Int
         public var this = Summary()
         public var last = Summary()
-        /// Bu haftanın henüz gelmemiş günü: sıfır kullanım değil, veri yok.
+        /// A day of this week that hasn't come yet: no data, not zero usage.
         public var isFuture: Bool
     }
 
     public var this = Summary()
     public var last = Summary()
     public var days: [Day]
-    /// Bu haftanın makine payları; tek makineyse boş.
+    /// This week's shares per computer; empty if there is only one.
     public var machines: [MachinePart] = []
 
-    /// `messages` en az `start(for:)` anından itibaren olmalı; fazlası ayıklanır.
+    /// `messages` must go back at least to `start(for:)`; the rest is filtered out.
     public init(messages: [Message], now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
-        // Hafta, sistem ayarından bağımsız pazartesi başlar. Sınırlar takvimle: gün hep 24 saat değil.
+        // Weeks start on Monday whatever the system setting. Bounds come from the calendar: a day isn't always 24 hours.
         let start = Self.start(for: now, calendar: calendar)
         let bounds = calendar.dayBounds(from: start, count: 14)
         days = (0..<7).map { Day(id: $0, isFuture: bounds[7 + $0] > now) }
@@ -36,7 +36,7 @@ public struct WeekReport: Equatable, Sendable {
         }
     }
 
-    /// Geçen haftanın pazartesi 00:00'ı.
+    /// Last week's Monday at 00:00.
     public static func start(for now: Date, calendar: Calendar = .current) -> Date {
         let today = calendar.startOfDay(for: now)
         let sinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
@@ -47,19 +47,19 @@ public struct WeekReport: Equatable, Sendable {
 }
 
 extension TokenCounts {
-    /// Yeni iş: okudu + yazdı (hatırlama hariç).
+    /// New work: read + wrote (without remembered).
     public var fresh: Int { read + wrote }
 }
 
 extension Calendar {
-    /// Gün ya da ay eklemek pratikte boş dönmez; force unwrap yalnız burada.
+    /// Adding days or months never returns nil in practice; this is the only place with a force unwrap.
     func adding(days: Int, to date: Date) -> Date { self.date(byAdding: .day, value: days, to: date)! }
 
-    /// Gün başından gün sayar. Gün 01:00'de başlıyorsa (saat gece yarısı ileri alınmış) saat taşınmaz.
+    /// Counts days from the start of a day. If the day starts at 01:00 (clocks moved ahead at midnight), that hour isn't carried over.
     func startOfDay(adding days: Int, to date: Date) -> Date { startOfDay(for: adding(days: days, to: date)) }
 
     func adding(months: Int, to date: Date) -> Date { self.date(byAdding: .month, value: months, to: date)! }
 
-    /// `start`'tan itibaren `count + 1` gün başı; son eleman aralığın kapanışıdır.
+    /// `count + 1` starts of days from `start` on; the last one closes the range.
     func dayBounds(from start: Date, count: Int) -> [Date] { (0...count).map { adding(days: $0, to: start) } }
 }

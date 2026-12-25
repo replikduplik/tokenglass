@@ -1,18 +1,18 @@
 import Foundation
 
-/// Haftalar tekerleği: ilk kayıttan bu haftaya bütün haftalar, her biri bir öncekiyle yarışır.
+/// The wheel of weeks: every week from the first record to this one, each racing the one before it.
 public struct HistoryReport: Equatable, Sendable {
     public struct Week: Equatable, Sendable {
-        /// Pazartesi 00:00.
+        /// Monday 00:00.
         public var start: Date
         /// Nov 16–22 · Nov 30–Dec 6 · This week
         public var name: String
         public var isCurrent: Bool
-        /// Kayıt bu hafta başlamış ve pazartesiyi kapsamıyor.
+        /// Recording began in this week and doesn't cover its Monday.
         public var isPartial: Bool
         public var race: RaceReport
 
-        /// Kapanmış haftada en yoğun gün, bu haftada bugün.
+        /// The busiest day in a closed week, today in this week.
         public var defaultDay: Int {
             if isCurrent { return race.days.firstIndex { $0.state == .today } ?? 0 }
             let top = race.days.map(\.this.tokens.total).max() ?? 0
@@ -20,7 +20,7 @@ public struct HistoryReport: Equatable, Sendable {
         }
     }
 
-    /// Eskiden yeniye; sonuncusu bu hafta.
+    /// Oldest to newest; the last one is this week.
     public var weeks: [Week]
 
     public init(closed: [Week], messages: [Message], first: Date, now: Date, calendar: Calendar = .current, prices: PriceTable = .builtin) {
@@ -30,7 +30,7 @@ public struct HistoryReport: Equatable, Sendable {
                                race: RaceReport(messages: messages, now: now, calendar: calendar, prices: prices))]
     }
 
-    /// Boş haftalar atlanmaz. `messages` zaman sırasıyla olmalı.
+    /// Empty weeks aren't skipped. `messages` must be in order of time.
     public static func closedWeeks(messages: [Message], first: Date, now: Date, calendar: Calendar = .current,
                                    prices: PriceTable = .builtin) -> [Week] {
         let current = monday(of: now, calendar: calendar)
@@ -54,12 +54,12 @@ public struct HistoryReport: Equatable, Sendable {
         calendar.adding(days: 7, to: WeekReport.start(for: date, calendar: calendar))
     }
 
-    /// Manşetteki fark bir sayı mı, yoksa kıyas anlamsız mı?
+    /// Is the difference in the headline a number, or does comparing make no sense?
     public func isComparable(_ i: Int) -> Bool {
         i > 0 && !weeks[i - 1].isPartial && weeks[i - 1].race.this.tokens.total > 0
     }
 
-    /// `lead`: tekerlek dönerken iki haftanın arasındaki değer; nil = haftanın kendisi.
+    /// `lead`: the value between two weeks while the wheel turns; nil = the week's own.
     public func headline(_ i: Int, lead: Int? = nil) -> String {
         let w = weeks[i], before = i > 0 ? weeks[i - 1] : nil
         guard let before else {
@@ -77,10 +77,10 @@ public struct HistoryReport: Equatable, Sendable {
         return w.isCurrent ? "\(a) \(n < 0 ? "behind" : "ahead of") \(previous)" : "\(a) \(n < 0 ? "less" : "more") than \(previous)"
     }
 
-    /// Week panelinin kıyası: yarışın manşeti. Yüzde yazılmaz; hafta başında küçük dayanakla patlıyor.
+    /// The Week panel's comparison: the race's headline. No percentage; early in the week the small base makes it explode.
     public var weekAnswer: String {
         let i = weeks.count - 1, w = weeks[i].race
-        // Geçen hafta bu ana kadar boşsa "by now" farkı bu haftanın kendisidir; yine doğru.
+        // If last week was empty up to this moment, the "by now" difference is this week itself; still right.
         return headline(i) + (isComparable(i) && w.lead != 0 ? " by now" : "")
     }
 

@@ -1,38 +1,38 @@
 import Foundation
 
-/// Büyük penceredeki Why sayfası: bu haftanın en pahalı sohbetleri ve tokenı neyin yediği.
+/// The Why page in the big window: this week's most expensive chats and what used up the tokens.
 public struct WhyPageReport: Equatable, Sendable {
     public struct Tool: Equatable, Sendable {
         public var name: String
-        /// Tahmin: sonuç metninin karakteri / `charsPerToken`.
+        /// An estimate: characters of the result text / `charsPerToken`.
         public var tokens: Int
     }
 
     public struct Session: Equatable, Sendable, Identifiable {
         public var id: String
-        /// nil: logda başlık yok.
+        /// nil: no title in the log.
         public var title: String?
         public var project: String
-        /// Bu haftaki ilk mesaj.
+        /// First message this week.
         public var start: Date
-        /// Alt ajanlar dahil: tutarla aynı kapsam, Month ile aynı sayı kuralı.
+        /// Includes subagents: the same scope as the cost, and the same counting rule as Month.
         public var steps = 0
-        /// Alt ajanlar dahil.
+        /// Includes subagents.
         public var costs = CostParts()
-        /// Ana adımların istem boyu, zaman sırasıyla.
+        /// Prompt size of the main steps, in order of time.
         public var context: [Int] = []
-        /// En çok yer kaplayan üç araç, sonra "Other". Alt ajan sonuçları bu sohbetin context'ine girmez, sayılmaz.
+        /// The three tools that take the most room, then "Other". Subagent results don't enter this chat's context and aren't counted.
         public var tools: [Tool] = []
-        /// Boyu ölçülemeyen görsel sonuçlar.
+        /// Image results whose size can't be measured.
         public var images = 0
 
         public var peak: Int { context.max() ?? 0 }
         public var toolTokens: Int { tools.reduce(0) { $0 + $1.tokens } }
 
-        /// Context yalnız ana adımlarla büyür; karttaki sayıdan farklıysa adı da farklı.
+        /// Only main steps grow the context; if their number differs from the one on the card, so does the name.
         private var growthSteps: String { Format.count(context.count, context.count == steps ? "step" : "main step") }
 
-        /// Kural: tutarın yarısı tek türdeyse o; hatırlamada context büyümüşse büyüme yazılır. Yoksa dağılım.
+        /// The rule: if half the cost is of one kind, that kind; for remembering, growth if the context grew. Otherwise the split.
         public var why: String {
             let p = costs.percents
             if costs.remembered * 2 >= costs.total {
@@ -47,7 +47,7 @@ public struct WhyPageReport: Equatable, Sendable {
         }
     }
 
-    /// Bir istem ve Claude'un ona cevap verene kadarki bütün adımları, alt ajanlar dahil.
+    /// A prompt and all of Claude's steps until it answered, including subagents.
     public struct Turn: Equatable, Sendable {
         public var chatID: String
         public var title: String?
@@ -57,17 +57,17 @@ public struct WhyPageReport: Equatable, Sendable {
         public var tip: Tip
     }
 
-    /// Ölçüldü: tek araçlı adımlarda bir sonraki istemin büyümesi (1.796 adım, araca ve boya göre 2,0–2,3).
+    /// Measured: how much the next prompt grew at steps with a single tool (1,796 steps, 2.0–2.3 depending on tool and size).
     public static let charsPerToken = 2.2
     static func tokens(_ chars: Int) -> Int { Int(Double(chars) / charsPerToken) }
 
-    /// Bu haftanın toplam tutarı.
+    /// This week's total cost.
     public var total = 0.0
-    /// Tutara göre en pahalı beş sohbet; fiyatsızlar girmez.
+    /// The five most expensive chats; unpriced ones are left out.
     public var sessions: [Session] = []
-    /// Tutarı olan bütün sohbetler.
+    /// All chats with a cost.
     public var sessionCount = 0
-    /// Bu haftanın en pahalı turu; istem kaydı yoksa nil.
+    /// This week's most expensive turn; nil if no prompt was recorded.
     public var topTurn: Turn?
     public var unpricedMessages = 0
 

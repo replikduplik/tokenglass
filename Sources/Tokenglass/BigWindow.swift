@@ -2,26 +2,26 @@ import AppKit
 import SwiftUI
 import TokenglassCore
 
-/// Açık sayfa. Panel hangi sekmedeyse pencere o sayfada açılır.
+/// The open page. The window opens on the page of the panel's tab.
 @MainActor @Observable
 final class BigWindowState {
     var page: PanelTab = .today
     let wheel = WheelState()
     let month = MonthState()
-    /// Sayfalardaki seçimler; sayfa değişince görünüm yıkılır, seçim burada kalır.
+    /// Choices made on the pages; a page's view goes away when you leave it, its choice stays here.
     var project: String?
     var day: (week: Date, day: Int)?
     var session: String?
-    /// Sessions sayfasının görünümü.
+    /// View of the Sessions page.
     var sessionsView: SessionsView = .expensive
-    /// Today sayfası dünü bütün gün gösterir.
+    /// The Today page shows all of yesterday.
     var wholeDay = false
 }
 
 enum SessionsView { case expensive, resume, addons }
 
 extension PanelTab {
-    /// Paneldeki, büyük sayfayı açan düğmenin adı.
+    /// Title of the panel's button that opens the big page.
     var openLabel: String {
         switch self {
         case .today: "See the difference"
@@ -33,7 +33,7 @@ extension PanelTab {
     }
 }
 
-/// Büyük pencerenin kabuğu.
+/// Shell of the big window.
 struct BigWindowView: View {
     var data: PanelData?
     var error: String?
@@ -132,7 +132,7 @@ final class BigWindow: NSWindow {
         NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged), name: NSWindow.didChangeOcclusionStateNotification, object: self)
     }
 
-    /// Güncel veri pencere görünmeden çizilir.
+    /// Current data is drawn before the window appears.
     func open() {
         surface.show()
         contentView?.layoutSubtreeIfNeeded()
@@ -144,7 +144,7 @@ final class BigWindow: NSWindow {
         surface.hide()
     }
 
-    /// Simge durumu, başka masaüstü ya da bütünüyle örtülme.
+    /// Minimized, on another desktop or fully covered.
     @objc private func occlusionChanged() {
         if occlusionState.contains(.visible) { surface.show() } else { surface.hide() }
     }
@@ -157,7 +157,7 @@ final class BigWindow: NSWindow {
         }
     }
 
-    /// Uygulamanın menü çubuğu yok; alışılmış kısayollar burada.
+    /// The app has no menu bar; the usual shortcuts are handled here.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
             switch event.charactersIgnoringModifiers {

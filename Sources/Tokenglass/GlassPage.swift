@@ -9,7 +9,7 @@ struct GlassPage: View {
     @State private var risen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// `animated: false` yalnızca görüntü çiziminde.
+    /// `animated: false` only when drawing an image.
     init(r: GlassReport, wholeDay: Binding<Bool>, selected: Binding<String?>, animated: Bool = true) {
         self.r = r
         _wholeDay = wholeDay
@@ -17,7 +17,7 @@ struct GlassPage: View {
         _risen = State(initialValue: !animated)
     }
 
-    // Başlıktaki düğmelere yer: bardak alanı sıkı.
+    // Room for the buttons in the header: the glass area is tight.
     private let size = CGSize(width: 880, height: 380)
 
     private var current: GlassReport.Project? {
@@ -52,7 +52,7 @@ struct GlassPage: View {
                 .padding(.top, 6)
                 .allowsHitTesting(false)
         }
-        // Boş yere tıklayınca liste kapanır.
+        // A click on empty space closes the list.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             if listOpen {
@@ -76,10 +76,10 @@ struct GlassPage: View {
         }
     }
 
-    // MARK: Bardak
+    // MARK: Glass
 
     private func glass(_ name: String, _ hours: String, _ side: GlassReport.Side, _ key: KeyPath<GlassReport.Project, GlassReport.Side>) -> some View {
-        // Dolu bardak, iki günün büyüğünün biraz üstü: en yüksek sıvı da ağza değmez.
+        // A full glass is a little above the larger of the two days: even the highest level stays below the rim.
         let full = Double(max(r.yesterday.tokens, r.today.tokens, 1)) / 0.96
         var y = 296.0
         let layers = r.projects.enumerated().compactMap { i, p -> Layer? in
@@ -149,7 +149,7 @@ struct GlassPage: View {
     }
 
     private func select(_ id: String) {
-        // "Diğer" seçiliyken yeniden tıklamak listeyi kapatır.
+        // Clicking "Other projects" again while it is selected closes the list.
         listOpen = id == GlassReport.restName && !r.rest.isEmpty && !(listOpen && current?.id == id)
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { selected = id }
     }
@@ -160,7 +160,7 @@ struct GlassPage: View {
         .accessibilityValue(p.isRest ? (listOpen && p.id == current?.id ? "list open" : "list closed") : "")
     }
 
-    // MARK: Yazılar
+    // MARK: Text
 
     private var now: String { Format.clock(r.now) }
 
@@ -202,13 +202,13 @@ struct GlassPage: View {
     }
 }
 
-/// "Other projects" düğmesinin yeri; liste ona göre konur.
+/// Where the "Other projects" button is; the list is placed by it.
 private struct RestChipKey: PreferenceKey {
     static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
-/// "Diğer" katmanındaki projelerin listesi: düğmenin üstünde balon.
+/// List of the projects in the "Other projects" layer: a bubble above the button.
 private struct RestList: View {
     let projects: [GlassReport.Project]
     let arrow: CGFloat
@@ -239,7 +239,7 @@ private struct RestList: View {
         .frame(width: Self.width, height: Self.height(projects.count), alignment: .top)
         .background {
             ZStack(alignment: .topLeading) {
-                // Balonun içindeki tıklama altındaki bardağa geçmesin.
+                // A click inside the bubble must not reach the glass below.
                 Button {} label: { Color.clear.contentShape(.rect) }
                     .buttonStyle(.plain).focusable(false).accessibilityHidden(true)
                 RoundedRectangle(cornerRadius: 14).fill(Style.card)
@@ -273,7 +273,7 @@ private struct RestList: View {
     }
 }
 
-/// 180×296 bardak: aşağı doğru daralan, dibi yuvarlak.
+/// A 180×296 glass that narrows toward a rounded bottom.
 private struct GlassShape: Shape {
     var closed: Bool
     func path(in _: CGRect) -> Path {
